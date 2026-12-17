@@ -15,9 +15,15 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [demo, setDemo] = useState<{ username: string; name: string; role: string; password: string }[] | null>(null);
 
   useEffect(() => {
-    api<{ needsSetup: boolean }>("/api/setup").then((r) => setNeedsSetup(r.needsSetup)).catch(() => {});
+    api<{ needsSetup: boolean; demoAccounts?: { username: string; name: string; role: string; password: string }[] }>("/api/setup")
+      .then((r) => {
+        setNeedsSetup(r.needsSetup);
+        if (r.demoAccounts) setDemo(r.demoAccounts);
+      })
+      .catch(() => {});
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -40,6 +46,20 @@ function LoginForm() {
         <p className="rounded-lg bg-info-50 px-4 py-3 text-sm text-info-700">
           No accounts exist yet. <Link href="/setup" className="font-medium underline">Set up the owner account</Link>.
         </p>
+      ) : null}
+      {demo ? (
+        <div className="rounded-lg border border-warn-200 bg-warn-50 px-4 py-3 text-sm">
+          <p className="font-semibold text-warn-800">Demo with sample data. Tap an account to fill it in.</p>
+          <ul className="mt-2 space-y-1.5">
+            {demo.map((a) => (
+              <li key={a.username}>
+                <button type="button" className="w-full rounded-md bg-surface px-3 py-2 text-left hover:bg-canvas" onClick={() => { setUsername(a.username); setPassword(a.password); }}>
+                  <span className="font-medium">{a.name}</span> <span className="text-ink-3">· {a.username} / {a.password}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <Field label="Username" htmlFor="username">

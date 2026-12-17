@@ -1,58 +1,91 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, LogOut, UserPlus } from "lucide-react";
-import { Card, CardHeader, Button, Field, Input, Textarea, Segmented, Checkbox, ErrorNote, Notice, Badge, Dialog, Select, Skeleton, PageHeader, useToast } from "@/components/ui";
-import { useUser } from "@/components/shell";
-import { api, useApi, refreshAll, ApiError } from "@/lib/client/api";
+import { Download, LogOut, Users, BarChart3, QrCode, RotateCcw, ChevronRight } from "lucide-react";
+import { Card, CardHeader, Button, Field, Input, Textarea, Segmented, Checkbox, ErrorNote, Skeleton, PageHeader, MoneyInput, useToast } from "@/components/ui";
+import { useCan, useDemo, useUser } from "@/components/shell";
+import { api, useApi, refreshAll, ApiError, uploadFile } from "@/lib/client/api";
 import { idb } from "@/lib/client/idb";
+import { rupees, toPaise } from "@/lib/money";
 import type { Settings } from "@/lib/settings";
 
 export default function SettingsPage() {
   const user = useUser();
+  const demo = useDemo();
   const s = useApi<Settings>("/api/settings");
+  const canSettings = useCan("settings", "edit");
+  const canPricing = useCan("pricing", "edit");
+  const canStaff = useCan("staff", "view");
+  const canReports = useCan("reports", "view");
+  const canClosing = useCan("closing", "view");
   const isOwner = user?.role === "owner";
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Settings" subtitle={isOwner ? "Property, stay rules, staff and backups" : "Your account"} />
+      <PageHeader title="Admin & settings" subtitle="Business settings, staff, reports and your account." />
+      {canStaff || canReports || canClosing ? (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          {canStaff ? <HubLink href="/staff" icon={<Users className="h-5 w-5" />} title="Staff" sub="Accounts, Staff IDs and permissions" /> : null}
+          {canReports || canClosing ? <HubLink href="/reports" icon={<BarChart3 className="h-5 w-5" />} title="Reports" sub="Daily closing, monthly report, exports" /> : null}
+        </div>
+      ) : null}
       <div className="grid gap-5 lg:grid-cols-2">
         {s.error && !s.data ? <ErrorNote onRetry={s.reload}>{s.error}</ErrorNote> : null}
-        {isOwner ? (
-          s.data ? (
-            <>
-              <StayRules initial={s.data.stay} />
-              <Property initial={s.data.property} />
-              <Staff />
-              <Backup />
-            </>
-          ) : (
-            <Skeleton className="h-64 rounded-[14px]" />
-          )
-        ) : s.data ? (
-          <Card className="p-5 text-sm">
-            <p className="font-medium">Stay rules</p>
-            <p className="mt-1 text-ink-3">Billing {s.data.stay.billingMode === "nights" ? "per night" : "per 24 hours"} · check-in {s.data.stay.checkInTime} · check-out {s.data.stay.checkOutTime}. Only the owner can change settings and room prices.</p>
-          </Card>
-        ) : null}
+        {!s.data ? (
+          <Skeleton className="h-64 rounded-[14px]" />
+        ) : (
+          <>
+            {canSettings ? <StayRules initial={s.data.stay} /> : <ReadOnlyStay s={s.data} />}
+            {canPricing ? <Pricing initial={s.data.pricing} /> : null}
+            {canSettings ? <Property initial={s.data.property} /> : null}
+            {canSettings ? <UpiSettings initial={s.data.payments} /> : null}
+          </>
+        )}
+        {isOwner ? <Backup /> : null}
+        {isOwner && demo ? <DemoReset /> : null}
         <Account />
       </div>
     </div>
   );
 }
 
-function StayRules({ initial }: { initial: Settings["stay"] }) {
+function HubLink({ href, icon, title, sub }: { href: string; icon: React.ReactNode; title: string; sub: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 rounded-[14px] border border-line bg-surface p-4 shadow-card hover:bg-canvas">
+      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{title}</span>
+        <span className="block truncate text-sm text-ink-3">{sub}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-ink-3" />
+    </Link>
+  );
+}
+
+function ReadOnlyStay({ s }: { s: Settings }) {
+  return (
+    <Card className="p-5 text-sm">
+      <p className="font-medium">Stay rules</p>
+      <p className="mt-1 text-ink-3">
+        Billing {s.stay.billingMode === "nights" ? "per night" : "per 24 hours"} · check-in from {s.stay.checkInTime} · check-out by {s.stay.checkOutTime}.
+        Room price covers {s.pricing.baseOccupancy} guests. Only the owner can change settings and prices.
+      </p>
+    </Card>
+  );
+}
+
+function useSaver() {
   const toast = useToast();
-  const [f, setF] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const save = async (body: Partial<Settings>, msg: string) => {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/settings", { method: "PUT", body: { stay: { ...f, graceMinutes: Number(f.graceMinutes) } } });
-      toast("Stay rules saved");
+      await api("/api/settings", { method: "PUT", body });
+      toast(msg);
       refreshAll();
     } catch (e) {
       setError((e as ApiError).message);
@@ -60,182 +93,161 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
       setBusy(false);
     }
   };
+  return { error, busy, save, setError };
+}
+
+function StayRules({ initial }: { initial: Settings["stay"] }) {
+  const [f, setF] = useState(initial);
+  const { error, busy, save } = useSaver();
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader title="Stay rules and billing" subtitle="Applies to new bookings. Existing bookings keep the rule they were made with." />
+    <Card>
+      <CardHeader title="Stay rules" subtitle="New bookings use these. Existing bookings keep the rules they were made with." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        {!initial.billingModeConfirmed ? (
-          <Notice tone="warn">Owner decision needed: choose how a stay is charged, then tick the confirmation. Until then, bills use the setting below as a default.</Notice>
-        ) : null}
-        <Field label="How is a stay charged?">
-          <Segmented ariaLabel="Billing mode" className="w-full sm:w-auto" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night" }, { value: "hours24", label: "Per 24 hours" }]} />
+        <Field label="How a stay is charged">
+          <Segmented ariaLabel="Billing" className="w-full" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night (calendar day)" }, { value: "hours24", label: "Per 24 hours" }]} />
         </Field>
-        <p className="text-sm text-ink-3">
-          {f.billingMode === "nights"
-            ? "Example: in on the 10th, out on the 12th is 2 nights, whatever the arrival time."
-            : `Example: in at 3 PM on the 10th, out by 3 PM on the 11th is 1 day. Each further 24 hours started, after a ${f.graceMinutes}-minute grace, counts as another day.`}
-        </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Field label="Check-in time" htmlFor="cit"><Input id="cit" type="time" value={f.checkInTime} onChange={(e) => setF({ ...f, checkInTime: e.target.value })} /></Field>
-          <Field label="Check-out time" htmlFor="cot"><Input id="cot" type="time" value={f.checkOutTime} onChange={(e) => setF({ ...f, checkOutTime: e.target.value })} /></Field>
-          <Field label="Grace (minutes)" htmlFor="gr" hint="Only for 24-hour billing">
-            <Input id="gr" type="number" min={0} max={240} value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) })} />
-          </Field>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Check-in from" htmlFor="st-in"><Input id="st-in" type="time" value={f.checkInTime} onChange={(e) => setF({ ...f, checkInTime: e.target.value })} /></Field>
+          <Field label="Check-out by" htmlFor="st-out"><Input id="st-out" type="time" value={f.checkOutTime} onChange={(e) => setF({ ...f, checkOutTime: e.target.value })} /></Field>
+          <Field label="Grace (min)" htmlFor="st-g"><Input id="st-g" type="number" inputMode="numeric" min={0} max={240} value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) || 0 })} /></Field>
         </div>
-        <Checkbox id="bmc" checked={f.billingModeConfirmed} onChange={(billingModeConfirmed) => setF({ ...f, billingModeConfirmed })} label="I confirm this is how Alico Haven charges guests" />
-        <div className="flex justify-end"><Button onClick={save} loading={busy}>Save stay rules</Button></div>
+        <Checkbox id="st-ok" checked={f.billingModeConfirmed} onChange={(v) => setF({ ...f, billingModeConfirmed: v })} label="I confirm this billing rule is correct for Alico Haven" description="Until this is ticked, booking screens show that the rule is waiting for confirmation." />
+        <Checkbox id="st-fl" checked={f.floorsConfirmed} onChange={(v) => setF({ ...f, floorsConfirmed: v })} label="Rooms 01–03 ground floor and 04–07 first floor is correct" />
+        <div className="flex justify-end"><Button onClick={() => save({ stay: f }, "Stay rules saved")} loading={busy}>Save</Button></div>
+      </div>
+    </Card>
+  );
+}
+
+function Pricing({ initial }: { initial: Settings["pricing"] }) {
+  const [base, setBase] = useState(String(initial.baseOccupancy));
+  const [bed, setBed] = useState(initial.extraBedPaise ? rupees(initial.extraBedPaise) : "");
+  const [guest, setGuest] = useState(initial.extraGuestPaise ? rupees(initial.extraGuestPaise) : "");
+  const [confirmed, setConfirmed] = useState(initial.confirmed);
+  const { error, busy, save, setError } = useSaver();
+  const go = () => {
+    const b = toPaise(bed || "0");
+    const g = toPaise(guest || "0");
+    const n = Number(base);
+    if (b === null || g === null || !(n >= 1 && n <= 6)) return setError("Check the values");
+    save({ pricing: { baseOccupancy: n, extraBedPaise: b, extraGuestPaise: g, confirmed } }, "Charges saved");
+  };
+  return (
+    <Card>
+      <CardHeader title="Guest and extra bed charges" subtitle="Room prices are set on each room. These apply to new bookings." />
+      <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Guests in room price" htmlFor="pr-b"><Input id="pr-b" type="number" inputMode="numeric" min={1} max={6} value={base} onChange={(e) => setBase(e.target.value)} /></Field>
+          <Field label="Extra bed per night" htmlFor="pr-bed"><MoneyInput id="pr-bed" value={bed} onChange={setBed} placeholder="0" /></Field>
+          <Field label="Extra adult, no bed" htmlFor="pr-g" hint="Per night"><MoneyInput id="pr-g" value={guest} onChange={setGuest} placeholder="0" /></Field>
+        </div>
+        <p className="text-xs text-ink-3">Children are not charged unless you add an extra bed. Leave a charge at 0 if you don&apos;t charge it.</p>
+        <Checkbox id="pr-ok" checked={confirmed} onChange={setConfirmed} label="I confirm these charges are correct" />
+        <div className="flex justify-end"><Button onClick={go} loading={busy}>Save</Button></div>
       </div>
     </Card>
   );
 }
 
 function Property({ initial }: { initial: Settings["property"] }) {
-  const toast = useToast();
   const [f, setF] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const save = async () => {
-    setBusy(true);
+  const { error, busy, save } = useSaver();
+  const set = (k: keyof Settings["property"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Card>
+      <CardHeader title="Business details" subtitle="Printed on bills, receipts and invoices." />
+      <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <Field label="Name" htmlFor="pp-n" required><Input id="pp-n" value={f.name} onChange={set("name")} maxLength={80} /></Field>
+        <Field label="Address" htmlFor="pp-a"><Textarea id="pp-a" rows={2} value={f.address} onChange={set("address")} maxLength={200} /></Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Phone" htmlFor="pp-p"><Input id="pp-p" type="tel" value={f.phone} onChange={set("phone")} maxLength={40} /></Field>
+          <Field label="WhatsApp" htmlFor="pp-w"><Input id="pp-w" type="tel" value={f.whatsapp} onChange={set("whatsapp")} maxLength={20} /></Field>
+          <Field label="Email" htmlFor="pp-e"><Input id="pp-e" type="email" value={f.email} onChange={set("email")} maxLength={80} /></Field>
+          <Field label="GSTIN" htmlFor="pp-g" hint="Only if registered. No tax is added to bills."><Input id="pp-g" value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={20} /></Field>
+        </div>
+        <Field label="Bill footer" htmlFor="pp-f"><Input id="pp-f" value={f.billFooter} onChange={set("billFooter")} maxLength={200} placeholder="Thank you for staying with us" /></Field>
+        <div className="flex justify-end"><Button onClick={() => save({ property: f }, "Business details saved")} loading={busy}>Save</Button></div>
+      </div>
+    </Card>
+  );
+}
+
+function UpiSettings({ initial }: { initial: Settings["payments"] }) {
+  const [f, setF] = useState(initial);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { error, busy, save, setError } = useSaver();
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
     setError(null);
     try {
-      await api("/api/settings", { method: "PUT", body: { property: f } });
-      toast("Property details saved");
-      refreshAll();
+      const id = await uploadFile("upi_qr", file);
+      setF((x) => ({ ...x, qrFileId: id }));
     } catch (e) {
       setError((e as ApiError).message);
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title="UPI" subtitle="Staff show this QR to guests. Showing it never marks a payment as received." />
+      <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="UPI ID" htmlFor="upi-id"><Input id="upi-id" value={f.upiId} onChange={(e) => setF({ ...f, upiId: e.target.value.trim() })} maxLength={80} placeholder="name@bank" /></Field>
+          <Field label="Name shown" htmlFor="upi-n"><Input id="upi-n" value={f.upiName} onChange={(e) => setF({ ...f, upiName: e.target.value })} maxLength={80} /></Field>
+        </div>
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+        <div className="flex flex-wrap items-center gap-3">
+          {f.qrFileId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/files/${f.qrFileId}`} alt="UPI QR" className="h-28 w-28 rounded-lg border border-line bg-white object-contain p-1" />
+          ) : (
+            <span className="flex h-28 w-28 items-center justify-center rounded-lg border border-dashed border-line-2 text-ink-3"><QrCode className="h-8 w-8" /></span>
+          )}
+          <div className="flex flex-col gap-2">
+            <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={uploading}>{f.qrFileId ? "Replace QR image" : "Upload QR image"}</Button>
+            {f.qrFileId ? <Button variant="ghost" onClick={() => setF({ ...f, qrFileId: null })}>Remove</Button> : null}
+          </div>
+        </div>
+        <p className="text-xs text-ink-3">Use the QR image from your bank or UPI app. JPEG, PNG or WebP, up to 2 MB.</p>
+        <div className="flex justify-end"><Button onClick={() => save({ payments: f }, "UPI details saved")} loading={busy} disabled={uploading}>Save</Button></div>
+      </div>
+    </Card>
+  );
+}
+
+function DemoReset() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await api("/api/demo/reset", { method: "POST" });
+      toast("Demo data reset");
+      refreshAll();
+      setSure(false);
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
     } finally {
       setBusy(false);
     }
   };
   return (
     <Card>
-      <CardHeader title="Property details" subtitle="Printed on every bill" />
-      <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
-        {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="Name" htmlFor="pn" required><Input id="pn" value={f.name} onChange={set("name")} maxLength={80} /></Field>
-        <Field label="Address" htmlFor="pa"><Textarea id="pa" rows={2} value={f.address} onChange={set("address")} maxLength={200} /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Phone" htmlFor="pp"><Input id="pp" type="tel" value={f.phone} onChange={set("phone")} maxLength={40} /></Field>
-          <Field label="Email" htmlFor="pe"><Input id="pe" type="email" value={f.email} onChange={set("email")} maxLength={80} /></Field>
-        </div>
-        <Field label="GSTIN" htmlFor="pg" hint="Leave empty if not registered. Bills show no tax lines."><Input id="pg" value={f.gstin} onChange={set("gstin")} maxLength={20} /></Field>
-        <Field label="Note at the bottom of bills" htmlFor="pf"><Input id="pf" value={f.billFooter} onChange={set("billFooter")} maxLength={200} /></Field>
-        <div className="flex justify-end"><Button onClick={save} loading={busy}>Save details</Button></div>
+      <CardHeader title="Demo data" subtitle="This is the practice copy. Resetting never touches the real guest house." />
+      <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
+        <Checkbox id="demo-sure" checked={sure} onChange={setSure} label="Replace all demo bookings, payments and expenses with fresh sample data" />
+        <Button variant="secondary" onClick={go} loading={busy} disabled={!sure}><RotateCcw className="h-4 w-4" /> Reset demo</Button>
       </div>
     </Card>
-  );
-}
-
-interface UserRow { id: number; username: string; name: string; role: "owner" | "staff"; active: boolean }
-
-function Staff() {
-  const me = useUser();
-  const q = useApi<{ users: UserRow[] }>("/api/users");
-  const toast = useToast();
-  const [adding, setAdding] = useState(false);
-  const [resetting, setResetting] = useState<UserRow | null>(null);
-
-  const toggle = async (u: UserRow) => {
-    try {
-      await api(`/api/users/${u.id}`, { method: "PATCH", body: { active: !u.active } });
-      toast(u.active ? `${u.name} can no longer sign in` : `${u.name} can sign in again`);
-      q.reload();
-    } catch (e) {
-      toast((e as ApiError).message, "bad");
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader title="Staff access" subtitle="Each person signs in with their own account" action={<Button size="sm" variant="secondary" onClick={() => setAdding(true)}><UserPlus className="h-4 w-4" /> Add</Button>} />
-      {!q.data ? <div className="p-4"><Skeleton className="h-20" /></div> : (
-        <ul className="divide-y divide-line border-t border-line">
-          {q.data.users.map((u) => (
-            <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-              <div className="min-w-0 text-sm">
-                <p className="truncate font-medium">{u.name} {u.id === me?.id ? <span className="font-normal text-ink-3">(you)</span> : null}</p>
-                <p className="text-ink-3">{u.username}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Badge tone={u.role === "owner" ? "brand" : "neutral"}>{u.role === "owner" ? "Owner" : "Staff"}</Badge>
-                {!u.active ? <Badge tone="bad">Disabled</Badge> : null}
-                {u.id !== me?.id ? (
-                  <>
-                    <Button size="sm" variant="ghost" onClick={() => setResetting(u)}>Reset password</Button>
-                    <Button size="sm" variant="ghost" onClick={() => toggle(u)}>{u.active ? "Disable" : "Enable"}</Button>
-                  </>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding ? <AddUser onClose={() => { setAdding(false); q.reload(); }} /> : null}
-      {resetting ? <ResetPassword u={resetting} onClose={() => setResetting(null)} /> : null}
-    </Card>
-  );
-}
-
-function AddUser({ onClose }: { onClose: () => void }) {
-  const toast = useToast();
-  const [f, setF] = useState({ name: "", username: "", password: "", role: "staff" as "staff" | "owner" });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api("/api/users", { method: "POST", body: f });
-      toast(`${f.name} can now sign in as ${f.username.toLowerCase()}`);
-      onClose();
-    } catch (e) {
-      setError((e as ApiError).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(v) => !v && onClose()} title="Add a staff account" description="Give them the username and password in person." footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy} disabled={!f.name || !f.username || f.password.length < 8}>Add account</Button></>}>
-      <div className="space-y-4">
-        {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="Name" htmlFor="un" required><Input id="un" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Username" htmlFor="uu" required hint="Lowercase letters and numbers"><Input id="uu" autoCapitalize="none" autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>
-        <Field label="Password" htmlFor="up" required hint="At least 8 characters"><Input id="up" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-        <Field label="Access" htmlFor="ur">
-          <Select id="ur" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as "staff" | "owner" })}>
-            <option value="staff">Staff: bookings, check-in/out, payments</option>
-            <option value="owner">Owner: everything, including prices, staff and backups</option>
-          </Select>
-        </Field>
-      </div>
-    </Dialog>
-  );
-}
-
-function ResetPassword({ u, onClose }: { u: UserRow; onClose: () => void }) {
-  const toast = useToast();
-  const [pw, setPw] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      await api(`/api/users/${u.id}`, { method: "PATCH", body: { password: pw } });
-      toast(`New password set for ${u.name}. They've been signed out everywhere.`);
-      onClose();
-    } catch (e) {
-      setError((e as ApiError).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(v) => !v && onClose()} title={`Reset password for ${u.name}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy} disabled={pw.length < 8}>Set password</Button></>}>
-      <div className="space-y-4">
-        {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="New password" htmlFor="rp" hint="At least 8 characters"><Input id="rp" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-      </div>
-    </Dialog>
   );
 }
 
