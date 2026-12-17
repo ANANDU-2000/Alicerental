@@ -42,7 +42,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = useApi<{ user: SessionUser; demo: boolean }>("/api/auth/me");
   const user = me.data?.user ?? null;
   const demo = !!me.data?.demo;
-  const NAV = user ? ALL_NAV.filter((n) => can(user, n.module, "view")) : ALL_NAV;
+  // Until we know who is signed in, show no tabs, so staff never see a tab they can't open.
+  const NAV = user ? ALL_NAV.filter((n) => can(user, n.module, "view")) : [];
 
   return (
     <UserCtx.Provider value={user}>
@@ -113,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Mobile bottom navigation */}
         <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          <div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
+          <div className="mx-auto grid min-h-16 max-w-xl" style={{ gridTemplateColumns: `repeat(${Math.max(NAV.length, 1)}, minmax(0, 1fr))` }}>
             {NAV.map(({ href, short, icon: Icon }) => (
               <Link
                 key={href}

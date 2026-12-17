@@ -32,7 +32,7 @@ export default function RoomsPage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Rooms"
-        subtitle={q.data ? `${active.length} rooms · ${active.filter((r) => r.cleaning_status !== "ready").length} need cleaning` : "\u00a0"}
+        subtitle={q.data ? (() => { const n = active.filter((r) => r.cleaning_status !== "ready").length; return `${active.length} rooms · ${n} ${n === 1 ? "needs" : "need"} cleaning`; })() : "\u00a0"}
         actions={canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
       />
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
