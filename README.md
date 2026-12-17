@@ -64,3 +64,10 @@ The restore runs in one transaction and refuses any database that already has st
 ## Offline
 
 The app installs as a PWA. Pages opened before keep working offline and show the data last synced to that device (IndexedDB). New bookings made offline are saved as drafts and only become bookings once the server confirms the room is free. Payments are never recorded offline.
+
+## Staging copy for owner testing
+
+`deploy/staging/Dockerfile` builds the app with its own private Postgres inside the container,
+so a test copy never touches the real database. On a free Render web service (runtime Docker,
+Dockerfile path `deploy/staging/Dockerfile`), set only `SETUP_TOKEN`. Data is wiped whenever
+the instance restarts or sleeps, so use it for testing, never for real bookings.
