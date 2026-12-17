@@ -150,7 +150,7 @@ function PrintInner({ id }: { id: string }) {
           ) : null}
         </div>
         {needsNumber ? (
-          <p className="mx-auto max-w-4xl px-4 pb-3 text-xs text-ink-3">This is a preview. A {type === "invoice" ? "invoice" : "bill"} number is given the first time you print, download or share it.</p>
+          <p className="mx-auto max-w-4xl px-4 pb-3 text-xs text-ink-3">This is a preview. {type === "invoice" ? "An invoice" : "A bill"} number is given the first time you print, download or share it.</p>
         ) : null}
       </div>
 

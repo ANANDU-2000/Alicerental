@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, LogIn, LogOut, CalendarClock, Activity, Wallet, Receipt, BedDouble, Sparkles, IndianRupee, Phone, Clock, ChevronRight, Banknote, Smartphone, Landmark, Hourglass, ShieldCheck } from "lucide-react";
+import { LogIn, LogOut, CalendarClock, Activity, Wallet, Receipt, BedDouble, Sparkles, IndianRupee, Phone, Clock, ChevronRight, Banknote, Smartphone, Landmark, Hourglass, ShieldCheck } from "lucide-react";
 import { Card, CardHeader, Stat, Skeleton, ErrorNote, EmptyState, PageHeader, Badge, cn } from "@/components/ui";
 import { BookingRow, PayBadge, dueOf, type BookingListItem, CLEAN_LABEL } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -37,7 +37,6 @@ const STATE_LABEL: Record<string, string> = { available: "Available", reserved: 
 export default function DashboardPage() {
   const q = useApi<Dashboard>("/api/dashboard");
   const d = q.data;
-  const canBook = useCan("bookings", "create");
   const canExpense = useCan("expenses", "create");
   const canPay = useCan("payments", "create");
   const canSeeBookings = useCan("bookings", "view");
@@ -47,19 +46,12 @@ export default function DashboardPage() {
       <PageHeader
         title="Today at Alico Haven"
         subtitle={d ? formatDate(d.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "\u00a0"}
-        actions={
-          canBook ? (
-            <Link href="/bookings/new" className="hidden h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700 sm:inline-flex">
-              <Plus className="h-4 w-4 stroke-[2.25]" /> New booking
-            </Link>
-          ) : null
-        }
       />
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
       {/* Shortcuts */}
-      <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2 xl:grid-cols-4">
         {canPay ? <Shortcut href="/payments?record=1" icon={<IndianRupee />} label="Record payment" /> : null}
         {canExpense ? <Shortcut href="/expenses?new=1" icon={<Receipt />} label="Add expense" /> : null}
         <Shortcut href="/rooms" icon={<BedDouble />} label="View rooms" />
@@ -98,7 +90,7 @@ export default function DashboardPage() {
 
           {/* Money */}
           {d.money ? (
-            <section aria-label="Money today" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <section aria-label="Money today" className="grid grid-cols-2 gap-3 md:grid-cols-3">
               <Stat icon={<IndianRupee />} label="Collected today" value={formatINR(d.money.net)} sub={`${d.money.count} payment${d.money.count === 1 ? "" : "s"}${d.money.refunded ? ` · ${formatINR(d.money.refunded)} refunded` : ""}`} tone="ok" />
               <Stat icon={<Banknote />} label="Cash" value={formatINR(d.money.byMethod.cash)} />
               <Stat icon={<Smartphone />} label="UPI" value={formatINR(d.money.byMethod.upi)} />
@@ -183,7 +175,7 @@ export default function DashboardPage() {
                 {d.inHouse.length ? <ul className="divide-y divide-line border-t border-line">{d.inHouse.map((b) => <BookingRow key={b.id} b={b} />)}</ul> : <EmptyState title="No guests checked in" />}
               </Card>
               <Card>
-                <CardHeader icon={<CalendarClock />} title="Upcoming arrivals" subtitle="Next 7 days" action={<Link href="/bookings?view=upcoming" className="inline-flex items-center gap-1 text-meta font-semibold text-brand-700 hover:text-brand-800">All <ChevronRight className="h-3.5 w-3.5" /></Link>} />
+                <CardHeader icon={<CalendarClock />} title="Upcoming arrivals" subtitle="Next 7 days" action={canSeeBookings ? <Link href="/bookings?view=upcoming" className="inline-flex items-center gap-1 text-meta font-semibold text-brand-700 hover:text-brand-800">All <ChevronRight className="h-3.5 w-3.5" /></Link> : undefined} />
                 {d.upcoming.length ? <ul className="divide-y divide-line border-t border-line">{d.upcoming.map((b) => <BookingRow key={b.id} b={b} />)}</ul> : <EmptyState icon={<CalendarClock className="h-5 w-5" />} title="Nothing booked this week" />}
               </Card>
             </div>
