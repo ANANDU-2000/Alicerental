@@ -3,23 +3,35 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw } from "lucide-react";
+import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt } from "lucide-react";
 import { cn, Button, Dialog, Badge, useToast } from "./ui";
 import { useApi, useOnline } from "@/lib/client/api";
 import { useDrafts, syncDrafts, removeDraft } from "@/lib/client/drafts";
 import { formatDate } from "@/lib/time";
 import type { SessionUser } from "@/lib/auth";
+import { can, type Module, type Action } from "@/lib/permissions";
 
-const NAV = [
-  { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
-  { href: "/rooms", label: "Rooms", short: "Rooms", icon: BedDouble },
-  { href: "/bookings", label: "Bookings", short: "Bookings", icon: CalendarDays },
-  { href: "/payments", label: "Payments & Bills", short: "Payments", icon: Wallet },
-  { href: "/history", label: "History", short: "History", icon: History },
+const ALL_NAV: { href: string; label: string; short: string; icon: typeof LayoutDashboard; module: Module }[] = [
+  { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard, module: "dashboard" },
+  { href: "/rooms", label: "Rooms", short: "Rooms", icon: BedDouble, module: "rooms" },
+  { href: "/bookings", label: "Bookings", short: "Bookings", icon: CalendarDays, module: "bookings" },
+  { href: "/payments", label: "Payments & Bills", short: "Payments", icon: Wallet, module: "payments" },
+  { href: "/expenses", label: "Expenses", short: "Expenses", icon: Receipt, module: "expenses" },
+  { href: "/history", label: "History", short: "History", icon: History, module: "bookings" },
 ];
 
 const UserCtx = createContext<SessionUser | null>(null);
+const DemoCtx = createContext(false);
 export const useUser = () => useContext(UserCtx);
+export const useDemo = () => useContext(DemoCtx);
+/** Whether the signed-in user may do something. The server checks again on every request. */
+export function useCan(module: Module, action: Action = "view") {
+  return can(useContext(UserCtx), module, action);
+}
+
+function isAdmin(path: string) {
+  return ["/settings", "/reports", "/staff"].some((p) => path === p || path.startsWith(p + "/"));
+}
 
 function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
@@ -27,14 +39,22 @@ function isActive(path: string, href: string) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const me = useApi<{ user: SessionUser }>("/api/auth/me");
+  const me = useApi<{ user: SessionUser; demo: boolean }>("/api/auth/me");
   const user = me.data?.user ?? null;
+  const demo = !!me.data?.demo;
+  const NAV = user ? ALL_NAV.filter((n) => can(user, n.module, "view")) : ALL_NAV;
 
   return (
     <UserCtx.Provider value={user}>
-      <div className="min-h-dvh lg:pl-60">
+      <DemoCtx.Provider value={demo}>
+      {demo ? (
+        <div className="sticky top-0 z-40 bg-warn-700 px-4 py-1.5 text-center text-xs font-semibold text-white lg:pl-60">
+          DEMO – sample data for practice. Nothing here is real or affects the real guest house.
+        </div>
+      ) : null}
+      <div className="min-h-dvh lg:pl-60 print:pl-0">
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
+        <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
           <div className="flex h-16 items-center gap-2.5 px-5">
             <Logo />
             <div className="leading-tight">
@@ -43,9 +63,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="px-3 pb-3">
-            <Link href="/bookings/new" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
+            {can(user, "bookings", "create") || !user ? <Link href="/bookings/new" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
               <Plus className="h-4 w-4" /> New booking
-            </Link>
+            </Link> : null}
           </div>
           <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
             {NAV.map(({ href, label, icon: Icon }) => (
@@ -66,24 +86,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SyncStatus />
             <Link
               href="/settings"
-              aria-current={isActive(path, "/settings") ? "page" : undefined}
-              className={cn("flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium", isActive(path, "/settings") ? "bg-brand-50 text-brand-700" : "text-ink-2 hover:bg-canvas hover:text-ink")}
+              aria-current={isAdmin(path) ? "page" : undefined}
+              className={cn("flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium", isAdmin(path) ? "bg-brand-50 text-brand-700" : "text-ink-2 hover:bg-canvas hover:text-ink")}
             >
-              <Settings className="h-[18px] w-[18px]" /> Settings
+              <Settings className="h-[18px] w-[18px]" /> Admin &amp; settings
             </Link>
-            {user ? <p className="truncate px-3 text-xs text-ink-3">Signed in as {user.name} · {user.role === "owner" ? "Owner" : "Staff"}</p> : null}
+            {user ? <p className="truncate px-3 text-xs text-ink-3">{user.name} · {user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p> : null}
           </div>
         </aside>
 
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
           <Link href="/" className="flex items-center gap-2">
             <Logo small />
             <span className="text-[15px] font-semibold">Alico Haven</span>
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
-            <Link href="/settings" aria-label="Settings" className={cn("rounded-lg p-2.5", isActive(path, "/settings") ? "text-brand-700" : "text-ink-2")}>
+            <Link href="/settings" aria-label="Settings" className={cn("rounded-lg p-2.5", isAdmin(path) ? "text-brand-700" : "text-ink-2")}>
               <Settings className="h-5 w-5" />
             </Link>
           </div>
@@ -92,14 +112,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
 
         {/* Mobile bottom navigation */}
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-5">
+        <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+          <div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
             {NAV.map(({ href, short, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={isActive(path, href) ? "page" : undefined}
-                className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", isActive(path, href) ? "text-brand-700" : "text-ink-3")}
+                className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", isActive(path, href) ? "text-brand-700" : "text-ink-3")}
               >
                 <Icon className="h-[22px] w-[22px]" strokeWidth={isActive(path, href) ? 2.2 : 1.8} />
                 {short}
@@ -108,6 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </div>
+      </DemoCtx.Provider>
     </UserCtx.Provider>
   );
 }

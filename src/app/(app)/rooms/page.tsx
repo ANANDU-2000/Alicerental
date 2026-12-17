@@ -2,113 +2,197 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Pencil, Wrench } from "lucide-react";
-import { Card, Badge, Button, Dialog, Field, Input, Select, MoneyInput, Textarea, PageHeader, Skeleton, ErrorNote, useToast, Segmented } from "@/components/ui";
+import { Pencil, Wrench, Plus, Sparkles, ImagePlus, Trash2, Archive } from "lucide-react";
+import { Card, Badge, Button, Dialog, Field, Input, Select, MoneyInput, Textarea, PageHeader, Skeleton, ErrorNote, Notice, useToast, Segmented, Checkbox } from "@/components/ui";
+import { CleaningBadge, CLEAN_LABEL } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
-import { useUser } from "@/components/shell";
-import { useApi, api, refreshAll, ApiError } from "@/lib/client/api";
+import { useCan } from "@/components/shell";
+import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR, rupees, toPaise } from "@/lib/money";
-import { formatDate } from "@/lib/time";
+import { formatDate, formatDateTime } from "@/lib/time";
 import type { RoomView } from "@/app/api/rooms/route";
+import type { Settings } from "@/lib/settings";
+
+type Cleaning = RoomView["cleaning_status"];
 
 export default function RoomsPage() {
-  const q = useApi<{ today: string; rooms: RoomView[] }>("/api/rooms");
-  const user = useUser();
+  const [showArchived, setShowArchived] = useState(false);
+  const q = useApi<{ today: string; rooms: RoomView[] }>(`/api/rooms${showArchived ? "?archived=1" : ""}`);
+  const settings = useApi<Settings>("/api/settings");
+  const canEdit = useCan("rooms", "edit");
+  const canCreateRoom = useCan("rooms", "create");
+  const canPriceRooms = useCan("pricing", "edit");
+  const canCreate = canCreateRoom && canPriceRooms;
   const [editing, setEditing] = useState<RoomView | null>(null);
+  const [adding, setAdding] = useState(false);
   const rooms = q.data?.rooms ?? [];
-  const floors = [
-    { floor: 0, label: "Ground floor" },
-    { floor: 1, label: "First floor" },
-  ];
+  const active = rooms.filter((r) => !r.archived);
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Rooms" subtitle={q.data ? `${rooms.length} rooms on two floors` : "\u00a0"} />
+      <PageHeader
+        title="Rooms"
+        subtitle={q.data ? `${active.length} rooms · ${active.filter((r) => r.cleaning_status !== "ready").length} need cleaning` : "\u00a0"}
+        actions={canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
+      />
       <CachedNote show={q.fromCache} at={q.cachedAt} />
+      {settings.data && !settings.data.stay.floorsConfirmed ? (
+        <Notice tone="warn" className="mb-4">Room numbers, floors and prices are starting values. The owner can confirm them in Admin &amp; settings once they match the building.</Notice>
+      ) : null}
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!q.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-[14px]" />)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-[14px]" />)}</div>
       ) : (
         <div className="space-y-7">
-          {floors.map(({ floor, label }) => {
-            const list = rooms.filter((r) => r.floor === floor);
+          {[0, 1].map((floor) => {
+            const list = active.filter((r) => r.floor === floor);
             if (!list.length) return null;
             return (
               <section key={floor} aria-labelledby={`floor-${floor}`}>
-                <h2 id={`floor-${floor}`} className="mb-3 text-sm font-semibold text-ink-2">{label} <span className="font-normal text-ink-3">· {list.length} rooms</span></h2>
+                <h2 id={`floor-${floor}`} className="mb-3 text-sm font-semibold text-ink-2">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-normal text-ink-3">· {list.length} rooms</span></h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {list.map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={user?.role === "owner"} onEdit={() => setEditing(r)} />)}
+                  {list.map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
                 </div>
               </section>
             );
           })}
+          {showArchived && rooms.some((r) => r.archived) ? (
+            <section>
+              <h2 className="mb-3 text-sm font-semibold text-ink-2">Archived rooms</h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {rooms.filter((r) => r.archived).map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
+              </div>
+            </section>
+          ) : null}
+          {canEdit ? <Checkbox id="arch" checked={showArchived} onChange={setShowArchived} label="Show archived rooms" /> : null}
         </div>
       )}
-      {editing ? <EditRoom room={editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? <RoomDialog room={editing} onClose={() => setEditing(null)} /> : null}
+      {adding ? <AddRoom onClose={() => setAdding(false)} /> : null}
     </div>
   );
 }
 
+const NEXT_CLEAN: Record<Cleaning, { to: Cleaning; label: string }[]> = {
+  needs_cleaning: [{ to: "in_progress", label: "Start cleaning" }, { to: "ready", label: "Mark ready" }],
+  in_progress: [{ to: "ready", label: "Mark ready" }, { to: "inspection", label: "Needs inspection" }],
+  inspection: [{ to: "ready", label: "Mark ready" }, { to: "needs_cleaning", label: "Needs cleaning" }],
+  ready: [{ to: "needs_cleaning", label: "Needs cleaning" }],
+};
+
 function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: string; canEdit: boolean; onEdit: () => void }) {
   const occ = r.occupant;
-  let state: { label: string; tone: "ok" | "brand" | "info" | "warn" };
-  if (r.status === "maintenance") state = { label: "Maintenance", tone: "warn" };
+  const canClean = useCan("cleaning", "edit");
+  const canBook = useCan("bookings", "create");
+  const online = useOnline();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  let state: { label: string; tone: "ok" | "brand" | "info" | "warn" | "neutral" };
+  if (r.archived) state = { label: "Archived", tone: "neutral" };
+  else if (r.status === "maintenance") state = { label: "Maintenance", tone: "warn" };
   else if (occ?.status === "checked_in") state = { label: "Occupied", tone: "brand" };
-  else if (occ) state = { label: "Arriving today", tone: "info" };
+  else if (occ) state = { label: "Reserved today", tone: "info" };
   else state = { label: "Available", tone: "ok" };
+
+  const clean = async (to: Cleaning) => {
+    setBusy(to);
+    try {
+      await api(`/api/rooms/${r.id}/cleaning`, { method: "POST", body: { version: r.version, to } });
+      toast(`Room ${r.number}: ${CLEAN_LABEL[to]}`);
+      refreshAll();
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+      refreshAll();
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <Card className="flex flex-col p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-lg font-semibold leading-tight">Room {r.number}</p>
-          <p className="mt-0.5 text-sm text-ink-3">{r.type === "AC" ? "AC" : "Non-AC"} · <span className="tabular">{formatINR(r.rate_paise)}</span></p>
+          <p className="tabular mt-0.5 text-sm text-ink-3">AC {formatINR(r.rate_ac_paise)} · Non-AC {formatINR(r.rate_nonac_paise)}</p>
         </div>
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>
+      <div className="mt-2"><CleaningBadge status={r.cleaning_status} /></div>
       <div className="mt-3 min-h-[44px] flex-1 text-sm">
         {occ ? (
           <Link href={`/bookings/${occ.booking_id}`} className="block rounded-lg bg-canvas px-3 py-2 hover:bg-line/60">
-            <span className="block truncate font-medium">{occ.guest_name}</span>
-            <span className="block text-xs text-ink-3">{occ.status === "checked_in" ? "Leaves" : "Booked till"} {formatDate(occ.check_out, { day: "numeric", month: "short" })} · {occ.code}</span>
+            <span className="block truncate font-medium">{occ.guest_name} <span className="font-normal text-ink-3">· {occ.ac ? "AC" : "Non-AC"}</span></span>
+            <span className="block text-xs text-ink-3">{occ.status === "checked_in" ? "Leaves" : "Arriving, booked till"} {formatDate(occ.check_out, { day: "numeric", month: "short" })} · {occ.code}</span>
           </Link>
+        ) : r.status === "maintenance" ? (
+          <p className="flex items-center gap-1.5 text-warn-700"><Wrench className="h-4 w-4 shrink-0" /> {r.maintenance_note || "Not available for booking"}</p>
         ) : r.next_arrival ? (
           <p className="px-0.5 text-ink-3">Next: {r.next_arrival.guest_name}, {formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}</p>
-        ) : r.status === "maintenance" ? (
-          <p className="flex items-center gap-1.5 text-warn-700"><Wrench className="h-4 w-4" /> {r.notes || "Not available for booking"}</p>
         ) : (
-          <p className="text-ink-3">No upcoming bookings</p>
+          <p className="text-ink-3">{r.description || "No upcoming bookings"}</p>
         )}
+        {r.cleaning_by_name && r.cleaning_at ? <p className="mt-1.5 text-xs text-ink-3">Cleaning updated {formatDateTime(r.cleaning_at)} by {r.cleaning_by_name}</p> : null}
       </div>
-      <div className="mt-3 flex gap-2">
-        {r.status === "active" && !occ ? (
-          <Link href={`/bookings/new?room=${r.id}&from=${today}`} className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-brand-50 px-3 text-sm font-medium text-brand-700 hover:bg-brand-100">Book</Link>
+      {canClean && !r.archived ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {NEXT_CLEAN[r.cleaning_status].map((n) => (
+            <Button key={n.to} size="sm" variant={n.to === "ready" ? "subtle" : "secondary"} onClick={() => clean(n.to)} loading={busy === n.to} disabled={!online || !!busy}>
+              {n.to === "ready" ? <Sparkles className="h-3.5 w-3.5" /> : null} {n.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-2 flex gap-2">
+        {canBook && r.status === "active" && !r.archived && !occ ? (
+          <Link href={`/bookings/new?room=${r.id}&from=${today}`} className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700">Book</Link>
         ) : null}
         {canEdit ? (
-          <Button size="sm" variant="secondary" onClick={onEdit} className={r.status === "active" && !occ ? "" : "flex-1"}>
-            <Pencil className="h-3.5 w-3.5" /> Edit
-          </Button>
+          <Button size="sm" variant="secondary" onClick={onEdit} className="flex-1"><Pencil className="h-3.5 w-3.5" /> Details</Button>
         ) : null}
       </div>
     </Card>
   );
 }
 
-function EditRoom({ room, onClose }: { room: RoomView; onClose: () => void }) {
+function RoomDialog({ room, onClose }: { room: RoomView; onClose: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ number: room.number, floor: String(room.floor), type: room.type, rate: rupees(room.rate_paise), status: room.status, notes: room.notes ?? "" });
+  const canPrice = useCan("pricing", "edit");
+  const canArchive = useCan("rooms", "delete");
+  const [tab, setTab] = useState<"details" | "photos" | "cleaning">("details");
+  const [f, setF] = useState({
+    number: room.number, floor: String(room.floor), description: room.description ?? "", ac: rupees(room.rate_ac_paise), nonac: rupees(room.rate_nonac_paise),
+    status: room.status, note: room.maintenance_note ?? "",
+  });
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ratePaise = toPaise(f.rate);
+  const log = useApi<{ log: { id: number; from_status: string; to_status: string; reason: string | null; at: string; by_name: string | null; staff_id: string | null }[] }>(tab === "cleaning" ? `/api/rooms/${room.id}/cleaning` : null);
 
   const save = async () => {
+    const ac = toPaise(f.ac), nonac = toPaise(f.nonac);
     if (!f.number.trim()) return setError("Enter a room number");
-    if (!ratePaise || ratePaise < 100) return setError("Enter a valid price");
+    if (!ac || ac < 100 || !nonac || nonac < 100) return setError("Enter both prices");
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/rooms/${room.id}`, { method: "PATCH", body: { version: room.version, number: f.number.trim(), floor: Number(f.floor), type: f.type, ratePaise, status: f.status, notes: f.notes } });
+      const r = await api<{ warning: string | null }>(`/api/rooms/${room.id}`, { method: "PATCH", body: { version: room.version, number: f.number.trim(), floor: Number(f.floor), description: f.description, rateAcPaise: ac, rateNonAcPaise: nonac, status: f.status, maintenanceNote: f.note } });
       toast(`Room ${f.number} saved`);
+      refreshAll();
+      if (r.warning) {
+        setWarning(r.warning);
+        setBusy(false);
+      } else onClose();
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  };
+
+  const archive = async (archived: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/api/rooms/${room.id}/archive`, { method: "POST", body: { archived } });
+      toast(archived ? `Room ${room.number} archived` : `Room ${room.number} restored`);
       refreshAll();
       onClose();
     } catch (e) {
@@ -121,40 +205,149 @@ function EditRoom({ room, onClose }: { room: RoomView; onClose: () => void }) {
     <Dialog
       open
       onOpenChange={(v) => !v && onClose()}
-      title={`Edit room ${room.number}`}
-      description="Price changes apply to new bookings. Existing bookings keep the price they were booked at."
+      title={`Room ${room.number}`}
+      description="Price changes apply to new bookings only. Existing bookings and bills keep their price."
+      wide
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} loading={busy}>Save room</Button>
-        </>
+        tab === "details" ? (
+          <>
+            {canArchive ? <Button variant="danger" onClick={() => archive(!room.archived)} disabled={busy} className="sm:mr-auto"><Archive className="h-4 w-4" /> {room.archived ? "Restore room" : "Archive room"}</Button> : null}
+            <Button variant="secondary" onClick={onClose}>Close</Button>
+            <Button onClick={save} loading={busy}>Save room</Button>
+          </>
+        ) : <Button variant="secondary" onClick={onClose}>Close</Button>
       }
     >
+      <Segmented ariaLabel="Section" className="mb-4 w-full" value={tab} onChange={setTab} options={[{ value: "details", label: "Details" }, { value: "photos", label: "Photos" }, { value: "cleaning", label: "Cleaning history" }]} />
+      {tab === "details" ? (
+        <div className="space-y-4">
+          {error ? <ErrorNote>{error}</ErrorNote> : null}
+          {warning ? <Notice tone="warn">{warning}</Notice> : null}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Room number" htmlFor="rn" required><Input id="rn" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={10} /></Field>
+            <Field label="Floor" htmlFor="fl">
+              <Select id="fl" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })}>
+                <option value="0">Ground floor</option>
+                <option value="1">First floor</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="AC price per night" htmlFor="rac" required hint={!canPrice ? "Only staff allowed to change prices can edit this" : undefined}><MoneyInput id="rac" value={f.ac} onChange={(v) => setF({ ...f, ac: v })} disabled={!canPrice} /></Field>
+            <Field label="Non-AC price per night" htmlFor="rnac" required><MoneyInput id="rnac" value={f.nonac} onChange={(v) => setF({ ...f, nonac: v })} disabled={!canPrice} /></Field>
+          </div>
+          <Field label="Description" htmlFor="rd"><Input id="rd" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={300} placeholder="Optional, for example: double bed, balcony" /></Field>
+          <Field label="Availability">
+            <Segmented ariaLabel="Status" className="w-full" value={f.status} onChange={(v) => setF({ ...f, status: v })} options={[{ value: "active", label: "In service" }, { value: "maintenance", label: "Maintenance" }]} />
+          </Field>
+          {f.status === "maintenance" ? (
+            <Field label="Maintenance note" htmlFor="mn"><Textarea id="mn" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={300} rows={2} placeholder="What needs fixing" /></Field>
+          ) : null}
+        </div>
+      ) : tab === "photos" ? (
+        <Photos room={room} />
+      ) : (
+        <div>
+          {!log.data ? <Skeleton className="h-24" /> : log.data.log.length ? (
+            <ol className="space-y-3">
+              {log.data.log.map((l) => (
+                <li key={l.id} className="text-sm">
+                  <span>{CLEAN_LABEL[l.from_status]} → <strong>{CLEAN_LABEL[l.to_status]}</strong>{l.reason ? ` · ${l.reason}` : ""}</span>
+                  <span className="block text-xs text-ink-3">{formatDateTime(l.at)}{l.by_name ? ` · ${l.by_name}${l.staff_id ? ` (${l.staff_id})` : ""}` : ""}</span>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="text-sm text-ink-3">No cleaning changes recorded yet.</p>}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function Photos({ room }: { room: RoomView }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.set("kind", "room_photo");
+      fd.set("refId", String(room.id));
+      fd.set("file", file);
+      const res = await fetch("/api/files", { method: "POST", body: fd, credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Upload failed");
+      toast("Photo added");
+      refreshAll();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: string) => {
+    try {
+      await api(`/api/files/${id}`, { method: "DELETE" });
+      toast("Photo removed");
+      refreshAll();
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        {room.photos.map((id) => (
+          <div key={id} className="relative overflow-hidden rounded-lg border border-line">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/files/${id}`} alt={`Room ${room.number}`} className="aspect-[4/3] w-full object-cover" />
+            <button onClick={() => remove(id)} className="absolute right-2 top-2 rounded-md bg-white/90 p-1.5 text-bad-700 shadow" aria-label="Remove photo"><Trash2 className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </div>
+      {room.photos.length < 4 ? (
+        <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
+          <ImagePlus className="h-4 w-4" /> {busy ? "Uploading…" : "Add photo (JPEG, PNG or WebP, up to 2 MB)"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      ) : <p className="text-sm text-ink-3">A room can have up to 4 photos.</p>}
+    </div>
+  );
+}
+
+function AddRoom({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ number: "", floor: "0", description: "", ac: "2000", nonac: "1500" });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const ac = toPaise(f.ac), nonac = toPaise(f.nonac);
+    if (!f.number.trim() || !ac || !nonac) return setError("Enter the room number and both prices");
+    setBusy(true);
+    try {
+      await api("/api/rooms", { method: "POST", body: { number: f.number.trim(), floor: Number(f.floor), description: f.description, rateAcPaise: ac, rateNonAcPaise: nonac } });
+      toast(`Room ${f.number} added`);
+      refreshAll();
+      onClose();
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()} title="Add a room" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Add room</Button></>}>
       <div className="space-y-4">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Room number" htmlFor="rn" required>
-            <Input id="rn" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={10} />
-          </Field>
-          <Field label="Floor" htmlFor="fl">
-            <Select id="fl" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })}>
-              <option value="0">Ground floor</option>
-              <option value="1">First floor</option>
-            </Select>
-          </Field>
+          <Field label="Room number" htmlFor="nr" required><Input id="nr" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={10} /></Field>
+          <Field label="Floor" htmlFor="nf"><Select id="nf" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })}><option value="0">Ground floor</option><option value="1">First floor</option></Select></Field>
         </div>
-        <Field label="Room type">
-          <Segmented ariaLabel="Room type" className="w-full" value={f.type} onChange={(v) => setF({ ...f, type: v })} options={[{ value: "AC", label: "AC" }, { value: "NON_AC", label: "Non-AC" }]} />
-        </Field>
-        <Field label="Price per night" htmlFor="rate" required>
-          <MoneyInput id="rate" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
-        </Field>
-        <Field label="Status">
-          <Segmented ariaLabel="Status" className="w-full" value={f.status} onChange={(v) => setF({ ...f, status: v })} options={[{ value: "active", label: "In service" }, { value: "maintenance", label: "Maintenance" }]} />
-        </Field>
-        <Field label="Notes" htmlFor="notes" hint="Optional, for example what needs repair.">
-          <Textarea id="notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} maxLength={200} rows={2} />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="AC price" htmlFor="nac" required><MoneyInput id="nac" value={f.ac} onChange={(v) => setF({ ...f, ac: v })} /></Field>
+          <Field label="Non-AC price" htmlFor="nnac" required><MoneyInput id="nnac" value={f.nonac} onChange={(v) => setF({ ...f, nonac: v })} /></Field>
+        </div>
+        <Field label="Description" htmlFor="nd"><Input id="nd" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={300} /></Field>
       </div>
     </Dialog>
   );

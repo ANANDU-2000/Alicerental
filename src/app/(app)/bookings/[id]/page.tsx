@@ -2,36 +2,44 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, FileText, Share2, Download, Phone, Printer } from "lucide-react";
-import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Segmented, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
-import { StatusBadge, unitLabel } from "@/components/booking-bits";
+import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X } from "lucide-react";
+import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
+import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
-import { useUser } from "@/components/shell";
-import { api, useApi, refreshAll, newRef, ApiError, useOnline } from "@/lib/client/api";
-import { formatINR, rupees, toPaise } from "@/lib/money";
+import { useCan } from "@/components/shell";
+import { PaymentDialog } from "@/components/payment-dialog";
+import { api, useApi, refreshAll, ApiError, useOnline } from "@/lib/client/api";
+import { formatINR, toPaise } from "@/lib/money";
 import { formatDate, formatDateTime, todayIST } from "@/lib/time";
+import { confirmationText, waLink, waNumber } from "@/lib/whatsapp";
 import type { BookingRow, PaymentRow } from "@/lib/bookings";
+import type { Settings } from "@/lib/settings";
 
 interface Detail {
   booking: BookingRow;
-  payments: PaymentRow[];
-  summary: { received: number; refunded: number; paid: number; balance: number; status: string };
-  activity: { id: number; at: string; detail: string; user_name: string | null }[];
+  payments: (PaymentRow & { verified_by_name: string | null; verified_at: string | null; voided: boolean; void_reason: string | null })[];
+  summary: { received: number; refunded: number; paid: number; pending: number; balance: number; status: string };
+  activity: { id: number; at: string; detail: string; user_name: string | null; staff_id: string | null }[];
+  bills: { id: number; number: string; kind: string; issued_at: string; superseded_at: string | null }[];
   due: number;
 }
-
-const KIND: Record<string, string> = { advance: "Advance", partial: "Part payment", final: "Final payment", refund: "Refund" };
-const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank: "Bank transfer" };
 
 export default function BookingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const q = useApi<Detail>(`/api/bookings/${id}`);
-  const user = useUser();
+  const settings = useApi<Settings>("/api/settings");
   const online = useOnline();
   const toast = useToast();
-  const [dialog, setDialog] = useState<null | "pay" | "checkout" | "cancel" | "void">(null);
+  const canEdit = useCan("bookings", "edit");
+  const canCancel = useCan("bookings", "cancel");
+  const canCheck = useCan("checkin", "edit");
+  const canPay = useCan("payments", "create");
+  const canVerify = useCan("payments", "edit");
+  const canVoid = useCan("payments", "cancel");
+  const canBill = useCan("bills", "view");
+  const [dialog, setDialog] = useState<null | "pay" | "checkout" | "cancel" | "noshow" | "void">(null);
   const [voidTarget, setVoidTarget] = useState<PaymentRow | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (q.error && !q.data) {
@@ -52,13 +60,18 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
     );
   }
 
-  const { booking: b, payments, summary, activity, due } = q.data;
+  const { booking: b, payments, summary, activity, bills, due } = q.data;
   const today = todayIST();
   const open = b.status === "confirmed" || b.status === "checked_in";
-  const canCheckIn = b.status === "confirmed" && today >= b.check_in && today < b.check_out;
+  const canCheckInNow = b.status === "confirmed" && today >= b.check_in && today < b.check_out;
+  const roomNotReady = b.room_cleaning !== "ready";
+  const pendingPays = payments.filter((p) => p.status === "pending" && !p.voided);
+  const property = settings.data?.property;
+  const activeBill = bills.find((x) => x.kind === "guest" && !x.superseded_at);
+  const activeInvoice = bills.find((x) => x.kind === "invoice" && !x.superseded_at);
 
   const doCheckIn = async () => {
-    setBusy(true);
+    setBusy("checkin");
     setActionError(null);
     try {
       await api(`/api/bookings/${b.id}/checkin`, { method: "POST", body: { version: b.version } });
@@ -68,46 +81,44 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
       setActionError((e as ApiError).message);
       if ((e as ApiError).code === "stale") q.reload();
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const billUrl = `/api/bookings/${b.id}/bill`;
-  const shareBill = async () => {
+  const verify = async (p: PaymentRow, received: boolean) => {
+    setBusy(`v${p.id}`);
+    setActionError(null);
     try {
-      const res = await fetch(billUrl, { credentials: "same-origin" });
-      if (!res.ok) throw new Error();
-      const blob = await res.blob();
-      const file = new File([blob], `bill-${b.code}.pdf`, { type: "application/pdf" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Bill ${b.code}`, text: `Bill ${b.code} from Alico Haven` });
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        toast("Sharing isn't supported on this device, so the bill was downloaded", "info");
-      }
+      await api(`/api/payments/${p.id}/verify`, { method: "POST", body: { received } });
+      toast(received ? `${formatINR(p.amount_paise)} confirmed as received` : `${formatINR(p.amount_paise)} marked as not received`);
+      refreshAll();
     } catch (e) {
-      if ((e as Error).name !== "AbortError") toast("Couldn't get the bill. Check the connection.", "bad");
+      setActionError((e as ApiError).message);
+    } finally {
+      setBusy(null);
     }
   };
+
+  const waConfirm = property && b.guest_phone && waNumber(b.guest_phone)
+    ? waLink(b.guest_phone, confirmationText(property, b, due, summary.paid))
+    : null;
 
   return (
     <div className="animate-fade-in space-y-5">
       <BackLink />
       <CachedNote show={q.fromCache} at={q.cachedAt} />
 
-      {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{b.guest_name}</h1>
             <StatusBadge status={b.status} />
+            {b.cancel_type === "no_show" ? <Badge tone="bad">No-show</Badge> : null}
+            {b.source === "walk_in" ? <Badge>Walk-in</Badge> : null}
+            {b.company_name ? <Badge tone="info">Company</Badge> : null}
           </div>
           <p className="mt-1 text-sm text-ink-3">
-            {b.code} · Room {b.room_number} ({b.room_type === "AC" ? "AC" : "Non-AC"}) · {formatDate(b.check_in, { day: "numeric", month: "short" })} to {formatDate(b.check_out, { day: "numeric", month: "short", year: "numeric" })}
+            {b.code} · Room {b.room_number} ({b.ac ? "AC" : "Non-AC"}) · {formatDate(b.check_in, { day: "numeric", month: "short" })} to {formatDate(b.check_out, { day: "numeric", month: "short", year: "numeric" })}
           </p>
         </div>
         <div className="text-right">
@@ -115,62 +126,101 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <p className={`tabular text-2xl font-semibold tracking-tight ${summary.balance > 0 ? "text-bad-700" : summary.balance < 0 ? "text-warn-700" : "text-ok-700"}`}>
             {summary.balance === 0 ? "Paid" : formatINR(Math.abs(summary.balance))}
           </p>
+          {summary.pending ? <p className="text-xs text-warn-700">{formatINR(summary.pending)} waiting for verification</p> : null}
         </div>
       </div>
 
-      {/* Actions */}
       <div className="no-print flex flex-wrap gap-2">
-        {b.status === "confirmed" ? (
-          <Button onClick={doCheckIn} loading={busy} disabled={!canCheckIn || !online} title={!canCheckIn ? `Check-in opens on ${formatDate(b.check_in)}` : undefined}>
+        {b.status === "confirmed" && canCheck ? (
+          <Button onClick={doCheckIn} loading={busy === "checkin"} disabled={!canCheckInNow || !online || roomNotReady || b.room_status !== "active"} title={!canCheckInNow ? `Check-in opens on ${formatDate(b.check_in)}` : undefined}>
             <LogIn className="h-4 w-4" /> Check in
           </Button>
         ) : null}
-        {b.status === "checked_in" ? (
+        {b.status === "checked_in" && canCheck ? (
           <Button onClick={() => setDialog("checkout")} disabled={!online}><LogOut className="h-4 w-4" /> Check out</Button>
         ) : null}
-        <Button variant={b.status === "checked_in" ? "secondary" : open ? "secondary" : "primary"} onClick={() => setDialog("pay")} disabled={!online}>
-          <IndianRupee className="h-4 w-4" /> {summary.balance < 0 ? "Record refund" : "Record payment"}
-        </Button>
-        {open ? (
-          <Link href={`/bookings/${b.id}/edit`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
-            <Pencil className="h-4 w-4" /> Edit
-          </Link>
+        {canPay ? (
+          <Button variant={b.status === "checked_out" && summary.balance > 0 ? "primary" : "secondary"} onClick={() => setDialog("pay")} disabled={!online}>
+            <IndianRupee className="h-4 w-4" /> {summary.balance < 0 ? "Record refund" : "Record payment"}
+          </Button>
         ) : null}
-        <a href={billUrl} target="_blank" rel="noopener" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
-          <FileText className="h-4 w-4" /> Bill
-        </a>
-        <a href={`${billUrl}?download=1`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line-2 bg-surface shadow-sm hover:bg-canvas" aria-label="Download bill PDF" title="Download PDF">
-          <Download className="h-4 w-4" />
-        </a>
-        <Button variant="secondary" size="icon" onClick={shareBill} aria-label="Share bill" title="Share bill"><Share2 className="h-4 w-4" /></Button>
-        {b.status === "confirmed" ? (
-          <Button variant="danger" onClick={() => setDialog("cancel")} disabled={!online} className="sm:ml-auto"><Ban className="h-4 w-4" /> Cancel booking</Button>
+        {open && canEdit ? (
+          <LinkButton href={`/bookings/${b.id}/edit`}><Pencil className="h-4 w-4" /> Edit</LinkButton>
+        ) : null}
+        {canBill ? (
+          <LinkButton href={`/print/${b.id}?type=bill`}><Printer className="h-4 w-4" /> Bill</LinkButton>
+        ) : null}
+        {canBill && b.company_name ? (
+          <LinkButton href={`/print/${b.id}?type=invoice`}><Building2 className="h-4 w-4" /> Invoice</LinkButton>
+        ) : null}
+        {waConfirm && b.status !== "cancelled" ? (
+          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+            <MessageCircle className="h-4 w-4" /> WhatsApp
+          </a>
+        ) : null}
+        {b.status === "confirmed" && canCancel ? (
+          <div className="flex gap-2 sm:ml-auto">
+            {today >= b.check_in ? (
+              <Button variant="secondary" onClick={() => setDialog("noshow")} disabled={!online}><UserX className="h-4 w-4" /> No-show</Button>
+            ) : null}
+            <Button variant="danger" onClick={() => setDialog("cancel")} disabled={!online}><Ban className="h-4 w-4" /> Cancel</Button>
+          </div>
         ) : null}
       </div>
-      {b.status === "confirmed" && !canCheckIn && today < b.check_in ? (
+
+      {b.status === "confirmed" && !canCheckInNow && today < b.check_in ? (
         <p className="-mt-2 text-sm text-ink-3">Check-in opens on {formatDate(b.check_in, { weekday: "long", day: "numeric", month: "short" })}.</p>
       ) : null}
+      {b.status === "confirmed" && canCheckInNow && b.room_status !== "active" ? (
+        <Notice tone="warn">Room {b.room_number} is under maintenance. Move the guest to another room with Edit before check-in.</Notice>
+      ) : b.status === "confirmed" && canCheckInNow && roomNotReady ? (
+        <Notice tone="warn">
+          Room {b.room_number} is not ready ({CLEAN_LABEL[b.room_cleaning]}). Mark it clean on the <Link href="/rooms" className="font-medium underline">Rooms</Link> page before check-in.
+        </Notice>
+      ) : null}
       {b.status === "confirmed" && today >= b.check_out ? (
-        <Notice tone="warn">This booking&apos;s dates have passed without a check-in. Edit the dates if the guest is still coming, or cancel it.</Notice>
+        <Notice tone="warn">This booking&apos;s dates have passed without a check-in. Edit the dates if the guest is still coming, or mark it as a no-show.</Notice>
       ) : null}
       {actionError ? <ErrorNote>{actionError}</ErrorNote> : null}
+
+      {pendingPays.length ? (
+        <Card className="border-warn-200 bg-warn-50">
+          <div className="space-y-3 p-4 sm:p-5">
+            <p className="text-sm font-semibold text-warn-800">{pendingPays.length === 1 ? "1 payment is" : `${pendingPays.length} payments are`} waiting for verification</p>
+            {pendingPays.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span><span className="tabular font-medium">{formatINR(p.amount_paise)}</span> · {METHOD_LABEL[p.method]}{p.reference ? ` · Ref ${p.reference}` : ""} · {p.receipt_no}</span>
+                {canVerify ? (
+                  <span className="flex gap-2">
+                    <Button size="sm" onClick={() => verify(p, true)} loading={busy === `v${p.id}`} disabled={!online}><Check className="h-4 w-4" /> Received</Button>
+                    <Button size="sm" variant="secondary" onClick={() => verify(p, false)} disabled={!online || busy === `v${p.id}`}><X className="h-4 w-4" /> Not received</Button>
+                  </span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <Card>
-            <CardHeader title="Charges" subtitle={b.billing_mode === "nights" ? "Billed per night" : "Billed per 24 hours"} />
+            <CardHeader title="Charges" subtitle={`${b.billing_mode === "nights" ? "Billed per night" : "Billed per 24 hours"} · price saved at booking`} />
             <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
               <Row label={`${unitLabel(b.billing_mode, b.units)} × ${formatINR(b.rate_paise)}`} value={formatINR(b.room_charge_paise)} />
-              {b.extra_paise ? <Row label={`Extra${b.extra_note ? ` (${b.extra_note})` : ""}`} value={formatINR(b.extra_paise)} /> : null}
+              {b.bed_charge_paise ? <Row label={`Extra bed × ${b.extra_beds}`} value={formatINR(b.bed_charge_paise)} /> : null}
+              {b.guest_charge_paise ? <Row label="Extra adults" value={formatINR(b.guest_charge_paise)} /> : null}
+              {b.extra_paise ? <Row label={`Additional${b.extra_note ? ` (${b.extra_note})` : ""}`} value={formatINR(b.extra_paise)} /> : null}
               {b.discount_paise ? <Row label="Discount" value={`− ${formatINR(b.discount_paise)}`} /> : null}
               {b.status === "cancelled" ? (
                 <>
                   <Row label="Stay total (cancelled)" value={<s className="text-ink-3">{formatINR(b.total_paise)}</s>} />
-                  <Row label="Cancellation charge" value={formatINR(b.cancel_charge_paise)} />
+                  <Row label={b.cancel_type === "no_show" ? "No-show charge" : "Cancellation charge"} value={formatINR(b.cancel_charge_paise)} />
                 </>
               ) : null}
               <Row label="Total" value={formatINR(due)} strong />
-              <Row label="Paid" value={formatINR(summary.paid)} />
+              <Row label="Paid (verified)" value={formatINR(summary.paid)} />
+              {summary.pending ? <Row label="Waiting for verification" value={formatINR(summary.pending)} /> : null}
               <Row label={summary.balance < 0 ? "Refund due to guest" : "Balance"} value={formatINR(Math.abs(summary.balance))} strong />
             </dl>
           </Card>
@@ -180,14 +230,17 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
             {payments.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {payments.map((p) => (
-                  <li key={p.id} className={`flex items-start justify-between gap-3 px-4 py-3 sm:px-5 ${p.voided ? "opacity-60" : ""}`}>
+                  <li key={p.id} className={`flex items-start justify-between gap-3 px-4 py-3 sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
                     <div className="min-w-0 text-sm">
                       <p className="font-medium">
-                        {KIND[p.kind]} · {METHOD[p.method]} {p.voided ? <Badge tone="bad" className="ml-1">Voided</Badge> : null}
+                        {KIND_LABEL[p.kind]} · {METHOD_LABEL[p.method]}
+                        {p.voided ? <Badge tone="bad" className="ml-1">Voided</Badge> : p.status === "pending" ? <Badge tone="warn" className="ml-1">To verify</Badge> : p.status === "not_received" ? <Badge tone="bad" className="ml-1">Not received</Badge> : null}
                       </p>
                       <p className="text-ink-3">
-                        {formatDateTime(p.received_at)}{p.recorded_by_name ? ` · by ${p.recorded_by_name}` : ""}{p.reference ? ` · Ref ${p.reference}` : ""}
+                        {p.receipt_no} · {formatDateTime(p.received_at)}{p.recorded_by_name ? ` · by ${p.recorded_by_name}${p.recorded_by_staff ? ` (${p.recorded_by_staff})` : ""}` : ""}
                       </p>
+                      {p.reference ? <p className="text-ink-3">Ref {p.reference}</p> : null}
+                      {p.verified_by_name && p.status !== "pending" ? <p className="text-ink-3">Checked by {p.verified_by_name}{p.verified_at ? `, ${formatDateTime(p.verified_at)}` : ""}</p> : null}
                       {p.note ? <p className="text-ink-3">{p.note}</p> : null}
                       {p.voided && p.void_reason ? <p className="text-bad-700">Void reason: {p.void_reason}</p> : null}
                     </div>
@@ -195,9 +248,14 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
                       <span className={`tabular font-semibold ${p.voided ? "line-through" : ""} ${p.kind === "refund" ? "text-warn-700" : ""}`}>
                         {p.kind === "refund" ? "− " : ""}{formatINR(p.amount_paise)}
                       </span>
-                      {user?.role === "owner" && !p.voided ? (
-                        <button className="text-xs font-medium text-ink-3 hover:text-bad-700" onClick={() => { setVoidTarget(p); setDialog("void"); }}>Void</button>
-                      ) : null}
+                      <span className="flex gap-3">
+                        {canBill && !p.voided && p.status === "received" ? (
+                          <Link href={`/print/${b.id}?type=receipt&payment=${p.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"><Receipt className="h-3.5 w-3.5" />Receipt</Link>
+                        ) : null}
+                        {canVoid && !p.voided ? (
+                          <button className="text-xs font-medium text-ink-3 hover:text-bad-700" onClick={() => { setVoidTarget(p); setDialog("void"); }}>Void</button>
+                        ) : null}
+                      </span>
                     </div>
                   </li>
                 ))}
@@ -214,14 +272,33 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
             <dl className="grid grid-cols-2 gap-4 border-t border-line px-4 py-4 sm:px-5">
               <KV label="Check-in">{b.actual_check_in_at ? formatDateTime(b.actual_check_in_at) : `${formatDate(b.check_in)}, from ${b.check_in_time}`}</KV>
               <KV label="Check-out">{b.actual_check_out_at ? formatDateTime(b.actual_check_out_at) : `${formatDate(b.check_out)}, by ${b.check_out_time}`}</KV>
-              <KV label="Room">{b.room_number} · {b.room_type === "AC" ? "AC" : "Non-AC"} · {b.room_floor === 0 ? "Ground" : "First"} floor</KV>
-              <KV label="Guests">{b.guest_count}</KV>
+              <KV label="Room">{b.room_number} · {b.ac ? "AC" : "Non-AC"} · {b.room_floor === 0 ? "Ground" : "First"} floor</KV>
+              <KV label="Guests">{b.adults} adult{b.adults === 1 ? "" : "s"}{b.children ? `, ${b.children} child${b.children === 1 ? "" : "ren"}` : ""}{b.extra_beds ? ` · ${b.extra_beds} extra bed${b.extra_beds === 1 ? "" : "s"}` : ""}</KV>
               <KV label="Phone">{b.guest_phone ? <a className="inline-flex items-center gap-1 text-brand-700 hover:underline" href={`tel:${b.guest_phone.replace(/\s/g, "")}`}><Phone className="h-3.5 w-3.5" />{b.guest_phone}</a> : "—"}</KV>
+              <KV label="Expected arrival">{b.arrival_time ? b.arrival_time.slice(0, 5) : "—"}</KV>
               <KV label="ID proof">{b.id_proof || "—"}</KV>
+              <KV label="Room status">{CLEAN_LABEL[b.room_cleaning]}</KV>
               {b.guest_address ? <div className="col-span-2"><KV label="Address">{b.guest_address}</KV></div> : null}
+              {b.company_name ? (
+                <div className="col-span-2">
+                  <KV label="Company">
+                    {b.company_name}
+                    {b.company_contact ? ` · ${b.company_contact}` : ""}
+                    {b.company_gstin ? ` · GSTIN ${b.company_gstin}` : ""}
+                    {b.company_address ? <span className="block text-ink-3">{b.company_address}</span> : null}
+                  </KV>
+                </div>
+              ) : null}
               {b.notes ? <div className="col-span-2"><KV label="Notes">{b.notes}</KV></div> : null}
-              {b.status === "cancelled" ? <div className="col-span-2"><KV label="Cancelled">{formatDateTime(b.cancelled_at)}{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}</KV></div> : null}
+              {b.status === "cancelled" ? <div className="col-span-2"><KV label={b.cancel_type === "no_show" ? "No-show" : "Cancelled"}>{formatDateTime(b.cancelled_at)}{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}</KV></div> : null}
               <div className="col-span-2"><KV label="Booked">{formatDateTime(b.created_at)}{b.created_by_name ? ` by ${b.created_by_name}` : ""}</KV></div>
+              {activeBill || activeInvoice ? (
+                <div className="col-span-2">
+                  <KV label="Documents">
+                    {[activeBill ? `Bill ${activeBill.number}` : null, activeInvoice ? `Invoice ${activeInvoice.number}` : null].filter(Boolean).join(" · ")}
+                  </KV>
+                </div>
+              ) : null}
             </dl>
           </Card>
           <Card>
@@ -230,7 +307,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
               {activity.map((a) => (
                 <li key={a.id} className="text-sm">
                   <span className="text-ink">{a.detail}</span>
-                  <span className="mt-0.5 block text-xs text-ink-3">{formatDateTime(a.at)}{a.user_name ? ` · ${a.user_name}` : ""}</span>
+                  <span className="mt-0.5 block text-xs text-ink-3">{formatDateTime(a.at)}{a.user_name ? ` · ${a.user_name}${a.staff_id ? ` (${a.staff_id})` : ""}` : ""}</span>
                 </li>
               ))}
             </ol>
@@ -240,10 +317,17 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
       {dialog === "pay" ? <PaymentDialog b={b} balance={summary.balance} paid={summary.paid} onClose={() => setDialog(null)} /> : null}
       {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} /> : null}
-      {dialog === "cancel" ? <CancelDialog b={b} paid={summary.paid} onClose={() => setDialog(null)} /> : null}
+      {dialog === "cancel" || dialog === "noshow" ? <CancelDialog b={b} paid={summary.paid} type={dialog === "noshow" ? "no_show" : "cancelled"} onClose={() => setDialog(null)} /> : null}
       {dialog === "void" && voidTarget ? <VoidDialog p={voidTarget} onClose={() => { setDialog(null); setVoidTarget(null); }} /> : null}
-      <button onClick={() => window.print()} className="no-print hidden" aria-hidden tabIndex={-1}><Printer /></button>
     </div>
+  );
+}
+
+function LinkButton({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+      {children}
+    </Link>
   );
 }
 
@@ -264,90 +348,9 @@ function Row({ label, value, strong }: { label: React.ReactNode; value: React.Re
   );
 }
 
-function PaymentDialog({ b, balance, paid, onClose }: { b: BookingRow; balance: number; paid: number; onClose: () => void }) {
-  const toast = useToast();
-  const refundMode = balance < 0;
-  const defaultKind = refundMode ? "refund" : b.status === "confirmed" ? "advance" : b.status === "checked_in" ? "partial" : "final";
-  const [kind, setKind] = useState<"advance" | "partial" | "final" | "refund">(defaultKind);
-  const [amount, setAmount] = useState(balance !== 0 ? rupees(Math.abs(balance)) : "");
-  const [method, setMethod] = useState<"cash" | "upi" | "bank">("cash");
-  const [reference, setReference] = useState("");
-  const [note, setNote] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [ref] = useState(newRef);
-  const paise = toPaise(amount);
-
-  const save = async () => {
-    if (!paise || paise <= 0) return setError("Enter the amount");
-    if (kind === "refund" && paise > paid) return setError(`A refund can't be more than the ${formatINR(paid)} received`);
-    if (!confirmed) return setError(kind === "refund" ? "Confirm the refund was paid to the guest" : "Confirm the money was received");
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/api/bookings/${b.id}/payments`, { method: "POST", body: { clientRef: ref, kind, method, amountPaise: paise, reference: reference.trim() || null, note: note.trim() || null, confirmedReceived: true } });
-      toast(kind === "refund" ? `Refund of ${formatINR(paise)} recorded` : `${formatINR(paise)} received from ${b.guest_name}`);
-      refreshAll();
-      onClose();
-    } catch (e) {
-      setError((e as ApiError).message);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(v) => !v && onClose()}
-      title={kind === "refund" ? "Record refund" : "Record payment"}
-      description={balance > 0 ? `${formatINR(balance)} is still due.` : balance < 0 ? `${formatINR(-balance)} is owed back to the guest.` : "This booking is fully paid."}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} loading={busy} disabled={!confirmed}>Save {kind === "refund" ? "refund" : "payment"}</Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="Type">
-          <Segmented
-            ariaLabel="Payment type"
-            className="w-full"
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: "advance", label: "Advance" },
-              { value: "partial", label: "Part" },
-              { value: "final", label: "Final" },
-              { value: "refund", label: "Refund" },
-            ]}
-          />
-        </Field>
-        <Field label="Amount" htmlFor="pay-amt" required>
-          <MoneyInput id="pay-amt" value={amount} onChange={setAmount} autoFocus />
-        </Field>
-        <Field label={kind === "refund" ? "Paid back by" : "Paid by"}>
-          <Segmented ariaLabel="Method" className="w-full" value={method} onChange={setMethod} options={[{ value: "cash", label: "Cash" }, { value: "upi", label: "UPI" }, { value: "bank", label: "Bank" }]} />
-        </Field>
-        {method !== "cash" ? (
-          <Field label="Reference" htmlFor="pay-ref" hint="Transaction ID (optional)">
-            <Input id="pay-ref" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
-          </Field>
-        ) : null}
-        <Field label="Note" htmlFor="pay-note">
-          <Input id="pay-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Optional" />
-        </Field>
-        <Checkbox id="pay-ok" checked={confirmed} onChange={setConfirmed} label={kind === "refund" ? "I confirm this refund has been paid to the guest" : "I confirm this money has been received"} />
-      </div>
-    </Dialog>
-  );
-}
-
 function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () => void; onStale: () => void }) {
   const toast = useToast();
-  const quote = useApi<{ units: number; plannedUnits: number; total: number; previousTotal: number; paid: number; balance: number; checkOut: string; plannedCheckOut: string; billingMode: "nights" | "hours24"; version: number }>(`/api/bookings/${b.id}/checkout`);
+  const quote = useApi<{ units: number; plannedUnits: number; total: number; previousTotal: number; paid: number; pending: number; balance: number; checkOut: string; plannedCheckOut: string; billingMode: "nights" | "hours24"; version: number }>(`/api/bookings/${b.id}/checkout`);
   const [allow, setAllow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -358,7 +361,7 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
     setError(null);
     try {
       await api(`/api/bookings/${b.id}/checkout`, { method: "POST", body: { version: b.version, allowBalance: allow } });
-      toast(`${b.guest_name} checked out. Room ${b.room_number} is free.`);
+      toast(`${b.guest_name} checked out. Room ${b.room_number} now needs cleaning.`);
       refreshAll();
       onClose();
     } catch (e) {
@@ -374,7 +377,7 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
       open
       onOpenChange={(v) => !v && onClose()}
       title={`Check out ${b.guest_name}`}
-      description={`Room ${b.room_number}`}
+      description={`Room ${b.room_number}. After check-out the room is marked as needing cleaning.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
@@ -393,13 +396,14 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
             </Notice>
           ) : null}
           <dl className="space-y-2 text-sm">
-            <Row label={unitLabel(qd.billingMode, qd.units)} value={formatINR(qd.total)} strong />
-            <Row label="Paid" value={formatINR(qd.paid)} />
+            <Row label={`Final bill (${unitLabel(qd.billingMode, qd.units)})`} value={formatINR(qd.total)} strong />
+            <Row label="Paid (verified)" value={formatINR(qd.paid)} />
+            {qd.pending ? <Row label="Waiting for verification" value={formatINR(qd.pending)} /> : null}
             <Row label={qd.balance < 0 ? "Refund due to guest" : "Balance due"} value={formatINR(Math.abs(qd.balance))} strong />
           </dl>
           {qd.balance > 0 ? (
             <>
-              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out, using Record payment.</Notice>
+              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out, using Record payment.{qd.pending ? " Payments waiting for verification don't count yet." : ""}</Notice>
               <Checkbox id="allow-bal" checked={allow} onChange={setAllow} label="Check out anyway, with the balance still owed" description="The amount stays in Pending payments." />
             </>
           ) : qd.balance < 0 ? (
@@ -413,22 +417,23 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
   );
 }
 
-function CancelDialog({ b, paid, onClose }: { b: BookingRow; paid: number; onClose: () => void }) {
+function CancelDialog({ b, paid, type, onClose }: { b: BookingRow; paid: number; type: "cancelled" | "no_show"; onClose: () => void }) {
   const toast = useToast();
   const [reason, setReason] = useState("");
   const [charge, setCharge] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const chargePaise = toPaise(charge || "0");
+  const noShow = type === "no_show";
 
   const go = async () => {
-    if (chargePaise === null) return setError("Enter a valid cancellation charge");
+    if (chargePaise === null) return setError("Enter a valid charge");
     if (chargePaise > b.total_paise) return setError("The charge can't be more than the booking total");
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/bookings/${b.id}/cancel`, { method: "POST", body: { version: b.version, reason: reason.trim() || null, chargePaise } });
-      toast(`Booking ${b.code} cancelled. Room ${b.room_number} is free for those dates.`);
+      await api(`/api/bookings/${b.id}/cancel`, { method: "POST", body: { version: b.version, type, reason: reason.trim() || null, chargePaise } });
+      toast(noShow ? `${b.guest_name} marked as a no-show. Room ${b.room_number} is free.` : `Booking ${b.code} cancelled. Room ${b.room_number} is free for those dates.`);
       refreshAll();
       onClose();
     } catch (e) {
@@ -442,18 +447,18 @@ function CancelDialog({ b, paid, onClose }: { b: BookingRow; paid: number; onClo
     <Dialog
       open
       onOpenChange={(v) => !v && onClose()}
-      title={`Cancel booking ${b.code}?`}
+      title={noShow ? `Mark ${b.guest_name} as a no-show?` : `Cancel booking ${b.code}?`}
       description="The booking stays in History. This can't be undone."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Keep booking</Button>
-          <Button variant="danger" onClick={go} loading={busy}>Cancel booking</Button>
+          <Button variant="danger" onClick={go} loading={busy}>{noShow ? "Mark no-show" : "Cancel booking"}</Button>
         </>
       }
     >
       <div className="space-y-4">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="Cancellation charge" htmlFor="cc" hint="Leave empty for no charge.">
+        <Field label={noShow ? "No-show charge" : "Cancellation charge"} htmlFor="cc" hint="Leave empty for no charge.">
           <MoneyInput id="cc" value={charge} onChange={setCharge} placeholder="0" />
         </Field>
         <Field label="Reason" htmlFor="cr">
@@ -491,8 +496,8 @@ function VoidDialog({ p, onClose }: { p: PaymentRow; onClose: () => void }) {
     <Dialog
       open
       onOpenChange={(v) => !v && onClose()}
-      title={`Void ${formatINR(p.amount_paise)} ${KIND[p.kind].toLowerCase()}?`}
-      description="Use this only for a payment entered by mistake. The record stays, marked as voided."
+      title={`Void ${formatINR(p.amount_paise)} ${KIND_LABEL[p.kind].toLowerCase()}?`}
+      description={`Receipt ${p.receipt_no}. Use this only for a payment entered by mistake. The record stays, marked as voided.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Keep payment</Button>
@@ -509,3 +514,4 @@ function VoidDialog({ p, onClose }: { p: PaymentRow; onClose: () => void }) {
     </Dialog>
   );
 }
+

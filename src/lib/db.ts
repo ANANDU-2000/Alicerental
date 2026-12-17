@@ -5,10 +5,19 @@ declare global {
   var __ahSql: postgres.Sql | undefined;
 }
 
+/** Schema holding this deployment's data. "public" for the real app, e.g. "demo" for the demo copy. */
+export const SCHEMA = (() => {
+  const s = process.env.DB_SCHEMA || "public";
+  if (!/^[a-z_][a-z0-9_]{0,30}$/.test(s)) throw new Error("DB_SCHEMA must be a simple lowercase name");
+  return s;
+})();
+export const IS_DEMO = process.env.DEMO_MODE === "1" && SCHEMA !== "public";
+
 function create() {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const url = (SCHEMA !== "public" && process.env.DATABASE_URL_UNPOOLED) || process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not configured");
   return postgres(url, {
+    connection: { search_path: SCHEMA === "public" ? "public" : `${SCHEMA},public` },
     max: 3,
     idle_timeout: 20,
     connect_timeout: 15,

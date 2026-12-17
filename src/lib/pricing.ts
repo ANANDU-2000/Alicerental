@@ -33,21 +33,38 @@ export function billableUnits(s: StayInput): number {
 export interface ChargeInput {
   ratePaise: number;
   units: number;
+  extraBeds?: number;
+  bedRatePaise?: number;
+  extraGuests?: number;
+  guestRatePaise?: number;
   extraPaise?: number;
   discountPaise?: number;
 }
 
+/**
+ * Adults beyond the base occupancy who are not covered by an extra bed.
+ * Children are not charged as extra guests.
+ */
+export function extraGuestCount(adults: number, baseOccupancy: number, extraBeds: number) {
+  return Math.max(0, adults - baseOccupancy - extraBeds);
+}
+
 export function charges(c: ChargeInput) {
   const roomCharge = c.ratePaise * c.units;
+  const bedCharge = (c.extraBeds ?? 0) * (c.bedRatePaise ?? 0) * c.units;
+  const guestCharge = (c.extraGuests ?? 0) * (c.guestRatePaise ?? 0) * c.units;
   const extra = c.extraPaise ?? 0;
-  const discount = Math.min(c.discountPaise ?? 0, roomCharge + extra);
-  return { roomCharge, extra, discount, total: roomCharge + extra - discount };
+  const gross = roomCharge + bedCharge + guestCharge + extra;
+  const discount = Math.min(c.discountPaise ?? 0, gross);
+  return { roomCharge, bedCharge, guestCharge, extra, discount, total: gross - discount };
 }
 
 export interface PaymentLike {
   kind: "advance" | "partial" | "final" | "refund";
   amount_paise: number;
   voided?: boolean;
+  /** Only "received" payments count. Pending UPI/bank payments wait for staff to verify them. */
+  status?: "received" | "pending" | "not_received";
 }
 
 export type PayStatus = "unpaid" | "partial" | "paid" | "refund_due";
@@ -60,8 +77,13 @@ export function amountDue(b: { status: string; total_paise: number; cancel_charg
 export function paymentSummary(due: number, payments: PaymentLike[]) {
   let received = 0;
   let refunded = 0;
+  let pending = 0;
   for (const p of payments) {
-    if (p.voided) continue;
+    if (p.voided || p.status === "not_received") continue;
+    if (p.status === "pending") {
+      if (p.kind !== "refund") pending += p.amount_paise;
+      continue;
+    }
     if (p.kind === "refund") refunded += p.amount_paise;
     else received += p.amount_paise;
   }
@@ -71,5 +93,5 @@ export function paymentSummary(due: number, payments: PaymentLike[]) {
   if (balance < 0) status = "refund_due";
   else if (balance === 0) status = "paid";
   else status = paid > 0 ? "partial" : "unpaid";
-  return { received, refunded, paid, balance, status };
+  return { received, refunded, paid, balance, status, pending };
 }

@@ -5,16 +5,29 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const schema = process.env.DB_SCHEMA || "public";
+if (!/^[a-z_][a-z0-9_]{0,30}$/.test(schema)) {
+  console.error("[migrate] DB_SCHEMA must be a simple lowercase name");
+  process.exit(1);
+}
+// A separate schema (the demo copy) needs a direct connection so search_path is honoured.
+const url =
+  (schema !== "public" && process.env.DATABASE_URL_UNPOOLED) || process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!url) {
   console.warn("[migrate] DATABASE_URL is not set; skipping migrations.");
   process.exit(0);
 }
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "migrations");
-const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+const sql = postgres(url, {
+  max: 1,
+  prepare: false,
+  onnotice: () => {},
+  connection: { search_path: schema === "public" ? "public" : `${schema},public` },
+});
 
 try {
+  if (schema !== "public") await sql.unsafe(`create schema if not exists ${schema}`);
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
   // Serialise concurrent builds.
   await sql`select pg_advisory_lock(727001)`;
@@ -29,7 +42,7 @@ try {
     });
     console.log(`[migrate] applied ${file}`);
   }
-  console.log("[migrate] database is up to date");
+  console.log(`[migrate] database is up to date (schema ${schema})`);
 } catch (err) {
   console.error("[migrate] failed:", err.message);
   process.exitCode = 1;

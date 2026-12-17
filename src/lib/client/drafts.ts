@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { idb } from "./idb";
 import { api, ApiError, refreshAll } from "./api";
+import type { BookingPayload } from "@/components/booking-form";
 
 /** A booking saved on this device while offline. It is NOT a booking until the server confirms it. */
 export interface Draft {
@@ -10,22 +11,7 @@ export interface Draft {
   savedAt: number;
   status: "pending" | "conflict" | "error";
   error?: string;
-  payload: {
-    roomId: number;
-    roomNumber: string;
-    checkIn: string;
-    checkOut: string;
-    guestName: string;
-    guestPhone: string | null;
-    guestAddress: string | null;
-    guestCount: number;
-    idProof: string | null;
-    notes: string | null;
-    ratePaise?: number;
-    extraPaise: number;
-    extraNote: string | null;
-    discountPaise: number;
-  };
+  payload: Omit<BookingPayload, "advance" | "checkInNow">;
 }
 
 const EVT = "ah:drafts";
@@ -67,7 +53,7 @@ export async function syncDrafts(): Promise<SyncResult | null> {
     const drafts = (await idb.all<Draft>("drafts")).filter((d) => d.status === "pending");
     for (const d of drafts) {
       try {
-        const res = await api<{ id: number; code?: string }>("/api/bookings", { method: "POST", body: { ...d.payload, clientRef: d.id } });
+        const res = await api<{ id: number; code?: string }>("/api/bookings", { method: "POST", body: { ...stripNumber(d.payload), clientRef: d.id } });
         await idb.del("drafts", d.id);
         out.confirmed.push({ name: d.payload.guestName, code: res.code ?? `#${res.id}` });
       } catch (e) {
@@ -86,4 +72,9 @@ export async function syncDrafts(): Promise<SyncResult | null> {
     if (out.confirmed.length) refreshAll();
   }
   return out;
+}
+
+function stripNumber(p: Draft["payload"]) {
+  const { roomNumber: _n, ...rest } = p;
+  return rest;
 }

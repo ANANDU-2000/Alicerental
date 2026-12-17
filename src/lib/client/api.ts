@@ -134,3 +134,20 @@ export function newRef(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
 }
+
+/** Uploads one file (image, or PDF for expense receipts). Returns the stored file id. */
+export async function uploadFile(kind: "room_photo" | "upi_qr" | "expense_receipt", file: File, refId?: number): Promise<string> {
+  const fd = new FormData();
+  fd.set("kind", kind);
+  if (refId) fd.set("refId", String(refId));
+  fd.set("file", file);
+  let res: Response;
+  try {
+    res = await fetch("/api/files", { method: "POST", body: fd, credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0, "You're offline. Check the connection and try again.", "offline");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? "Upload failed");
+  return (data as { id: string }).id;
+}

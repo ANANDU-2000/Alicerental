@@ -11,8 +11,9 @@ export type BookingStatus = "confirmed" | "checked_in" | "checked_out" | "cancel
 export interface BookingListItem {
   id: number;
   code: string;
+  room_id: number;
   room_number: string;
-  room_type: "AC" | "NON_AC";
+  ac: boolean;
   guest_name: string;
   guest_phone: string | null;
   check_in: string;
@@ -21,6 +22,12 @@ export interface BookingListItem {
   total_paise: number;
   cancel_charge_paise: number;
   paid_paise: number;
+  pending_paise?: number;
+  adults: number;
+  children: number;
+  arrival_time: string | null;
+  check_in_time: string;
+  check_out_time: string;
   units: number;
   billing_mode: "nights" | "hours24";
 }
@@ -42,16 +49,22 @@ export function dueOf(b: { status: string; total_paise: number; cancel_charge_pa
   return b.status === "cancelled" ? b.cancel_charge_paise : b.total_paise;
 }
 
-export function PayBadge({ due, paid }: { due: number; paid: number }) {
+export function PayBadge({ due, paid, pending }: { due: number; paid: number; pending?: number }) {
   const bal = due - paid;
+  if (pending && bal > 0) return <Badge tone="info">UPI to verify</Badge>;
   if (bal === 0) return <Badge tone="ok">Paid</Badge>;
   if (bal < 0) return <Badge tone="warn">Refund {formatINR(-bal)}</Badge>;
   if (paid > 0) return <Badge tone="warn">Due {formatINR(bal)}</Badge>;
   return <Badge tone="neutral">Unpaid {formatINR(bal)}</Badge>;
 }
 
-export function RoomType({ type }: { type: "AC" | "NON_AC" | string }) {
-  return <span>{type === "AC" ? "AC" : "Non-AC"}</span>;
+export const KIND_LABEL: Record<string, string> = { advance: "Advance", partial: "Part payment", final: "Final payment", refund: "Refund" };
+export const METHOD_LABEL: Record<string, string> = { cash: "Cash", upi: "UPI", bank: "Bank transfer", other: "Other" };
+export const CLEAN_LABEL: Record<string, string> = { ready: "Clean / Ready", needs_cleaning: "Needs cleaning", in_progress: "Cleaning in progress", inspection: "Inspection required" };
+
+export function CleaningBadge({ status }: { status: string }) {
+  const tone = status === "ready" ? "ok" : status === "in_progress" ? "info" : "warn";
+  return <Badge tone={tone}>{CLEAN_LABEL[status] ?? status}</Badge>;
 }
 
 export function unitLabel(mode: "nights" | "hours24", n: number) {
@@ -65,7 +78,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
       <Link href={`/bookings/${b.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
         <span className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
           <span className="text-sm font-semibold leading-none">{b.room_number}</span>
-          <span className="mt-0.5 text-[10px] leading-none text-ink-3">{b.room_type === "AC" ? "AC" : "Non-AC"}</span>
+          <span className="mt-0.5 text-[10px] leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -79,7 +92,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
           {right ?? (
             <>
               <StatusBadge status={b.status} />
-              <PayBadge due={dueOf(b)} paid={b.paid_paise} />
+              <PayBadge due={dueOf(b)} paid={b.paid_paise} pending={b.pending_paise} />
             </>
           )}
         </span>

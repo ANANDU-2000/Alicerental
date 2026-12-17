@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { billableUnits, charges, paymentSummary, amountDue } from "./pricing";
+import { billableUnits, charges, paymentSummary, amountDue, extraGuestCount } from "./pricing";
 import { daysBetween, addDays, isDate, todayIST } from "./time";
 import { toPaise, formatINR } from "./money";
 
@@ -32,7 +32,16 @@ describe("billableUnits — 24 hour blocks", () => {
 
 describe("charges", () => {
   it("computes totals with extras and discount", () => {
-    expect(charges({ ratePaise: 200000, units: 3, extraPaise: 30000, discountPaise: 50000 })).toEqual({ roomCharge: 600000, extra: 30000, discount: 50000, total: 580000 });
+    expect(charges({ ratePaise: 200000, units: 3, extraPaise: 30000, discountPaise: 50000 })).toEqual({ roomCharge: 600000, bedCharge: 0, guestCharge: 0, extra: 30000, discount: 50000, total: 580000 });
+  });
+  it("adds extra beds and extra guests per night", () => {
+    const c = charges({ ratePaise: 200000, units: 2, extraBeds: 1, bedRatePaise: 30000, extraGuests: 1, guestRatePaise: 20000 });
+    expect(c).toMatchObject({ roomCharge: 400000, bedCharge: 60000, guestCharge: 40000, total: 500000 });
+  });
+  it("counts extra guests beyond base occupancy not covered by beds", () => {
+    expect(extraGuestCount(2, 2, 0)).toBe(0);
+    expect(extraGuestCount(4, 2, 1)).toBe(1);
+    expect(extraGuestCount(3, 2, 2)).toBe(0);
   });
   it("never goes negative", () => {
     expect(charges({ ratePaise: 100, units: 1, discountPaise: 999 }).total).toBe(0);
@@ -52,6 +61,14 @@ describe("paymentSummary", () => {
     expect(paymentSummary(1000, [{ kind: "final", amount_paise: 1000 }]).status).toBe("paid");
     expect(paymentSummary(0, [{ kind: "advance", amount_paise: 1000 }]).status).toBe("refund_due");
     expect(paymentSummary(0, [{ kind: "advance", amount_paise: 1000 }, { kind: "refund", amount_paise: 1000 }]).status).toBe("paid");
+  });
+  it("ignores pending and not-received payments", () => {
+    const s = paymentSummary(200000, [
+      { kind: "advance", amount_paise: 50000, status: "pending" },
+      { kind: "partial", amount_paise: 50000, status: "not_received" },
+      { kind: "partial", amount_paise: 70000, status: "received" },
+    ]);
+    expect(s).toMatchObject({ paid: 70000, balance: 130000, pending: 50000 });
   });
   it("uses cancellation charge once cancelled", () => {
     expect(amountDue({ status: "cancelled", total_paise: 500000, cancel_charge_paise: 20000 })).toBe(20000);

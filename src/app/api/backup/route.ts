@@ -1,25 +1,32 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { route } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { todayIST } from "@/lib/time";
 
-/** Owner downloads a full JSON copy of the business data (no passwords or sessions). */
+/** Tables in the order they can be restored (parents before children). */
+const BACKUP_TABLES = ["users", "settings", "files", "rooms", "cleaning_log", "bookings", "payments", "bills", "expenses", "cash_days", "cash_adjustments", "activity"] as const;
+
+/**
+ * Owner downloads a full copy of the business data, including uploaded images.
+ * Passwords and sign-in sessions are left out; restored staff must have their passwords reset.
+ * scripts/restore-backup.mjs loads this file into an empty database.
+ */
 export const GET = route(async (_req, { user }) => {
   const sql = db();
-  const [rooms, bookings, payments, settings, users, activity] = await Promise.all([
-    sql`select * from rooms order by id`,
-    sql`select id, code, room_id, guest_name, guest_phone, guest_address, guest_count, id_proof, notes, check_in, check_out,
-               check_in_time, check_out_time, status, billing_mode, rate_paise, units, room_charge_paise, extra_paise, extra_note,
-               discount_paise, cancel_charge_paise, total_paise, actual_check_in_at, actual_check_out_at, cancelled_at,
-               cancel_reason, created_by, updated_by, created_at, updated_at from bookings order by id`,
-    sql`select id, booking_id, kind, method, amount_paise, reference, note, received_at, recorded_by, voided, void_reason, voided_by, voided_at from payments order by id`,
-    sql`select key, value, updated_at from settings`,
-    sql`select id, username, name, role, active, created_at from users order by id`,
-    sql`select id, at, user_id, action, booking_id, detail from activity order by id`,
-  ]);
-  await sql`insert into activity (user_id, action, detail) values (${user.id}, 'backup.downloaded', 'Backup downloaded')`;
-  const data = { app: "alico-haven", version: 1, exportedAt: new Date().toISOString(), note: "Amounts are in paise (1 rupee = 100 paise).", rooms, bookings, payments, settings, users, activity };
-  return new NextResponse(JSON.stringify(data, null, 2), {
+  const data: Record<string, readonly unknown[]> = {};
+  for (const t of BACKUP_TABLES) {
+    if (t === "users") data[t] = await sql`select id, staff_id, username, name, phone, role, permissions, active, version, created_at, updated_at from users order by id`;
+    else if (t === "files") data[t] = await sql`select id, kind, ref_id, mime, size, encode(data, 'base64') as data_base64, created_by, created_at, deleted_at from files order by created_at`;
+    else if (t === "bookings") data[t] = await sql`select * from bookings order by id`.then((rows) => rows.map(({ stay: _s, ...r }) => r));
+    else if (t === "settings") data[t] = await sql`select * from settings order by key`;
+    else if (t === "cash_days") data[t] = await sql`select * from cash_days order by day`;
+    else data[t] = await sql`select * from ${sql(t)} order by id`;
+  }
+  const sequences = await sql`select sequencename as name, last_value from pg_sequences where schemaname = current_schema()`;
+  await audit(sql, user, { action: "backup.downloaded", entity: "backup", detail: "Backup downloaded" });
+  const out = { app: "alico-haven", version: 2, exportedAt: new Date().toISOString(), note: "Amounts are in paise (1 rupee = 100 paise). Passwords are not included.", sequences, tables: data };
+  return new NextResponse(JSON.stringify(out), {
     headers: {
       "Content-Type": "application/json",
       "Content-Disposition": `attachment; filename="alico-haven-backup-${todayIST()}.json"`,

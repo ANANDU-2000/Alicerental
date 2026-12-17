@@ -1,28 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Wallet } from "lucide-react";
-import { Card, CardHeader, Stat, PageHeader, Segmented, Field, Input, Skeleton, ErrorNote, EmptyState, Badge } from "@/components/ui";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Wallet, Plus, QrCode, Check, X, Search, Receipt } from "lucide-react";
+import { Button, Card, CardHeader, Stat, PageHeader, Segmented, Field, Input, Select, Skeleton, ErrorNote, EmptyState, Badge, Dialog, useToast } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
-import { useApi } from "@/lib/client/api";
+import { useCan } from "@/components/shell";
+import { PaymentDialog, UpiQrDialog, type PayTarget } from "@/components/payment-dialog";
+import { dueOf, KIND_LABEL, METHOD_LABEL, type BookingListItem } from "@/components/booking-bits";
+import { api, ApiError, refreshAll, useApi, useOnline } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
 import { addDays, formatDate, formatDateTime, todayIST } from "@/lib/time";
 import type { BalanceRow } from "@/lib/bookings";
 
+interface PayRow { id: number; receipt_no: string; booking_id: number; code: string; guest_name: string; room_number: string; kind: string; method: string; amount_paise: number; status: string; reference: string | null; received_at: string; recorded_by_name: string | null; staff_id: string | null; voided: boolean }
 interface PaymentsData {
   from: string;
   to: string;
-  payments: { id: number; booking_id: number; code: string; guest_name: string; room_number: string; kind: string; method: string; amount_paise: number; reference: string | null; received_at: string; recorded_by_name: string | null; voided: boolean }[];
-  totals: { cash: number; upi: number; bank: number; received: number; refunded: number; net: number };
+  payments: PayRow[];
+  totals: { cash: number; upi: number; bank: number; other: number; received: number; refunded: number; net: number };
   owed: BalanceRow[];
   upcoming: BalanceRow[];
   refunds: BalanceRow[];
+  pending: { id: number; receipt_no: string; booking_id: number; code: string; guest_name: string; amount_paise: number; method: string; received_at: string; reference: string | null }[];
 }
 
 type Range = "today" | "week" | "month" | "custom";
-const KIND: Record<string, string> = { advance: "Advance", partial: "Part", final: "Final", refund: "Refund" };
-const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank: "Bank" };
 
 function rangeDates(r: Range, custom: { from: string; to: string }) {
   const today = todayIST();
@@ -32,60 +36,157 @@ function rangeDates(r: Range, custom: { from: string; to: string }) {
   return custom;
 }
 
-export default function PaymentsPage() {
+function PaymentsInner() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const toast = useToast();
+  const online = useOnline();
+  const canPay = useCan("payments", "create");
+  const canVerify = useCan("payments", "edit");
   const [range, setRange] = useState<Range>("today");
   const [custom, setCustom] = useState({ from: addDays(todayIST(), -30), to: todayIST() });
+  const [method, setMethod] = useState("");
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [qText, setQText] = useState("");
+  const [picker, setPicker] = useState(false);
+  const [target, setTarget] = useState<{ b: PayTarget; balance: number; paid: number } | null>(null);
+  const [qr, setQr] = useState(false);
+  const [busy, setBusy] = useState<number | null>(null);
   const { from, to } = useMemo(() => rangeDates(range, custom), [range, custom]);
-  const q = useApi<PaymentsData>(from && to && to >= from ? `/api/payments?from=${from}&to=${to}` : null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setQText(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    if (params.get("record") === "1" && canPay) {
+      setPicker(true);
+      router.replace("/payments", { scroll: false });
+    }
+  }, [params, canPay, router]);
+
+  const url = from && to && to >= from ? `/api/payments?from=${from}&to=${to}&method=${method}&status=${status}&q=${encodeURIComponent(qText)}` : null;
+  const q = useApi<PaymentsData>(url);
   const d = q.data;
+
+  const verify = async (id: number, amount: number, received: boolean) => {
+    setBusy(id);
+    try {
+      await api(`/api/payments/${id}/verify`, { method: "POST", body: { received } });
+      toast(received ? `${formatINR(amount)} confirmed as received` : `${formatINR(amount)} marked as not received`);
+      refreshAll();
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Payments & Bills" subtitle="Money received, balances owed and refunds. Open a booking to record a payment or get its bill." />
+      <PageHeader
+        title="Payments & Bills"
+        subtitle="Money received, payments to verify, balances owed and refunds."
+        actions={
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setQr(true)}><QrCode className="h-4 w-4" /> UPI QR</Button>
+            {canPay ? <Button onClick={() => setPicker(true)} disabled={!online}><Plus className="h-4 w-4" /> Record payment</Button> : null}
+          </div>
+        }
+      />
+
+      {d?.pending.length ? (
+        <Card className="mb-5 border-warn-200 bg-warn-50">
+          <CardHeader title={`${d.pending.length} payment${d.pending.length === 1 ? "" : "s"} waiting for verification`} subtitle="Check the account, then confirm. These don't count as received until then." />
+          <ul className="divide-y divide-warn-200 border-t border-warn-200">
+            {d.pending.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm sm:px-5">
+                <Link href={`/bookings/${p.booking_id}`} className="min-w-0 hover:underline">
+                  <span className="tabular font-semibold">{formatINR(p.amount_paise)}</span> {METHOD_LABEL[p.method]} · {p.guest_name} · {p.code}
+                  <span className="block text-xs text-ink-3">{p.receipt_no} · {formatDateTime(p.received_at)}{p.reference ? ` · Ref ${p.reference}` : ""}</span>
+                </Link>
+                {canVerify ? (
+                  <span className="flex gap-2">
+                    <Button size="sm" onClick={() => verify(p.id, p.amount_paise, true)} loading={busy === p.id} disabled={!online}><Check className="h-4 w-4" /> Received</Button>
+                    <Button size="sm" variant="secondary" onClick={() => verify(p.id, p.amount_paise, false)} disabled={!online || busy === p.id}><X className="h-4 w-4" /> Not received</Button>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="w-full overflow-x-auto sm:w-auto"><Segmented ariaLabel="Date range" className="min-w-full sm:min-w-0" value={range} onChange={setRange} options={[{ value: "today", label: "Today" }, { value: "week", label: "7 days" }, { value: "month", label: "This month" }, { value: "custom", label: "Custom" }]} /></div>
+        <div className="w-full overflow-x-auto sm:w-auto">
+          <Segmented ariaLabel="Date range" className="min-w-full sm:min-w-0" value={range} onChange={setRange} options={[{ value: "today", label: "Today" }, { value: "week", label: "7 days" }, { value: "month", label: "This month" }, { value: "custom", label: "Custom" }]} />
+        </div>
         {range === "custom" ? (
           <div className="flex gap-2">
             <Field label="From" htmlFor="pf"><Input id="pf" type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></Field>
             <Field label="To" htmlFor="pt"><Input id="pt" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></Field>
           </div>
         ) : null}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="">All methods</option>
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="bank">Bank</option>
+            <option value="other">Other</option>
+          </Select>
+          <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="received">Received</option>
+            <option value="pending">To verify</option>
+            <option value="not_received">Not received</option>
+            <option value="voided">Voided</option>
+          </Select>
+        </div>
+        <div className="relative w-full sm:w-56">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
+          <Input aria-label="Search payments" placeholder="Receipt, ref, guest" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
       </div>
+
       <CachedNote show={q.fromCache} at={q.cachedAt} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>
       ) : (
         <>
-          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : "Collected"} value={formatINR(d.totals.net)} sub={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : `${d.payments.filter((p) => !p.voided).length} payments`} tone="ok" />
+          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Stat label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : "Collected"} value={formatINR(d.totals.net)} sub={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified only"} tone="ok" />
             <Stat label="Cash" value={formatINR(d.totals.cash)} />
             <Stat label="UPI" value={formatINR(d.totals.upi)} />
-            <Stat label="Bank transfer" value={formatINR(d.totals.bank)} />
+            <Stat label="Bank" value={formatINR(d.totals.bank)} />
+            <Stat label="Other" value={formatINR(d.totals.other)} />
           </section>
 
           <div className="mt-5 grid gap-5 lg:grid-cols-5">
             <Card className="lg:col-span-3">
-              <CardHeader title="Payments received" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
+              <CardHeader title="Payments" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.payments.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {d.payments.map((p) => (
-                    <li key={p.id}>
-                      <Link href={`/bookings/${p.booking_id}`} className={`flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas sm:px-5 ${p.voided ? "opacity-60" : ""}`}>
-                        <span className="min-w-0 text-sm">
-                          <span className="block truncate font-medium">{p.guest_name} <span className="font-normal text-ink-3">· Room {p.room_number}</span></span>
-                          <span className="block truncate text-ink-3">{formatDateTime(p.received_at)} · {KIND[p.kind]} · {METHOD[p.method]}{p.reference ? ` · ${p.reference}` : ""}</span>
-                        </span>
-                        <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={`tabular font-semibold ${p.voided ? "line-through" : ""} ${p.kind === "refund" ? "text-warn-700" : ""}`}>{p.kind === "refund" ? "− " : ""}{formatINR(p.amount_paise)}</span>
-                          {p.voided ? <Badge tone="bad">Voided</Badge> : null}
-                        </span>
+                    <li key={p.id} className={`flex items-center justify-between gap-3 px-4 py-3 sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
+                      <Link href={`/bookings/${p.booking_id}`} className="min-w-0 text-sm hover:underline">
+                        <span className="block truncate font-medium">{p.guest_name} <span className="font-normal text-ink-3">· Room {p.room_number}</span></span>
+                        <span className="block truncate text-ink-3">{p.receipt_no} · {formatDateTime(p.received_at)} · {KIND_LABEL[p.kind]} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ""}</span>
+                        {p.recorded_by_name ? <span className="block truncate text-xs text-ink-3">By {p.recorded_by_name}{p.staff_id ? ` (${p.staff_id})` : ""}</span> : null}
                       </Link>
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span className={`tabular font-semibold ${p.voided ? "line-through" : ""} ${p.kind === "refund" ? "text-warn-700" : ""}`}>{p.kind === "refund" ? "− " : ""}{formatINR(p.amount_paise)}</span>
+                        {p.voided ? <Badge tone="bad">Voided</Badge> : p.status === "pending" ? <Badge tone="warn">To verify</Badge> : p.status === "not_received" ? <Badge tone="bad">Not received</Badge> : (
+                          <Link href={`/print/${p.booking_id}?type=receipt&payment=${p.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"><Receipt className="h-3.5 w-3.5" />Receipt</Link>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <EmptyState icon={<Wallet className="h-5 w-5" />} title="No payments in this period" />
+                <EmptyState icon={<Wallet className="h-5 w-5" />} title="No payments match" />
               )}
             </Card>
 
@@ -97,7 +198,62 @@ export default function PaymentsPage() {
           </div>
         </>
       )}
+
+      {picker ? (
+        <BookingPicker
+          owed={d?.owed ?? []}
+          onClose={() => setPicker(false)}
+          onPick={(t) => { setPicker(false); setTarget(t); }}
+        />
+      ) : null}
+      {target ? <PaymentDialog b={target.b} balance={target.balance} paid={target.paid} onClose={() => setTarget(null)} /> : null}
+      {qr ? <UpiQrDialog amountPaise={0} onClose={() => setQr(false)} /> : null}
     </div>
+  );
+}
+
+function BookingPicker({ owed, onClose, onPick }: { owed: BalanceRow[]; onClose: () => void; onPick: (t: { b: PayTarget; balance: number; paid: number }) => void }) {
+  const open = useApi<{ bookings: BookingListItem[] }>("/api/bookings?view=all");
+  const [s, setS] = useState("");
+  const term = s.trim().toLowerCase();
+  const match = (x: { guest_name: string; code: string; room_number: string; guest_phone: string | null }) =>
+    !term || x.guest_name.toLowerCase().includes(term) || x.code.toLowerCase().includes(term) || x.room_number.includes(term) || (x.guest_phone ?? "").includes(term);
+  const rows = [
+    ...(open.data?.bookings ?? []).filter(match).map((b) => {
+      const due = dueOf(b);
+      return { key: `o${b.id}`, label: b.guest_name, sub: `Room ${b.room_number} · ${b.code} · ${formatDate(b.check_in, { day: "numeric", month: "short" })}`, balance: due - b.paid_paise, t: { b: { id: b.id, code: b.code, guest_name: b.guest_name, status: b.status }, balance: due - b.paid_paise, paid: b.paid_paise } };
+    }),
+    ...owed.filter((r) => r.status === "checked_out" || r.status === "cancelled").filter(match).map((r) => ({
+      key: `w${r.id}`, label: r.guest_name, sub: `Room ${r.room_number} · ${r.code} · left, still owes`, balance: r.balance, t: { b: { id: r.id, code: r.code, guest_name: r.guest_name, status: r.status }, balance: r.balance, paid: r.paid },
+    })),
+  ];
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()} title="Record payment for…" description="Choose the booking. Payments are always linked to a booking.">
+      <div className="space-y-3">
+        <Input aria-label="Search bookings" placeholder="Guest, phone, room or booking ID" value={s} onChange={(e) => setS(e.target.value)} autoFocus />
+        {!open.data ? (
+          open.error ? <ErrorNote onRetry={open.reload}>{open.error}</ErrorNote> : <Skeleton className="h-32" />
+        ) : rows.length ? (
+          <ul className="max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-lg border border-line">
+            {rows.map((r) => (
+              <li key={r.key}>
+                <button type="button" onClick={() => onPick(r.t)} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-canvas">
+                  <span className="min-w-0 text-sm">
+                    <span className="block truncate font-medium">{r.label}</span>
+                    <span className="block truncate text-ink-3">{r.sub}</span>
+                  </span>
+                  <span className={`tabular shrink-0 text-sm font-semibold ${r.balance > 0 ? "text-bad-700" : r.balance < 0 ? "text-warn-700" : "text-ok-700"}`}>
+                    {r.balance === 0 ? "Paid" : formatINR(Math.abs(r.balance))}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-6 text-center text-sm text-ink-3">No matching bookings.</p>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -124,5 +280,13 @@ function BalanceCard({ title, subtitle, rows, tone, empty }: { title: string; su
         <p className="border-t border-line px-5 py-4 text-sm text-ink-3">{empty}</p>
       )}
     </Card>
+  );
+}
+
+export default function PaymentsPage() {
+  return (
+    <Suspense>
+      <PaymentsInner />
+    </Suspense>
   );
 }

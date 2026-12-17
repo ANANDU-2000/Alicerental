@@ -2,47 +2,79 @@ import { db } from "@/lib/db";
 import { route } from "@/lib/api";
 import { listBookings, balances } from "@/lib/bookings";
 import { todayIST, addDays } from "@/lib/time";
+import { can } from "@/lib/permissions";
 
-export const GET = route(async () => {
+export const GET = route(async (_req, { user }) => {
   const sql = db();
   const today = todayIST();
-  const [rooms, income, arrivals, departures, inHouse, upcoming, activity, owed, upcomingDue] = await Promise.all([
-    sql<{ total: number; maintenance: number }[]>`
-      select count(*)::int as total, count(*) filter (where status = 'maintenance')::int as maintenance from rooms`,
-    sql<{ collected: number; refunded: number; count: number }[]>`
-      select coalesce(sum(amount_paise) filter (where kind <> 'refund'), 0)::int as collected,
-             coalesce(sum(amount_paise) filter (where kind = 'refund'), 0)::int as refunded,
-             count(*)::int as count
-      from payments
-      where not voided and (received_at at time zone 'Asia/Kolkata')::date = ${today}::date`,
-    listBookings(sql`b.status = 'confirmed' and b.check_in <= ${today} and b.check_out > ${today}`, sql`order by x.check_in, x.room_number`),
+  const seeMoney = can(user, "payments", "view");
+  const seeExpenses = can(user, "expenses", "view");
+  const [rooms, money, expenses, arrivals, departures, inHouse, upcoming, activity, owed, pendingVerify] = await Promise.all([
+    sql<{ id: number; number: string; status: string; cleaning_status: string; occupied: boolean; reserved: boolean }[]>`
+      select r.id, r.number, r.status, r.cleaning_status,
+        exists(select 1 from bookings b where b.room_id = r.id and b.status = 'checked_in') as occupied,
+        exists(select 1 from bookings b where b.room_id = r.id and b.status = 'confirmed' and b.check_in <= ${today} and b.check_out > ${today}) as reserved
+      from rooms r where not r.archived order by r.sort_order, r.number`,
+    seeMoney
+      ? sql<{ method: string; received: number; refunded: number; count: number }[]>`
+          select method,
+                 coalesce(sum(amount_paise) filter (where kind <> 'refund'), 0)::int as received,
+                 coalesce(sum(amount_paise) filter (where kind = 'refund'), 0)::int as refunded,
+                 count(*)::int as count
+          from payments
+          where not voided and status = 'received' and (received_at at time zone 'Asia/Kolkata')::date = ${today}::date
+          group by method`
+      : Promise.resolve([]),
+    seeExpenses
+      ? sql<{ total: number; count: number }[]>`select coalesce(sum(amount_paise), 0)::int as total, count(*)::int as count from expenses where deleted_at is null and spent_on = ${today}`
+      : Promise.resolve([{ total: 0, count: 0 }]),
+    listBookings(sql`b.status = 'confirmed' and b.check_in <= ${today} and b.check_out > ${today}`, sql`order by x.arrival_time nulls last, x.room_number`),
     listBookings(sql`b.status = 'checked_in' and b.check_out <= ${today}`, sql`order by x.room_number`),
     listBookings(sql`b.status = 'checked_in'`, sql`order by x.room_number`),
     listBookings(sql`b.status = 'confirmed' and b.check_in > ${today} and b.check_in <= ${addDays(today, 7)}`, sql`order by x.check_in, x.room_number`, 20),
-    sql<{ id: number; at: Date; action: string; detail: string; booking_id: number | null; user_name: string | null }[]>`
-      select a.id, a.at, a.action, a.detail, a.booking_id, u.name as user_name
-      from activity a left join users u on u.id = a.user_id order by a.at desc, a.id desc limit 12`,
-    balances("owed"),
-    balances("upcoming"),
+    can(user, "history", "view")
+      ? sql<{ id: number; at: Date; action: string; detail: string; booking_id: number | null; user_name: string | null; staff_id: string | null }[]>`
+          select id, at, action, detail, booking_id, user_name, staff_id from activity order by at desc, id desc limit 15`
+      : Promise.resolve([]),
+    seeMoney ? balances("owed") : Promise.resolve([]),
+    seeMoney
+      ? sql<{ id: number; booking_id: number; code: string; guest_name: string; amount_paise: number; method: string; receipt_no: string }[]>`
+          select p.id, p.booking_id, b.code, b.guest_name, p.amount_paise, p.method, p.receipt_no
+          from payments p join bookings b on b.id = p.booking_id where p.status = 'pending' and not p.voided order by p.received_at`
+      : Promise.resolve([]),
   ]);
-  const occupiedRoomIds = new Set(inHouse.map((b) => b.room_id));
-  const pendingTotal = owed.reduce((s, b) => s + b.balance, 0);
-  const expected = upcomingDue.reduce((s, b) => s + b.balance, 0);
+
+  const byMethod = { cash: 0, upi: 0, bank: 0, other: 0 };
+  let collected = 0, refunded = 0, count = 0;
+  for (const m of money) {
+    byMethod[m.method as keyof typeof byMethod] = m.received - m.refunded;
+    collected += m.received;
+    refunded += m.refunded;
+    count += m.count;
+  }
+  const roomCards = rooms.map((r) => ({
+    ...r,
+    state: r.status === "maintenance" ? "maintenance" : r.occupied ? "occupied" : r.reserved ? "reserved" : "available",
+  }));
   return {
     today,
     rooms: {
-      total: rooms[0].total,
-      occupied: occupiedRoomIds.size,
-      maintenance: rooms[0].maintenance,
-      available: rooms[0].total - rooms[0].maintenance - occupiedRoomIds.size,
+      total: rooms.length,
+      available: roomCards.filter((r) => r.state === "available").length,
+      reserved: roomCards.filter((r) => r.state === "reserved").length,
+      occupied: roomCards.filter((r) => r.state === "occupied").length,
+      maintenance: roomCards.filter((r) => r.state === "maintenance").length,
+      needsCleaning: roomCards.filter((r) => r.cleaning_status !== "ready").length,
+      readyForGuests: roomCards.filter((r) => r.state !== "occupied" && r.state !== "maintenance" && r.cleaning_status === "ready").length,
+      list: roomCards,
     },
-    income: { collected: income[0].collected, refunded: income[0].refunded, net: income[0].collected - income[0].refunded, count: income[0].count },
+    money: seeMoney ? { collected, refunded, net: collected - refunded, count, byMethod, pendingVerify } : null,
+    expenses: seeExpenses ? expenses[0] : null,
     arrivals,
     departures,
     inHouse,
     upcoming,
-    pending: { total: pendingTotal, count: owed.length, items: owed.slice(0, 8) },
-    expectedFromUpcoming: expected,
+    pending: seeMoney ? { total: owed.reduce((s, b) => s + b.balance, 0), count: owed.length, items: owed.slice(0, 8) } : null,
     activity,
   };
-});
+}, { perm: ["dashboard", "view"] });

@@ -27,9 +27,8 @@ export default function EditBookingPage({ params }: { params: Promise<{ id: stri
       await api(`/api/bookings/${b.id}`, {
         method: "PATCH",
         body: {
-          version: b.version, roomId: p.roomId, checkIn: p.checkIn, checkOut: p.checkOut, ratePaise: p.ratePaise, extraPaise: p.extraPaise,
-          extraNote: p.extraNote, discountPaise: p.discountPaise, guestName: p.guestName, guestPhone: p.guestPhone, guestAddress: p.guestAddress,
-          guestCount: p.guestCount, idProof: p.idProof, notes: p.notes,
+          ...stripForEdit(p),
+          version: b.version,
         },
       });
       toast("Booking updated");
@@ -59,8 +58,10 @@ export default function EditBookingPage({ params }: { params: Promise<{ id: stri
           excludeBookingId={b.id}
           lockCheckIn={b.status === "checked_in"}
           initial={{
-            checkIn: b.check_in, checkOut: b.check_out, roomId: b.room_id, guestName: b.guest_name, guestPhone: b.guest_phone ?? "",
-            guestCount: String(b.guest_count), guestAddress: b.guest_address ?? "", idProof: b.id_proof ?? "", notes: b.notes ?? "",
+            checkIn: b.check_in, checkOut: b.check_out, roomId: b.room_id, ac: b.ac, guestName: b.guest_name, guestPhone: b.guest_phone ?? "",
+            adults: b.adults, children: b.children, extraBeds: b.extra_beds, arrivalTime: b.arrival_time ? b.arrival_time.slice(0, 5) : "",
+            guestAddress: b.guest_address ?? "", idProof: b.id_proof ?? "", notes: b.notes ?? "",
+            companyName: b.company_name ?? "", companyAddress: b.company_address ?? "", companyContact: b.company_contact ?? "", companyGstin: b.company_gstin ?? "",
             rate: rupees(b.rate_paise), extra: b.extra_paise ? rupees(b.extra_paise) : "", extraNote: b.extra_note ?? "", discount: b.discount_paise ? rupees(b.discount_paise) : "",
           }}
           submitLabel="Save changes"
@@ -71,4 +72,9 @@ export default function EditBookingPage({ params }: { params: Promise<{ id: stri
       )}
     </div>
   );
+}
+
+function stripForEdit(p: BookingPayload) {
+  const { roomNumber: _n, advance: _a, checkInNow: _c, source: _s, ...rest } = p;
+  return rest;
 }

@@ -1,6 +1,7 @@
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
+import type { Permissions } from "./permissions";
 
 const N = 16384, R = 8, P = 1, LEN = 64;
 const MAXMEM = 64 * 1024 * 1024;
@@ -15,7 +16,7 @@ export const SESSION_COOKIE = "ah_session";
 const SESSION_DAYS = 30;
 
 export type Role = "owner" | "staff";
-export interface SessionUser { id: number; username: string; name: string; role: Role }
+export interface SessionUser { id: number; staff_id: string; username: string; name: string; role: Role; permissions: Permissions }
 
 export async function hashPassword(pw: string): Promise<string> {
   const salt = randomBytes(16);
@@ -59,7 +60,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token || token.length > 100) return null;
   const rows = await db()<SessionUser[]>`
-    select u.id, u.username, u.name, u.role
+    select u.id, u.staff_id, u.username, u.name, u.role, u.permissions
     from sessions s join users u on u.id = s.user_id
     where s.id = ${sha(token)} and s.expires_at > now() and u.active`;
   return rows[0] ?? null;

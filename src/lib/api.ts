@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { currentUser, type SessionUser } from "./auth";
+import { can, type Module, type Action } from "./permissions";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -11,7 +12,15 @@ export class HttpError extends Error {
 type Ctx<P> = { params: Promise<P> };
 type Handler<P> = (req: NextRequest, args: { user: SessionUser; params: P }) => Promise<unknown>;
 
-interface Opts { role?: "owner" | "any" }
+interface Opts {
+  role?: "owner" | "any";
+  /** Permission needed, e.g. ["bookings", "create"]. Checked on the server for every request. */
+  perm?: [Module, Action];
+}
+
+export function requirePerm(user: SessionUser, module: Module, action: Action) {
+  if (!can(user, module, action)) throw new HttpError(403, "You don't have permission to do this. Ask the owner.", "forbidden");
+}
 
 /** Wraps an API route: auth, same-origin check for writes, uniform error responses. */
 export function route<P = Record<string, string>>(handler: Handler<P>, opts: Opts = {}) {
@@ -20,7 +29,8 @@ export function route<P = Record<string, string>>(handler: Handler<P>, opts: Opt
       if (req.method !== "GET" && req.method !== "HEAD") assertSameOrigin(req);
       const user = await currentUser();
       if (!user) throw new HttpError(401, "Please sign in again", "unauthenticated");
-      if (opts.role === "owner" && user.role !== "owner") throw new HttpError(403, "Only the owner can do this");
+      if (opts.role === "owner" && user.role !== "owner") throw new HttpError(403, "Only the owner can do this", "forbidden");
+      if (opts.perm) requirePerm(user, opts.perm[0], opts.perm[1]);
       const params = (await ctx.params) as P;
       const out = await handler(req, { user, params });
       if (out instanceof Response) return out;

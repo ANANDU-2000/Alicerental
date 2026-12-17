@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, IS_DEMO } from "@/lib/db";
+import { seedDemo, DEMO_ACCOUNTS } from "@/lib/demo";
 import { assertSameOrigin, errorResponse, readJson, HttpError } from "@/lib/api";
 import { createSession, hashPassword, passwordProblem } from "@/lib/auth";
 
@@ -16,8 +17,14 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 
 export async function GET() {
   try {
-    const [{ n }] = await db()<{ n: number }[]>`select count(*)::int as n from users`;
-    return NextResponse.json({ needsSetup: n === 0, configured: !!process.env.SETUP_TOKEN });
+    const sql = db();
+    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from users`;
+    if (IS_DEMO) {
+      // The demo copy fills itself with sample data the first time it is opened.
+      if (n === 0) await seedDemo(sql);
+      return NextResponse.json({ needsSetup: false, configured: true, demo: true, demoAccounts: DEMO_ACCOUNTS.map(({ username, name, role, password }) => ({ username, name, role, password })) });
+    }
+    return NextResponse.json({ needsSetup: n === 0, configured: !!process.env.SETUP_TOKEN, demo: false });
   } catch (err) {
     return errorResponse(err);
   }
@@ -27,6 +34,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     assertSameOrigin(req);
+    if (IS_DEMO) throw new HttpError(404, "Not available in the demo");
     const input = await readJson(req, schema);
     const expected = process.env.SETUP_TOKEN;
     if (!expected) throw new HttpError(503, "Setup is not configured on the server (SETUP_TOKEN is missing)");
@@ -41,7 +49,7 @@ export async function POST(req: NextRequest) {
       if (n > 0) throw new HttpError(409, "Setup is already complete. Sign in instead.");
       const [u] = await tx<{ id: number }[]>`
         insert into users (username, name, password_hash, role) values (${input.username}, ${input.name}, ${hash}, 'owner') returning id`;
-      await tx`insert into activity (user_id, action, detail) values (${u.id}, 'user.setup', ${"Owner account created"})`;
+      await tx`insert into activity (user_id, user_name, action, entity, entity_id, detail) values (${u.id}, ${input.name}, 'user.setup', 'user', ${String(u.id)}, ${"Owner account created"})`;
       return u.id;
     });
     await createSession(id, req.headers.get("user-agent"));

@@ -2,10 +2,12 @@ import { z } from "zod";
 import { isDate } from "./time";
 
 const date = z.string().refine(isDate, "Enter a valid date");
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid time");
 const optText = (max: number) =>
   z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
 
 export const paise = z.number().int().min(0).max(100_000_000);
+export const METHODS = ["cash", "upi", "bank", "other"] as const;
 
 export const guestFields = {
   guestName: z.string().trim().min(1, "Guest name is required").max(100),
@@ -17,30 +19,51 @@ export const guestFields = {
     .transform((v) => (v ? v : null))
     .refine((v) => v === null || /^[0-9+ -]{6,20}$/.test(v), "Enter a valid phone number"),
   guestAddress: optText(300),
-  guestCount: z.number().int().min(1).max(10).default(1),
+  adults: z.number().int().min(1, "At least 1 adult").max(10),
+  children: z.number().int().min(0).max(10).default(0),
+  extraBeds: z.number().int().min(0).max(4).default(0),
   idProof: optText(60),
   notes: optText(500),
+  arrivalTime: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Enter a valid time"),
+  companyName: optText(120),
+  companyAddress: optText(300),
+  companyContact: optText(100),
+  companyGstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^[0-9A-Z]{15}$/.test(v), "GSTIN has 15 letters and numbers"),
+};
+
+const stayFields = {
+  roomId: z.number().int().positive("Choose a room"),
+  ac: z.boolean(),
+  checkIn: date,
+  checkOut: date,
+  extraPaise: paise.default(0),
+  extraNote: optText(200),
+  discountPaise: paise.default(0),
 };
 
 export const newBookingSchema = z
   .object({
     clientRef: z.string().uuid().optional(),
-    roomId: z.number().int().positive("Choose a room"),
-    checkIn: date,
-    checkOut: date,
+    source: z.enum(["walk_in", "reservation"]).default("reservation"),
     ratePaise: paise.optional(),
-    extraPaise: paise.default(0),
-    extraNote: optText(200),
-    discountPaise: paise.default(0),
+    checkInNow: z.boolean().default(false),
     advance: z
       .object({
         amountPaise: paise.refine((v) => v > 0, "Advance must be more than zero"),
-        method: z.enum(["cash", "upi", "bank"]),
+        method: z.enum(METHODS),
         reference: optText(80),
-        confirmedReceived: z.literal(true, { errorMap: () => ({ message: "Confirm the advance was received" }) }),
+        verified: z.boolean(),
       })
       .optional()
       .nullable(),
+    ...stayFields,
     ...guestFields,
   })
   .refine((b) => b.checkOut > b.checkIn, { message: "Check-out must be after check-in", path: ["checkOut"] });
@@ -48,25 +71,24 @@ export const newBookingSchema = z
 export const editBookingSchema = z
   .object({
     version: z.number().int().positive(),
-    roomId: z.number().int().positive(),
-    checkIn: date,
-    checkOut: date,
     ratePaise: paise,
-    extraPaise: paise.default(0),
-    extraNote: optText(200),
-    discountPaise: paise.default(0),
+    ...stayFields,
     ...guestFields,
   })
   .refine((b) => b.checkOut > b.checkIn, { message: "Check-out must be after check-in", path: ["checkOut"] });
 
+/**
+ * A payment. `verified` says staff have seen the money (cash in hand, or the UPI/bank credit
+ * on the phone). Unverified UPI/bank payments are saved as pending and do not count yet.
+ */
 export const paymentSchema = z.object({
   clientRef: z.string().uuid().optional(),
   kind: z.enum(["advance", "partial", "final", "refund"]),
-  method: z.enum(["cash", "upi", "bank"]),
+  method: z.enum(METHODS),
   amountPaise: paise.refine((v) => v > 0, "Amount must be more than zero"),
   reference: optText(80),
   note: optText(200),
-  confirmedReceived: z.literal(true, { errorMap: () => ({ message: "Confirm the money was received or paid out" }) }),
+  verified: z.boolean(),
 });
 
 export const versionSchema = z.object({ version: z.number().int().positive() });
@@ -78,10 +100,27 @@ export const checkoutSchema = z.object({
 
 export const cancelSchema = z.object({
   version: z.number().int().positive(),
+  type: z.enum(["cancelled", "no_show"]).default("cancelled"),
   reason: optText(300),
   chargePaise: paise.default(0),
 });
 
+export const EXPENSE_CATEGORIES = ["electricity", "water", "cleaning", "maintenance", "staff", "supplies", "other"] as const;
+
+export const expenseSchema = z.object({
+  clientRef: z.string().uuid().optional(),
+  title: z.string().trim().min(1, "Enter what the expense was for").max(120),
+  category: z.enum(EXPENSE_CATEGORIES),
+  amountPaise: paise.refine((v) => v > 0, "Amount must be more than zero"),
+  spentOn: date,
+  method: z.enum(METHODS),
+  notes: optText(500),
+  receiptFile: z.string().uuid().optional().nullable().transform((v) => v ?? null),
+});
+
+export const timeSchema = time;
+
 export type NewBooking = z.infer<typeof newBookingSchema>;
 export type EditBooking = z.infer<typeof editBookingSchema>;
 export type NewPayment = z.infer<typeof paymentSchema>;
+export type ExpenseInput = z.infer<typeof expenseSchema>;
