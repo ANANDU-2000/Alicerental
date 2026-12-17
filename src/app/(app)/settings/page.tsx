@@ -261,6 +261,7 @@ function DemoReset() {
     setBusy(true);
     try {
       await api("/api/demo/reset", { method: "POST" });
+      await idb.clear("cache");
       toast("Demo data reset");
       refreshAll();
       setSure(false);

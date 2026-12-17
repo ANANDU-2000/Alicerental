@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button, Field, Input, ErrorNote } from "@/components/ui";
 import { AuthFrame } from "@/components/auth-frame";
 import { api } from "@/lib/client/api";
+import { idb } from "@/lib/client/idb";
 
 function LoginForm() {
   const router = useRouter();
@@ -31,6 +32,8 @@ function LoginForm() {
     setBusy(true);
     try {
       await api("/api/auth/login", { method: "POST", body: { username: u, password: p } });
+      // Start every sign-in from live data: a copy saved under an earlier session can be out of date.
+      await idb.clear("cache");
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     } catch (err) {
