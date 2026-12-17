@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/service-worker";

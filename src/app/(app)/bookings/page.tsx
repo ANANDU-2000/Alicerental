@@ -34,7 +34,7 @@ function BookingsInner() {
         subtitle="Open bookings. Closed and cancelled ones are in History."
         actions={
           canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
+            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
               <Plus className="h-4 w-4" /> New booking
             </Link>
           ) : null
@@ -112,7 +112,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
               <div className="sticky left-0 z-20 w-14 shrink-0 bg-surface" />
               <div className="grid flex-1" style={{ gridTemplateColumns: cols }}>
                 {days.map((d) => (
-                  <div key={d} className={cn("px-1 py-2 text-center text-[11px] leading-tight", d === today ? "font-semibold text-brand-700" : "text-ink-3")}>
+                  <div key={d} className={cn("px-1 py-2 text-center text-tiny leading-tight", d === today ? "font-semibold text-brand-700" : "text-ink-3")}>
                     {formatDate(d, { weekday: "short" })}
                     <span className="block text-sm text-ink">{formatDate(d, { day: "numeric" })}</span>
                   </div>
@@ -125,7 +125,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                 <div key={r.id} className="flex border-b border-line last:border-0">
                   <div className="sticky left-0 z-20 flex w-14 shrink-0 flex-col justify-center bg-surface px-2 text-sm font-semibold">
                     {r.number}
-                    {r.status === "maintenance" ? <span className="text-[10px] font-normal text-bad-700">Maint.</span> : null}
+                    {r.status === "maintenance" ? <span className="text-tiny font-normal text-bad-700">Maint.</span> : null}
                   </div>
                   <div className="grid h-12 flex-1" style={{ gridTemplateColumns: cols }}>
                     {days.map((d, i) =>
@@ -144,7 +144,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                           key={b.id}
                           href={`/bookings/${b.id}`}
                           title={`${b.guest_name} · ${b.code}`}
-                          className={cn("z-10 m-1 flex min-w-0 items-center truncate rounded-[8px] border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
+                          className={cn("z-10 m-1 flex min-w-0 items-center truncate rounded-sm border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
                           style={{ gridColumn: `${start + 1} / ${end + 1}`, gridRow: 1 }}
                         >
                           <span className="truncate">{b.guest_name}</span>

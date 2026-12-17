@@ -86,7 +86,7 @@ export function emptyValues(from?: string | null, roomId?: number | null): Booki
 
 function Stepper({ id, value, onChange, min, max, label }: { id: string; value: number; onChange: (v: number) => void; min: number; max: number; label: string }) {
   return (
-    <div className="flex h-11 items-center rounded-[var(--radius-md)] border border-line-2 bg-surface shadow-sm" id={id}>
+    <div className="flex h-11 items-center rounded-md border border-line-2 bg-surface shadow-sm" id={id}>
       <button type="button" className="flex h-full w-11 items-center justify-center text-ink-2 disabled:opacity-40" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Fewer ${label}`}><Minus className="h-4 w-4" /></button>
       <span className="tabular flex-1 text-center font-medium" aria-live="polite">{value}</span>
       <button type="button" className="flex h-full w-11 items-center justify-center text-ink-2 disabled:opacity-40" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`More ${label}`}><Plus className="h-4 w-4" /></button>
@@ -235,7 +235,7 @@ export function BookingForm({
           {serverError ? <ErrorNote>{serverError}</ErrorNote> : null}
 
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-[15px] font-semibold">1. Dates</h2>
+            <h2 className="mb-4 text-card">1. Dates</h2>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Check-in" htmlFor="f-checkIn" required error={errors.checkIn}>
                 <Input id="f-checkIn" type="date" value={v.checkIn} disabled={lockCheckIn} onChange={(e) => setCheckIn(e.target.value)} aria-invalid={!!errors.checkIn} />
@@ -254,7 +254,7 @@ export function BookingForm({
 
           <Card className="p-4 sm:p-5" id="f-roomId">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold">2. Room</h2>
+              <h2 className="text-card">2. Room</h2>
               {avail.loading && rooms ? <Spinner className="h-4 w-4" /> : null}
             </div>
             <Field label="AC or Non-AC" className="mb-4">
@@ -285,7 +285,7 @@ export function BookingForm({
                               disabled={!r.available && !selected}
                               onClick={() => set("roomId", r.id)}
                               className={cn(
-                                "relative min-h-[76px] rounded-xl border px-3 py-2.5 text-left transition-colors",
+                                "relative min-h-[76px] rounded-lg border px-3 py-2.5 text-left transition-colors",
                                 selected ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : r.available ? "border-line-2 bg-surface hover:border-brand-500" : "cursor-not-allowed border-line bg-canvas opacity-70",
                               )}
                             >
@@ -311,7 +311,7 @@ export function BookingForm({
           </Card>
 
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-[15px] font-semibold">3. Guest</h2>
+            <h2 className="mb-4 text-card">3. Guest</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Guest name" htmlFor="f-guestName" required error={errors.guestName} className="sm:col-span-2">
                 <Input id="f-guestName" autoComplete="off" value={v.guestName} onChange={(e) => set("guestName", e.target.value)} maxLength={100} aria-invalid={!!errors.guestName} />
@@ -350,7 +350,7 @@ export function BookingForm({
               </div>
             ) : null}
             {companyOpen ? (
-              <div className="mt-4 grid gap-4 rounded-[var(--radius-md)] bg-canvas p-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-4 rounded-md bg-canvas p-3 sm:grid-cols-2">
                 <Field label="Company name" htmlFor="f-companyName" error={errors.companyName} className="sm:col-span-2"><Input id="f-companyName" value={v.companyName} onChange={(e) => set("companyName", e.target.value)} maxLength={120} /></Field>
                 <Field label="Company address" htmlFor="f-companyAddress" className="sm:col-span-2"><Input id="f-companyAddress" value={v.companyAddress} onChange={(e) => set("companyAddress", e.target.value)} maxLength={300} /></Field>
                 <Field label="Contact person" htmlFor="f-companyContact"><Input id="f-companyContact" value={v.companyContact} onChange={(e) => set("companyContact", e.target.value)} maxLength={100} /></Field>
@@ -361,7 +361,7 @@ export function BookingForm({
 
           {mode === "new" ? (
             <Card className="space-y-4 p-4 sm:p-5">
-              <h2 className="text-[15px] font-semibold">4. Payment and check-in</h2>
+              <h2 className="text-card">4. Payment and check-in</h2>
               {canPay ? (
                 <>
                   <Checkbox id="adv-on" checked={adv.on && online} onChange={(on) => setAdv((a) => ({ ...a, on }))} label="Record an advance payment" description={online ? "UPI and bank payments you haven't seen arrive yet are saved as waiting for verification." : "Payments can't be recorded offline. Record the advance after the booking syncs."} />
@@ -391,7 +391,7 @@ export function BookingForm({
 
         <div className="lg:sticky lg:top-6">
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-[15px] font-semibold">Charges</h2>
+            <h2 className="mb-4 text-card">Charges</h2>
             <Field
               label={`Price per ${unitWord}${v.ac ? " (AC)" : " (Non-AC)"}`}
               htmlFor="f-rate"

@@ -238,7 +238,7 @@ function show(v: unknown) {
 function DiffTable({ before, after }: { before: Record<string, unknown> | null; after: Record<string, unknown> | null }) {
   const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]));
   return (
-    <div className="mt-2 overflow-x-auto rounded-[var(--radius-md)] border border-line">
+    <div className="mt-2 overflow-x-auto rounded-md border border-line">
       <table className="w-full text-xs">
         <thead className="bg-canvas text-left text-ink-3">
           <tr><th className="px-3 py-1.5 font-medium">Field</th><th className="px-3 py-1.5 font-medium">Before</th><th className="px-3 py-1.5 font-medium">After</th></tr>

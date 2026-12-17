@@ -26,7 +26,7 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
             <h1 className="mt-5 text-2xl font-bold tracking-[-0.02em] lg:mt-0">{title}</h1>
             <p className="mt-1.5 text-sm text-ink-3">{subtitle}</p>
           </div>
-          <div className="rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-[var(--shadow-raise)] sm:p-6">{children}</div>
+          <div className="rounded-lg border border-line bg-surface p-5 shadow-[var(--shadow-raise)] sm:p-6">{children}</div>
         </div>
       </main>
     </div>

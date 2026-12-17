@@ -16,7 +16,7 @@ export function CachedNote({ show, at, updating }: { show: boolean; at: number |
   }
   if (!show) return null;
   return (
-    <p className="mb-4 flex items-center gap-2 rounded-[var(--radius-md)] bg-warn-50 px-3 py-2 text-sm text-warn-700">
+    <p className="mb-4 flex items-center gap-2 rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-700">
       <WifiOff className="h-4 w-4 shrink-0" />
       Showing data saved on this device{at ? ` at ${formatDateTime(new Date(at))}` : ""}. It may be out of date.
     </p>

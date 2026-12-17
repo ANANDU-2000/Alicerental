@@ -70,21 +70,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex h-[72px] items-center gap-3 px-5">
             <Logo onDark />
             <div className="leading-tight">
-              <p className="text-[15px] font-bold tracking-[-0.01em]">Alico Haven</p>
+              <p className="text-card tracking-[-0.01em]">Alico Haven</p>
               <p className="text-xs text-white/55">Guest house · Vadanappally</p>
             </div>
           </div>
           <div className="px-4 pb-4">
             {canBook || !user ? (
-              <Link href="/bookings/new" className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white text-sm font-semibold text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-colors hover:bg-brand-50", !user && "invisible")}>
-                <Plus className="h-4 w-4" strokeWidth={2.4} /> New booking
+              <Link href="/bookings/new" className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-md bg-white text-sm font-semibold text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-colors hover:bg-brand-50", !user && "invisible")}>
+                <Plus className="h-4 w-4 stroke-[2.25]" /> New booking
               </Link>
             ) : null}
           </div>
           <nav className="flex-1 space-y-5 overflow-y-auto px-3" aria-label="Main">
             {groups.map((g) => (
               <div key={g.label}>
-                <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">{g.label}</p>
+                <p className="px-3 pb-1.5 text-tiny font-semibold uppercase tracking-[0.08em] text-white/40">{g.label}</p>
                 <div className="space-y-0.5">
                   {g.items.map(({ href, label, icon: Icon }) => {
                     const active = isActive(path, href);
@@ -93,10 +93,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={href}
                         href={href}
                         aria-current={active ? "page" : undefined}
-                        className={cn("relative flex h-10 items-center gap-3 rounded-[9px] px-3 text-sm font-medium transition-colors", active ? "text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
+                        className={cn("relative flex h-10 items-center gap-3 rounded-sm px-3 text-sm font-medium transition-colors", active ? "text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
                       >
-                        {active ? <motion.span layoutId="side-active" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-[9px] bg-white/[0.12] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" aria-hidden /> : null}
-                        <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2.2 : 1.9} />
+                        {active ? <motion.span layoutId="side-active" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-sm bg-white/[0.12] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" aria-hidden /> : null}
+                        <Icon className={cn("relative h-[18px] w-[18px]", active && "stroke-2")} />
                         <span className="relative">{label}</span>
                       </Link>
                     );
@@ -110,15 +110,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/settings"
               aria-current={isAdmin(path) ? "page" : undefined}
-              className={cn("flex h-10 items-center gap-3 rounded-[9px] px-3 text-sm font-medium transition-colors", isAdmin(path) ? "bg-white/[0.12] text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
+              className={cn("flex h-10 items-center gap-3 rounded-sm px-3 text-sm font-medium transition-colors", isAdmin(path) ? "bg-white/[0.12] text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
             >
               <Settings className="h-[18px] w-[18px]" /> Admin &amp; settings
             </Link>
             {user ? (
-              <div className="flex items-center gap-3 rounded-[10px] bg-white/[0.05] px-3 py-2.5">
+              <div className="flex items-center gap-3 rounded-md bg-white/[0.05] px-3 py-2.5">
                 <Avatar name={user.name} />
                 <div className="min-w-0 leading-tight">
-                  <p className="truncate text-[13px] font-semibold">{user.name}</p>
+                  <p className="truncate text-meta font-semibold">{user.name}</p>
                   <p className="truncate text-xs text-white/50">{user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p>
                 </div>
               </div>
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line/80 bg-surface/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden", demo ? "top-7" : "top-0")}>
           <Link href="/" className="flex items-center gap-2.5">
             <Logo small />
-            <span className="text-[15px] font-bold tracking-[-0.01em]">Alico Haven</span>
+            <span className="text-card tracking-[-0.01em]">Alico Haven</span>
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
@@ -152,11 +152,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors", active ? "text-brand-700" : "text-ink-3 hover:text-ink-2")}
+                  className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-tiny font-semibold transition-colors", active ? "text-brand-700" : "text-ink-3 hover:text-ink-2")}
                 >
                   <span className="relative flex h-7 w-12 items-center justify-center">
                     {active ? <motion.span layoutId="tab-active" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }} className="absolute inset-0 rounded-full bg-brand-50" aria-hidden /> : null}
-                    <Icon className="relative h-[20px] w-[20px]" strokeWidth={active ? 2.3 : 1.9} />
+                    <Icon className={cn("relative h-5 w-5", active && "stroke-2")} />
                   </span>
                   {short}
                 </Link>
@@ -172,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="New booking"
             className="no-print fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_10px_24px_-8px_rgba(13,52,41,0.6),0_2px_6px_rgba(13,52,41,0.25)] transition-transform active:scale-95 lg:hidden"
           >
-            <Plus className="h-6 w-6" strokeWidth={2.4} />
+            <Plus className="h-6 w-6 stroke-[2.25]" />
           </Link>
         ) : null}
       </div>
@@ -181,10 +181,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Avatar({ name, small }: { name: string; small?: boolean }) {
+export function Avatar({ name, small }: { name: string; small?: boolean }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-gold-400 font-bold text-brand-950", small ? "h-8 w-8 text-[11px]" : "h-8 w-8 text-xs")} aria-hidden>
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-gold-400 font-bold text-brand-950", small ? "h-8 w-8 text-tiny" : "h-8 w-8 text-xs")} aria-hidden>
       {initials || "?"}
     </span>
   );
@@ -192,7 +192,7 @@ function Avatar({ name, small }: { name: string; small?: boolean }) {
 
 /** The Alico Haven mark: a roof line over backwater waves, on a deep green tile. */
 export function Logo({ small, onDark, large }: { small?: boolean; onDark?: boolean; large?: boolean }) {
-  const size = large ? "h-12 w-12 rounded-[var(--radius-card)]" : small ? "h-8 w-8 rounded-[9px]" : "h-10 w-10 rounded-[11px]";
+  const size = large ? "h-12 w-12 rounded-lg" : small ? "h-8 w-8 rounded-sm" : "h-10 w-10 rounded-md";
   return (
     <span className={cn("relative flex shrink-0 items-center justify-center overflow-hidden", size, onDark ? "bg-white/10 ring-1 ring-white/15" : "bg-brand-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]")} aria-hidden>
       <svg viewBox="0 0 32 32" className="h-[70%] w-[70%]" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -247,7 +247,7 @@ function SyncStatus({ compact }: { compact?: boolean }) {
       <button
         onClick={() => setOpen(true)}
         className={cn(
-          "flex items-center gap-2 rounded-[var(--radius-md)] text-xs font-medium",
+          "flex items-center gap-2 rounded-md text-xs font-medium",
           compact ? "h-9 px-2.5" : "h-9 w-full px-3",
           !online ? "bg-warn-50 text-warn-700" : attention ? "bg-bad-50 text-bad-700" : "bg-info-50 text-info-700",
         )}

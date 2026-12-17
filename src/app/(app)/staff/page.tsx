@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { UserPlus, KeyRound, ShieldCheck, Pencil } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Segmented, ErrorNote, Notice, Badge, Dialog, Skeleton, PageHeader, EmptyState, useToast, cn } from "@/components/ui";
-import { useCan, useUser } from "@/components/shell";
+import { useCan, useUser, Avatar } from "@/components/shell";
 import { api, useApi, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { MODULES, ACTION_LABEL, ACTION_HINT, RECEPTION_PRESET, CLEANING_PRESET, type Module, type Action, type Permissions } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/time";
@@ -35,18 +35,22 @@ export default function StaffPage() {
         ) : q.data.users.length ? (
           <ul className="divide-y divide-line">
             {q.data.users.map((u) => (
-              <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5", !u.active && "opacity-60")}>
-                <div className="min-w-0 text-sm">
-                  <p className="font-medium">
-                    {u.name} <span className="font-normal text-ink-3">· {u.staff_id} · {u.username}</span>
-                    {u.role === "owner" ? <Badge tone="brand" className="ml-1.5">Owner</Badge> : null}
-                    {!u.active ? <Badge tone="bad" className="ml-1.5">No access</Badge> : null}
-                    {me?.id === u.id ? <Badge className="ml-1.5">You</Badge> : null}
-                  </p>
-                  <p className="text-ink-3">
-                    {u.role === "owner" ? "Full access" : summary(u.permissions)}
-                    {u.last_active ? ` · last active ${formatDateTime(u.last_active)}` : " · not active yet"}
-                  </p>
+              <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5", !u.active && "opacity-60")}>
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <Avatar name={u.name} />
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold text-ink">
+                      {u.name}
+                      {u.role === "owner" ? <Badge tone="brand">Owner</Badge> : null}
+                      {!u.active ? <Badge tone="bad">No access</Badge> : null}
+                      {me?.id === u.id ? <Badge>You</Badge> : null}
+                    </p>
+                    <p className="tabular mt-0.5 text-meta text-ink-3">{u.staff_id} · {u.username}</p>
+                    <p className="mt-0.5 text-meta text-ink-2">
+                      {u.role === "owner" ? "Full access" : summary(u.permissions)}
+                      <span className="text-ink-3">{u.last_active ? ` · last active ${formatDateTime(u.last_active)}` : " · not active yet"}</span>
+                    </p>
+                  </div>
                 </div>
                 {canManage ? (
                   <div className="flex gap-2">
@@ -163,7 +167,7 @@ function UserDialog({ u, onClose }: { u: UserRow | null; onClose: () => void }) 
                   <Button size="sm" variant="secondary" onClick={() => setPerms(CLEANING_PRESET)}>Cleaning</Button>
                   <Button size="sm" variant="ghost" onClick={() => setPerms({})}>Clear all</Button>
                 </div>
-                <div className="overflow-hidden rounded-[var(--radius-md)] border border-line">
+                <div className="overflow-hidden rounded-md border border-line">
                   {(Object.keys(MODULES) as Module[]).map((m) => (
                     <div key={m} className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2 last:border-0">
                       <span className="text-sm font-medium">{MODULES[m].label}</span>

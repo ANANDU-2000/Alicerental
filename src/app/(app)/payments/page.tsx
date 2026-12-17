@@ -153,7 +153,7 @@ function PaymentsInner() {
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[var(--radius-card)]" />)}</div>
+        q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-lg" />)}</div>
       ) : (
         <>
           <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -235,7 +235,7 @@ function BookingPicker({ owed, onClose, onPick }: { owed: BalanceRow[]; onClose:
         {!open.data ? (
           open.error ? <ErrorNote onRetry={open.reload}>{open.error}</ErrorNote> : <Skeleton className="h-32" />
         ) : rows.length ? (
-          <ul className="max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-[var(--radius-md)] border border-line">
+          <ul className="max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-md border border-line">
             {rows.map((r) => (
               <li key={r.key}>
                 <button type="button" onClick={() => onPick(r.t)} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-canvas">

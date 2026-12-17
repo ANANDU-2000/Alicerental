@@ -115,7 +115,7 @@ function ExpensesInner() {
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        q.error ? null : <Skeleton className="h-64 rounded-[var(--radius-card)]" />
+        q.error ? null : <Skeleton className="h-64 rounded-lg" />
       ) : (
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="space-y-5 lg:col-span-3">
@@ -174,7 +174,7 @@ const CATEGORY_ICON: Record<string, typeof Zap> = { electricity: Zap, water: Dro
 function CategoryIcon({ category }: { category: string }) {
   const Icon = CATEGORY_ICON[category] ?? CircleDollarSign;
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-sunken text-ink-2" aria-hidden>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-sunken text-ink-2" aria-hidden>
       <Icon className="h-[18px] w-[18px]" />
     </span>
   );
@@ -294,7 +294,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
         <div>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(x) => upload(x.target.files?.[0])} />
           {receipt ? (
-            <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-line px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm">
               <a href={`/api/files/${receipt}`} target="_blank" rel="noopener" className="inline-flex items-center gap-2 font-medium text-brand-700"><Paperclip className="h-4 w-4" /> Receipt attached</a>
               <button type="button" className="text-ink-3 hover:text-bad-700" onClick={() => setReceipt(null)}>Remove</button>
             </div>

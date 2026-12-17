@@ -82,15 +82,15 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
   return (
     <li>
       <Row href={`/bookings/${b.id}`} className={`flex items-center gap-3 px-4 py-3 sm:px-5${canOpen ? " transition-colors hover:bg-canvas" : ""}`}>
-        <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] border border-line bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
-          <span className="tabular text-[15px] font-bold leading-none">{b.room_number}</span>
-          <span className="mt-0.5 text-[10px] leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
+        <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border border-line bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
+          <span className="tabular text-card leading-none">{b.room_number}</span>
+          <span className="mt-0.5 text-tiny leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-semibold text-ink">{b.guest_name}</span>
           </span>
-          <span className="tabular mt-0.5 block truncate text-[13px] text-ink-3">
+          <span className="tabular mt-0.5 block truncate text-meta text-ink-3">
             {formatDate(b.check_in, { day: "numeric", month: "short" })} → {formatDate(b.check_out, { day: "numeric", month: "short" })} · {b.code}
           </span>
         </span>
@@ -112,7 +112,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
 export function MethodIcon({ method, refund }: { method: string; refund?: boolean }) {
   const Icon = refund ? Undo2 : method === "cash" ? Banknote : method === "upi" ? Smartphone : method === "bank" ? Landmark : CircleDollarSign;
   return (
-    <span className={refund ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-warn-50 text-warn-700" : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand-700"} aria-hidden>
+    <span className={refund ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-warn-50 text-warn-700" : "flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700"} aria-hidden>
       <Icon className="h-[18px] w-[18px]" />
     </span>
   );

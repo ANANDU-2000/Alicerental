@@ -150,7 +150,7 @@ export function UpiQrDialog({ amountPaise, note, onClose }: { amountPaise: numbe
       <div className="space-y-3 text-center">
         {!settings.data ? null : pay?.qrFileId ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/files/${pay.qrFileId}`} alt="UPI QR code" className="mx-auto aspect-square w-full max-w-[280px] rounded-[var(--radius-md)] border border-line bg-white object-contain p-2" />
+          <img src={`/api/files/${pay.qrFileId}`} alt="UPI QR code" className="mx-auto aspect-square w-full max-w-[280px] rounded-md border border-line bg-white object-contain p-2" />
         ) : (
           <Notice tone="warn">No UPI QR has been uploaded yet. The owner can add it in Settings.</Notice>
         )}

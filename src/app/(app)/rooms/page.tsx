@@ -41,7 +41,7 @@ export default function RoomsPage() {
       ) : null}
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!q.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-[var(--radius-card)]" />)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-lg" />)}</div>
       ) : (
         <div className="space-y-7">
           {[0, 1].map((floor) => {
@@ -49,7 +49,7 @@ export default function RoomsPage() {
             if (!list.length) return null;
             return (
               <section key={floor} aria-labelledby={`floor-${floor}`}>
-                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-2">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
+                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-meta font-semibold uppercase tracking-[0.06em] text-ink-2">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {list.map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
                 </div>
@@ -92,6 +92,7 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
   const occ = r.occupant;
   const canClean = useCan("cleaning", "edit");
   const canBook = useCan("bookings", "create");
+  const canSeeBookings = useCan("bookings", "view");
   const online = useOnline();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -119,8 +120,8 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
   return (
     <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-[var(--shadow-raise)]">
       <div className="flex items-start gap-3 p-4 pb-3">
-        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[12px] font-bold", ROOM_TILE[state.tone])} aria-hidden>
-          <span className="text-[10px] font-semibold uppercase tracking-wide opacity-70">Room</span>
+        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-bold", ROOM_TILE[state.tone])} aria-hidden>
+          <span className="text-tiny font-semibold uppercase tracking-wide opacity-70">Room</span>
           <span className="tabular text-lg leading-5">{r.number}</span>
         </span>
         <div className="min-w-0 flex-1">
@@ -131,13 +132,13 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
           <div className="mt-1.5"><CleaningBadge status={r.cleaning_status} /></div>
         </div>
       </div>
-      <dl className="mx-4 grid grid-cols-2 overflow-hidden rounded-[10px] border border-line text-center">
-        <div className="px-2 py-2"><dt className="text-[11px] font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
-        <div className="border-l border-line px-2 py-2"><dt className="text-[11px] font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
+      <dl className="mx-4 grid grid-cols-2 overflow-hidden rounded-md border border-line text-center">
+        <div className="px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
+        <div className="border-l border-line px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
       </dl>
       <div className="mt-3 min-h-[44px] flex-1 px-4 text-sm">
         {occ ? (
-          <Link href={`/bookings/${occ.booking_id}`} className="block rounded-[10px] bg-brand-50/70 px-3 py-2 transition-colors hover:bg-brand-50">
+          <Link href={canSeeBookings ? `/bookings/${occ.booking_id}` : "#"} onClick={canSeeBookings ? undefined : (e) => e.preventDefault()} aria-disabled={!canSeeBookings || undefined} className={cn("block rounded-md bg-brand-50/70 px-3 py-2 transition-colors", canSeeBookings ? "hover:bg-brand-50" : "cursor-default")}>
             <span className="block truncate font-medium">{occ.guest_name} <span className="font-normal text-ink-3">· {occ.ac ? "AC" : "Non-AC"}</span></span>
             <span className="block text-xs text-ink-3">{occ.status === "checked_in" ? "Leaves" : "Arriving, booked till"} {formatDate(occ.check_out, { day: "numeric", month: "short" })} · {occ.code}</span>
           </Link>
@@ -152,9 +153,9 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
       </div>
       <div className="mt-4 space-y-2 border-t border-line bg-canvas/50 p-3">
       {canClean && !r.archived ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 [&>*:only-child]:col-span-2">
           {NEXT_CLEAN[r.cleaning_status].map((n) => (
-            <Button key={n.to} size="sm" variant={n.to === "ready" ? "subtle" : "secondary"} onClick={() => clean(n.to)} loading={busy === n.to} disabled={!online || !!busy}>
+            <Button key={n.to} size="sm" className="w-full min-w-0" variant={n.to === "ready" ? "subtle" : "secondary"} onClick={() => clean(n.to)} loading={busy === n.to} disabled={!online || !!busy}>
               {n.to === "ready" ? <Sparkles className="h-3.5 w-3.5" /> : null} {n.label}
             </Button>
           ))}
@@ -162,7 +163,7 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
       ) : null}
       <div className="flex gap-2 empty:hidden">
         {canBook && r.status === "active" && !r.archived && !occ ? (
-          <Link href={`/bookings/new?room=${r.id}&from=${today}`} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[9px] bg-brand-600 px-3 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors hover:bg-brand-700"><Plus className="h-3.5 w-3.5" strokeWidth={2.4} /> Book</Link>
+          <Link href={`/bookings/new?room=${r.id}&from=${today}`} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-sm bg-brand-600 px-3 text-meta font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors hover:bg-brand-700"><Plus className="h-3.5 w-3.5 stroke-[2.25]" /> Book</Link>
         ) : null}
         {canEdit ? (
           <Button size="sm" variant="secondary" onClick={onEdit} className="flex-1"><Pencil className="h-3.5 w-3.5" /> Details</Button>
@@ -318,7 +319,7 @@ function Photos({ room }: { room: RoomView }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         {room.photos.map((id) => (
-          <div key={id} className="relative overflow-hidden rounded-[var(--radius-md)] border border-line">
+          <div key={id} className="relative overflow-hidden rounded-md border border-line">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/api/files/${id}`} alt={`Room ${room.number}`} className="aspect-[4/3] w-full object-cover" />
             <button onClick={() => remove(id)} className="absolute right-2 top-2 rounded-md bg-white/90 p-1.5 text-bad-700 shadow" aria-label="Remove photo"><Trash2 className="h-4 w-4" /></button>
@@ -326,7 +327,7 @@ function Photos({ room }: { room: RoomView }) {
         ))}
       </div>
       {room.photos.length < 4 ? (
-        <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
+        <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
           <ImagePlus className="h-4 w-4" /> {busy ? "Uploading…" : "Add photo (JPEG, PNG or WebP, up to 2 MB)"}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
