@@ -18,7 +18,18 @@ const GUESTS = [
 ];
 
 /**
- * Empties the demo schema and fills it with labelled sample data.
+ * DEMO_SEED=blank: a clean test copy. Only the business settings, the room list and the demo
+ * owner sign-in are created; staff, bookings, payments and expenses are entered through the app.
+ */
+export const DEMO_BLANK = process.env.DEMO_SEED === "blank";
+
+/** The demo sign-ins that exist in this copy (the blank copy starts with the owner only). */
+export function demoAccounts() {
+  return DEMO_BLANK ? DEMO_ACCOUNTS.filter((a) => a.role === "owner") : DEMO_ACCOUNTS;
+}
+
+/**
+ * Empties the demo schema and fills it with labelled sample data (or a blank start, see DEMO_BLANK).
  * Refuses to run anywhere but a non-public schema.
  */
 export async function seedDemo(sql: postgres.Sql) {
@@ -41,12 +52,16 @@ export async function seedDemo(sql: postgres.Sql) {
         ('07', 1, 200000, 150000, 7, 'First floor, twin beds')
       returning id, number`;
     const users: { id: number; name: string; staff_id: string }[] = [];
-    for (const a of DEMO_ACCOUNTS) {
+    for (const a of demoAccounts()) {
       const [u] = await tx<{ id: number; name: string; staff_id: string }[]>`
         insert into users (username, name, password_hash, role, permissions) values
         (${a.username}, ${a.name}, ${await hashPassword(a.password)}, ${a.role}, ${tx.json(("permissions" in a ? a.permissions : {}) as never)})
         returning id, name, staff_id`;
       users.push(u);
+    }
+    if (DEMO_BLANK) {
+      await tx`insert into activity (user_id, staff_id, user_name, action, detail) values (${users[0].id}, ${users[0].staff_id}, ${users[0].name}, 'demo.reset', 'Blank test copy started')`;
+      return;
     }
     const [owner, reception] = users;
     const today = todayIST();

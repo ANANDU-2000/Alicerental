@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
 import { db, IS_DEMO } from "@/lib/db";
-import { seedDemo, DEMO_ACCOUNTS } from "@/lib/demo";
+import { seedDemo, demoAccounts } from "@/lib/demo";
 import { assertSameOrigin, errorResponse, readJson, HttpError } from "@/lib/api";
 import { createSession, hashPassword, passwordProblem } from "@/lib/auth";
 
@@ -22,7 +22,7 @@ export async function GET() {
     if (IS_DEMO) {
       // The demo copy fills itself with sample data the first time it is opened.
       if (n === 0) await seedDemo(sql);
-      return NextResponse.json({ needsSetup: false, configured: true, demo: true, demoAccounts: DEMO_ACCOUNTS.map(({ username, name, role, password }) => ({ username, name, role, password })) });
+      return NextResponse.json({ needsSetup: false, configured: true, demo: true, demoAccounts: demoAccounts().map(({ username, name, role, password }) => ({ username, name, role, password })) });
     }
     return NextResponse.json({ needsSetup: n === 0, configured: !!process.env.SETUP_TOKEN, demo: false });
   } catch (err) {

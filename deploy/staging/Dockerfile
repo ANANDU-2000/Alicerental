@@ -14,5 +14,8 @@ COPY . .
 # Migrations run at start-up (the database only exists inside the running container).
 RUN npx next build
 ENV NODE_ENV=production
+# Always a demo copy: data in the "demo" schema, demo owner sign-in shown on the login page,
+# no sample bookings (everything is entered through the app). No secrets are needed.
+ENV DB_SCHEMA=demo DEMO_MODE=1 DEMO_SEED=blank
 EXPOSE 10000
 CMD ["sh", "deploy/staging/start.sh"]
