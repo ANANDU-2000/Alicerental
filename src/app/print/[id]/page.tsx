@@ -25,10 +25,10 @@ const PAGE_CSS: Record<PaperSize, string> = {
   a5: "@page { size: A5; margin: 10mm }",
 };
 const PAPER: Record<PaperSize, string> = {
-  "80": "w-[80mm] px-[4mm] py-[5mm] text-[12px] font-mono",
-  "58": "w-[58mm] px-[3mm] py-[4mm] text-[10.5px] font-mono",
-  a4: "w-full max-w-[210mm] px-[14mm] py-[14mm] text-[13px]",
-  a5: "w-full max-w-[148mm] px-[10mm] py-[10mm] text-[12px]",
+  "80": "w-[80mm] px-[3mm] py-[4mm] text-[10.5px] leading-snug",
+  "58": "w-[58mm] px-[2mm] py-[3mm] text-[9px] leading-snug",
+  a4: "w-full max-w-[210mm] px-[12mm] py-[12mm] text-[12.5px] leading-snug",
+  a5: "w-full max-w-[148mm] px-[9mm] py-[9mm] text-[11px] leading-snug",
 };
 
 function PrintInner({ id }: { id: string }) {
@@ -160,7 +160,7 @@ function PrintInner({ id }: { id: string }) {
           doc.error ? null : <Skeleton className="mx-auto h-[480px] w-[80mm]" />
         ) : (
           <article className={cn("mx-auto bg-white text-black shadow-card print:shadow-none", PAPER[size])} aria-label={d.title}>
-            {d.blocks.map((b, i) => <DocBlock key={i} b={b} thermal={size === "80" || size === "58"} />)}
+            {d.blocks.map((b, i) => <DocBlock key={i} b={b} size={size} />)}
           </article>
         )}
       </div>
@@ -169,46 +169,86 @@ function PrintInner({ id }: { id: string }) {
   );
 }
 
-function DocBlock({ b, thermal }: { b: Block; thermal: boolean }) {
+function DocBlock({ b, size }: { b: Block; size: PaperSize }) {
+  const thermal = size === "80" || size === "58";
+  const line = thermal ? "border-dashed border-black" : "border-black";
   switch (b.t) {
     case "logo":
       // eslint-disable-next-line @next/next/no-img-element
-      return <img src={`/api/files/${b.fileId}`} alt="" className={cn("mx-auto mb-1 object-contain", thermal ? "max-h-14 max-w-[60%] grayscale" : "max-h-20 max-w-[50%]")} />;
+      return <img src={`/api/files/${b.fileId}`} alt="" className={cn("mx-auto mb-0.5 object-contain", thermal ? "max-h-12 max-w-[50%] grayscale" : "max-h-16 max-w-[40%]")} />;
+    case "brand":
+      return <p className={cn("text-center font-bold leading-tight", thermal ? "text-[1.4em]" : "text-[1.7em] tracking-wide")}>{b.text}</p>;
+    case "center":
+      return <p className={cn("text-center", b.small && "text-[0.9em]", b.strong && "font-bold")}>{b.text}</p>;
+    case "title":
+      return (
+        <div className={cn("mb-1 border-b pb-0.5", line)}>
+          <p className="text-center text-[1.15em] font-bold tracking-wider">{b.text}</p>
+          <p className="flex flex-wrap justify-between gap-x-3 font-semibold">
+            <span>{b.left}</span>
+            <span>{b.right}</span>
+          </p>
+        </div>
+      );
+    case "grid":
+      return (
+        <dl className={cn("mb-1 grid gap-x-3", size === "58" ? "grid-cols-1" : "grid-cols-2")}>
+          {b.pairs.map(([k, v], i) => (
+            <div key={i} className="flex min-w-0">
+              <dt className={cn("shrink-0 text-gray-600", size === "58" ? "w-[34%]" : thermal ? "w-[36%]" : "w-[30%]")}>{k}</dt>
+              <dd className="min-w-0 break-words">: {v}</dd>
+            </div>
+          ))}
+        </dl>
+      );
+    case "table":
+      return (
+        <table className={cn("mb-1 w-full table-fixed border-collapse", b.small && "text-[0.9em]", thermal ? "border-y border-dashed border-black" : "border border-black")}>
+          <colgroup>{b.cols.map((c, i) => <col key={i} style={{ width: `${c.w * 100}%` }} />)}</colgroup>
+          <thead>
+            <tr className={cn(thermal ? "border-b border-dashed border-black" : "bg-gray-100")}>
+              {b.cols.map((c, i) => <th key={i} className={cn("font-bold", ALIGN[c.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{c.h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {b.rows.map((r, i) => (
+              <tr key={i}>
+                {r.map((v, j) => <td key={j} className={cn("break-words align-top tabular-nums", ALIGN[b.cols[j]?.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    case "totals":
+      return (
+        <div className={cn("mb-1 ml-auto", thermal ? "w-[70%] border-b border-dashed border-black" : "w-1/2 border-y border-black")}>
+          {b.rows.map((r, i) => (
+            <p key={i} className={cn("flex justify-between gap-2", r.strong && "font-bold")}>
+              <span>{r.k}</span>
+              <span className="text-right tabular-nums">{r.v}</span>
+            </p>
+          ))}
+        </div>
+      );
+    case "words":
+      return <p className="mb-1 italic">{b.text}</p>;
     case "signature":
       if (thermal) return null;
       return (
-        <div className="mt-12 flex justify-end">
-          <p className="w-48 border-t border-black pt-1 text-center text-[0.9em] text-gray-600">{b.text}</p>
+        <div className="mt-10 flex justify-end">
+          <p className="w-44 border-t border-black pt-0.5 text-center text-[0.9em] text-gray-600">{b.text}</p>
         </div>
       );
-    case "brand":
-      return <p className={cn("text-center font-bold", thermal ? "text-[1.35em]" : "text-[1.7em] tracking-tight")}>{b.text}</p>;
-    case "center":
-      return <p className={cn("text-center", b.small && "text-[0.88em]")}>{b.text}</p>;
-    case "heading":
-      return <p className={cn("mt-2 text-center font-bold uppercase", thermal ? "" : "text-[1.15em] tracking-wide")}>{b.text}</p>;
-    case "kv":
-      return (
-        <p className="flex justify-between gap-3">
-          <span>{b.k}</span>
-          <span className="text-right">{b.v}</span>
-        </p>
-      );
-    case "amount":
-      return (
-        <p className={cn("flex justify-between gap-3", b.strong && "font-bold")}>
-          <span>{b.k}</span>
-          <span className="shrink-0 text-right tabular-nums">{b.v}</span>
-        </p>
-      );
     case "rule":
-      return <hr className={cn("my-1.5 border-black", thermal ? "border-dashed" : "border-gray-400")} />;
+      return <hr className={cn("my-1", line)} />;
     case "text":
-      return <p className={cn(b.small && "text-[0.88em]", b.strong && "font-bold")}>{b.text}</p>;
+      return <p className={cn(b.small && "text-[0.9em]", b.strong && "font-bold")}>{b.text}</p>;
     case "space":
-      return <div className="h-2" />;
+      return <div className="h-1.5" />;
   }
 }
+
+const ALIGN = { l: "text-left", r: "text-right", c: "text-center" } as const;
 
 function ReissueDialog({ id, kind, number, onClose, onDone }: { id: string; kind: "guest" | "invoice"; number: string; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
