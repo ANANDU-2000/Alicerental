@@ -48,6 +48,19 @@ npm run build
 
 A second Vercel project pointing at the same database with `DB_SCHEMA=demo` and `DEMO_MODE=1` gives a practice copy with sample data in its own schema. It shows demo logins on the sign-in page, has a reset button, and cannot read or change the real (`public`) data. Reset refuses to run unless the connection's schema is not `public`.
 
+## Backup and restore
+
+The owner downloads a backup in Admin & settings > Backup. It holds every booking, payment, bill, expense, closing, activity entry and uploaded file, but no passwords.
+
+To restore into a new database:
+
+```bash
+DATABASE_URL=<new empty database> npm run migrate
+DATABASE_URL=<new empty database> RESTORE_OWNER_PASSWORD=<new owner password> npm run restore -- alico-haven-backup-YYYY-MM-DD.json
+```
+
+The restore runs in one transaction and refuses any database that already has staff or bookings. Owner accounts get the new password. Staff can sign in once the owner sets a new password for each of them in Staff.
+
 ## Offline
 
 The app installs as a PWA. Pages opened before keep working offline and show the data last synced to that device (IndexedDB). New bookings made offline are saved as drafts and only become bookings once the server confirms the room is free. Payments are never recorded offline.
