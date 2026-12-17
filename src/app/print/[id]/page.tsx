@@ -9,6 +9,7 @@ import { api, ApiError, useApi } from "@/lib/client/api";
 import { can } from "@/lib/permissions";
 import { waLink } from "@/lib/whatsapp";
 import type { Block, DocModel, DocType, PaperSize } from "@/lib/documents";
+import { tableLayout } from "@/lib/doc-layout";
 import type { SessionUser } from "@/lib/auth";
 
 const SIZES: { value: PaperSize; label: string }[] = [
@@ -192,33 +193,35 @@ function DocBlock({ b, size }: { b: Block; size: PaperSize }) {
       );
     case "grid":
       return (
-        <dl className={cn("mb-1 grid gap-x-3", size === "58" ? "grid-cols-1" : "grid-cols-2")}>
+        <dl className={cn("mb-1 grid gap-x-3", thermal ? "grid-cols-1" : "grid-cols-2")}>
           {b.pairs.map(([k, v], i) => (
             <div key={i} className="flex min-w-0">
-              <dt className={cn("shrink-0 text-gray-600", size === "58" ? "w-[34%]" : thermal ? "w-[36%]" : "w-[30%]")}>{k}</dt>
+              <dt className={cn("shrink-0 text-gray-600", size === "58" ? "w-[34%]" : thermal ? "w-[28%]" : "w-[30%]")}>{k}</dt>
               <dd className="min-w-0 break-words">: {v}</dd>
             </div>
           ))}
         </dl>
       );
-    case "table":
+    case "table": {
+      const tl = tableLayout(b.cols, b.rows, thermal);
       return (
         <table className={cn("mb-1 w-full table-fixed border-collapse", b.small && "text-[0.9em]", thermal ? "border-y border-dashed border-black" : "border border-black")}>
-          <colgroup>{b.cols.map((c, i) => <col key={i} style={{ width: `${c.w * 100}%` }} />)}</colgroup>
+          <colgroup>{tl.cols.map((c, i) => <col key={i} style={{ width: `${c.w * 100}%` }} />)}</colgroup>
           <thead>
             <tr className={cn(thermal ? "border-b border-dashed border-black" : "bg-gray-100")}>
-              {b.cols.map((c, i) => <th key={i} className={cn("font-bold", ALIGN[c.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{c.h}</th>)}
+              {tl.cols.map((c, i) => <th key={i} className={cn("font-bold", ALIGN[c.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{c.h}</th>)}
             </tr>
           </thead>
           <tbody>
-            {b.rows.map((r, i) => (
+            {tl.rows.map((r, i) => (
               <tr key={i}>
-                {r.map((v, j) => <td key={j} className={cn("break-words align-top tabular-nums", ALIGN[b.cols[j]?.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{v}</td>)}
+                {r.map((v, j) => <td key={j} className={cn("break-words align-top tabular-nums", tl.cols[j]?.align === "r" && "whitespace-nowrap", ALIGN[tl.cols[j]?.align ?? "l"], thermal ? "px-0.5" : "border border-black px-1.5 py-0.5")}>{v}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       );
+    }
     case "totals":
       return (
         <div className={cn("mb-1 ml-auto", thermal ? "w-[70%] border-b border-dashed border-black" : "w-1/2 border-y border-black")}>

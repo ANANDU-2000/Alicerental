@@ -26,18 +26,22 @@ function LoginForm() {
       .catch(() => {});
   }, []);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const signIn = async (u: string, p: string) => {
     setError(null);
     setBusy(true);
     try {
-      await api("/api/auth/login", { method: "POST", body: { username, password } });
+      await api("/api/auth/login", { method: "POST", body: { username: u, password: p } });
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void signIn(username, password);
   };
 
   return (
@@ -49,12 +53,12 @@ function LoginForm() {
       ) : null}
       {demo ? (
         <div className="rounded-lg border border-warn-200 bg-warn-50 px-4 py-3 text-sm">
-          <p className="font-semibold text-warn-800">Test copy. Tap an account to fill it in.</p>
+          <p className="font-semibold text-warn-800">Test copy. Tap an account to sign in as that person.</p>
           <ul className="mt-2 space-y-1.5">
             {demo.map((a) => (
               <li key={a.username}>
-                <button type="button" className="w-full rounded-md bg-surface px-3 py-2 text-left hover:bg-canvas" onClick={() => { setUsername(a.username); setPassword(a.password); }}>
-                  <span className="font-medium">{a.name}</span> <span className="text-ink-3">· {a.username} / {a.password}</span>
+                <button type="button" disabled={busy} className="w-full rounded-md bg-surface px-3 py-2 text-left hover:bg-canvas disabled:opacity-60" onClick={() => { setUsername(a.username); void signIn(a.username, a.password); }}>
+                  <span className="font-medium">{a.name}</span> <span className="text-ink-3">· {a.username}</span>
                 </button>
               </li>
             ))}

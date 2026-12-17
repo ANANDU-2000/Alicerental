@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from "pdf-lib";
 import type { Block, DocModel, PaperSize } from "./documents";
+import { tableLayout } from "./doc-layout";
 
 const MM = 72 / 25.4;
 
@@ -125,9 +126,9 @@ function layoutBlocks(blocks: Block[], L: Layout, { font, bold, italic }: Fonts,
         break;
       }
       case "grid": {
-        const perRow = narrow ? 1 : 2;
+        const perRow = thermal ? 1 : 2;
         const colW = W / perRow;
-        const kw = colW * (narrow ? 0.34 : thermal ? 0.36 : 0.3);
+        const kw = colW * (narrow ? 0.34 : thermal ? 0.28 : 0.3);
         for (let i = 0; i < b.pairs.length; i += perRow) {
           const cells = b.pairs.slice(i, i + perRow).flatMap(([k, v], j) => [
             { x: left + j * colW, w: kw, text: k, f: font, size: s, gray: true },
@@ -139,12 +140,13 @@ function layoutBlocks(blocks: Block[], L: Layout, { font, bold, italic }: Fonts,
         break;
       }
       case "table": {
+        const tl = tableLayout(b.cols, b.rows, thermal);
         const size = b.small ? s * 0.9 : s;
         const pad = thermal ? 0.8 : 3;
         const xs: number[] = [];
         let acc = left;
-        for (const c of b.cols) { xs.push(acc); acc += c.w * W; }
-        const row = (vals: string[], f: PDFFont) => cellRow(b.cols.map((c, i) => ({ x: xs[i], w: c.w * W, text: vals[i] ?? "", f, size, align: c.align ?? "l" })), pad);
+        for (const c of tl.cols) { xs.push(acc); acc += c.w * W; }
+        const row = (vals: string[], f: PDFFont) => cellRow(tl.cols.map((c, i) => ({ x: xs[i], w: c.w * W, text: vals[i] ?? "", f, size, align: c.align ?? "l" })), pad);
         const borders = (line: Line, top: boolean, header: boolean) => {
           if (thermal) {
             if (top) line.ops.push({ kind: "hline", x1: left, x2: right, pos: "top", dash: true });
@@ -157,8 +159,8 @@ function layoutBlocks(blocks: Block[], L: Layout, { font, bold, italic }: Fonts,
           }
           return line;
         };
-        lines.push(borders(row(b.cols.map((c) => c.h), bold), true, true));
-        b.rows.forEach((r) => lines.push(borders(row(r, font), false, false)));
+        lines.push(borders(row(tl.cols.map((c) => c.h), bold), true, true));
+        tl.rows.forEach((r) => lines.push(borders(row(r, font), false, false)));
         // Close the table with a dashed line, unless a full-width rule follows anyway.
         if (thermal && blocks[bi + 1]?.t !== "rule") lines.push({ height: lh * 0.4, ops: [{ kind: "hline", x1: left, x2: right, pos: "top", dash: true }] });
         gap(s * 0.4);

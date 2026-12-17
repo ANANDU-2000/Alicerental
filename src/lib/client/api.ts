@@ -101,10 +101,11 @@ export function useApi<T>(url: string | null): Query<T> {
     let cancelled = false;
     const key = `GET ${url}`;
     setState((s) => ({ ...s, loading: true, error: null }));
-    // Show cached copy while the network request runs (only if nothing is on screen yet).
+    // Show the cached copy while the network request runs (only if nothing is on screen yet).
+    // It is not flagged as cached yet: the "may be out of date" notice is only for when the live request fails.
     idb.get<{ at: number; data: T }>("cache", key).then((c) => {
       if (cancelled || !c) return;
-      setState((s) => (s.data === undefined ? { ...s, data: c.data, cachedAt: c.at, fromCache: true } : s));
+      setState((s) => (s.data === undefined ? { ...s, data: c.data, cachedAt: c.at } : s));
     });
     lastFetch.current = Date.now();
     api<T>(url)
@@ -120,7 +121,7 @@ export function useApi<T>(url: string | null): Query<T> {
           if (cancelled) return;
           if (c) return setState({ data: c.data, error: null, loading: false, fromCache: true, cachedAt: c.at });
         }
-        setState((s) => ({ ...s, error: e.message, loading: false }));
+        setState((s) => ({ ...s, error: e.message, loading: false, fromCache: s.data !== undefined }));
       });
     return () => {
       cancelled = true;

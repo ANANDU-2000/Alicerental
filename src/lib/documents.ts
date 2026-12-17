@@ -17,8 +17,11 @@ import { paymentSummary } from "./pricing";
 export type DocType = "bill" | "receipt" | "invoice";
 export type PaperSize = "80" | "58" | "a4" | "a5";
 
-export type Align = "l" | "r" | "c";
-export interface Col { h: string; w: number; align?: Align }
+export type { Align } from "./doc-layout";
+import type { Align } from "./doc-layout";
+import type { Col } from "./doc-layout";
+export type { Col } from "./doc-layout";
+export { tableLayout } from "./doc-layout";
 
 export type Block =
   | { t: "logo"; fileId: string }
@@ -140,11 +143,11 @@ function guestGrid(b: BookingRow): Block {
 }
 
 const PARTICULARS: Col[] = [
-  { h: "Sl", w: 0.07, align: "c" },
-  { h: "Particulars", w: 0.43 },
-  { h: "Days", w: 0.1, align: "c" },
-  { h: "Rate", w: 0.18, align: "r" },
-  { h: "Amount", w: 0.22, align: "r" },
+  { h: "Sl", w: 0.07, tw: 0, align: "c" },
+  { h: "Particulars", w: 0.43, tw: 0.36 },
+  { h: "Days", w: 0.1, tw: 0.12, align: "c" },
+  { h: "Rate", w: 0.18, tw: 0.24, align: "r" },
+  { h: "Amount", w: 0.22, tw: 0.28, align: "r" },
 ];
 
 function particulars(b: BookingRow): Block {
@@ -184,11 +187,11 @@ function paymentsTable(payments: PaymentRow[]): Block[] {
       t: "table",
       small: true,
       cols: [
-        { h: "Date", w: 0.16 },
-        { h: "Mode", w: 0.13 },
-        { h: "Rcpt No", w: 0.17 },
-        { h: "Received by", w: 0.32 },
-        { h: "Amount", w: 0.22, align: "r" },
+        { h: "Date", w: 0.16, tw: 0.25 },
+        { h: "Mode", w: 0.13, tw: 0.2 },
+        { h: "Rcpt No", w: 0.17, tw: 0.25 },
+        { h: "Received by", w: 0.32, tw: 0 },
+        { h: "Amount", w: 0.22, tw: 0.3, align: "r" },
       ],
       rows: valid.map((p) => [
         shortDate(p.received_at),
