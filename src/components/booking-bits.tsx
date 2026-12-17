@@ -59,7 +59,7 @@ export function PayBadge({ due, paid, pending }: { due: number; paid: number; pe
   if (bal === 0) return <Badge tone="ok">Paid</Badge>;
   if (bal < 0) return <Badge tone="warn">Refund {formatINR(-bal)}</Badge>;
   if (paid > 0) return <Badge tone="warn">Due {formatINR(bal)}</Badge>;
-  return <Badge tone="neutral">Unpaid {formatINR(bal)}</Badge>;
+  return <Badge tone="warn">Unpaid {formatINR(bal)}</Badge>;
 }
 
 export const KIND_LABEL: Record<string, string> = { advance: "Advance", partial: "Part payment", final: "Final payment", refund: "Refund" };

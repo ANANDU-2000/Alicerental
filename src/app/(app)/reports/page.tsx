@@ -86,6 +86,7 @@ function DailyClosing() {
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
               <CardHeader
+                icon={<Banknote />}
                 title="Cash"
                 action={!d.closed && canEdit ? <Button size="sm" variant="secondary" onClick={() => setDialog("opening")} disabled={!online} className="no-print">{d.opening === null ? "Set opening cash" : "Change opening"}</Button> : undefined}
               />

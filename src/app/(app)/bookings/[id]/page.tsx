@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X, Wallet, BedDouble, History } from "lucide-react";
 import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
-import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL } from "@/components/booking-bits";
+import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL, MethodIcon } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
 import { PaymentDialog } from "@/components/payment-dialog";
@@ -230,8 +230,9 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
             {payments.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {payments.map((p) => (
-                  <li key={p.id} className={`flex items-start justify-between gap-3 px-4 py-3 sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
-                    <div className="min-w-0 text-sm">
+                  <li key={p.id} className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
+                    <MethodIcon method={p.method} refund={p.kind === "refund"} />
+                    <div className="min-w-0 flex-1 text-sm">
                       <p className="font-medium">
                         {KIND_LABEL[p.kind]} · {METHOD_LABEL[p.method]}
                         {p.voided ? <Badge tone="bad" className="ml-1">Voided</Badge> : p.status === "pending" ? <Badge tone="warn" className="ml-1">To verify</Badge> : p.status === "not_received" ? <Badge tone="bad" className="ml-1">Not received</Badge> : null}

@@ -59,7 +59,7 @@ export default function DashboardPage() {
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
       {/* Shortcuts */}
-      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {canPay ? <Shortcut href="/payments?record=1" icon={<IndianRupee />} label="Record payment" /> : null}
         {canExpense ? <Shortcut href="/expenses?new=1" icon={<Receipt />} label="Add expense" /> : null}
         <Shortcut href="/rooms" icon={<BedDouble />} label="View rooms" />
@@ -236,9 +236,9 @@ export default function DashboardPage() {
 
 function Shortcut({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
   return (
-    <Link href={href} className="group flex h-12 shrink-0 items-center gap-2.5 rounded-[var(--radius-md)] border border-line bg-surface pr-4 pl-2 text-sm font-semibold text-ink shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-line-2 hover:shadow-[var(--shadow-raise)] sm:pr-3">
+    <Link href={href} className="group flex h-12 min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] border border-line bg-surface pr-3 pl-2 text-sm font-semibold text-ink shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-line-2 hover:shadow-[var(--shadow-raise)] sm:pr-3">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-100 [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
     </Link>
   );
 }

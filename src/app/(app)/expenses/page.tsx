@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Receipt, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee } from "lucide-react";
+import { Plus, Receipt, Zap, Droplets, Sparkles, Wrench, Users, Package, CircleDollarSign, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee } from "lucide-react";
 import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, Select, Textarea, MoneyInput, Skeleton, ErrorNote, EmptyState, Badge, Dialog, Stat, useToast } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
@@ -91,11 +91,11 @@ function ExpensesInner() {
           </div>
         ) : null}
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <Select aria-label="Category" className="sm:w-44" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-          <Select aria-label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <Select aria-label="Paid by" className="sm:w-40" value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="">All methods</option>
             <option value="cash">Cash</option>
             <option value="upi">UPI</option>
@@ -169,12 +169,24 @@ function ExpensesInner() {
   );
 }
 
+const CATEGORY_ICON: Record<string, typeof Zap> = { electricity: Zap, water: Droplets, cleaning: Sparkles, maintenance: Wrench, staff: Users, supplies: Package, other: CircleDollarSign };
+
+function CategoryIcon({ category }: { category: string }) {
+  const Icon = CATEGORY_ICON[category] ?? CircleDollarSign;
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-sunken text-ink-2" aria-hidden>
+      <Icon className="h-[18px] w-[18px]" />
+    </span>
+  );
+}
+
 function ExpenseItem({ e, onEdit, onRemove }: { e: Expense; onEdit: () => void; onRemove: () => void }) {
   const canEdit = useCan("expenses", "edit");
   const canDelete = useCan("expenses", "delete");
   return (
-    <li className={`flex items-start justify-between gap-3 px-4 py-3 sm:px-5 ${e.deleted_at ? "opacity-70" : ""}`}>
-      <div className="min-w-0 text-sm">
+    <li className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${e.deleted_at ? "opacity-70" : ""}`}>
+      <CategoryIcon category={e.category} />
+      <div className="min-w-0 flex-1 text-sm">
         <p className="truncate font-medium">{e.title} {e.deleted_at ? <Badge tone="bad" className="ml-1">Deleted</Badge> : null}</p>
         <p className="text-ink-3">{formatDate(e.spent_on, { day: "numeric", month: "short" })} · {CATEGORY_LABEL[e.category]} · {METHOD_LABEL[e.method]}</p>
         {e.notes ? <p className="text-ink-3">{e.notes}</p> : null}
@@ -253,6 +265,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
       open
       onOpenChange={(v) => !v && onClose()}
       title={e ? "Edit expense" : "Add expense"}
+      description={e ? "Changes are kept in the history." : "Money spent on the guest house, like bills or supplies."}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

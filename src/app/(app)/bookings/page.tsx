@@ -107,7 +107,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
         {!rooms.data || !q.data ? (
           <div className="space-y-3 p-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
         ) : (
-          <div className="min-w-max">
+          <div className="min-w-[760px]">
             <div className="flex border-b border-line">
               <div className="sticky left-0 z-20 w-14 shrink-0 bg-surface" />
               <div className="grid flex-1" style={{ gridTemplateColumns: cols }}>
@@ -144,7 +144,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                           key={b.id}
                           href={`/bookings/${b.id}`}
                           title={`${b.guest_name} · ${b.code}`}
-                          className={cn("z-10 m-1 flex items-center truncate rounded-[8px] border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
+                          className={cn("z-10 m-1 flex min-w-0 items-center truncate rounded-[8px] border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
                           style={{ gridColumn: `${start + 1} / ${end + 1}`, gridRow: 1 }}
                         >
                           <span className="truncate">{b.guest_name}</span>
