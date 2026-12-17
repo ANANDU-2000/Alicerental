@@ -68,7 +68,7 @@ function NewBookingInner() {
   };
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <PageHeader title={draftId ? "Finish draft booking" : "New booking"} subtitle="Dates, room and guest name are all that's required." />
       {!initial ? <div className="flex justify-center py-10"><Spinner /></div> : (
         <BookingForm mode="new" initial={initial} submitLabel="Confirm booking" onSubmit={submit} onSaveDraft={toDraft} serverError={error} busy={busy} />

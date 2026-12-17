@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt } from "lucide-react";
 import { cn, Button, Dialog, Badge, useToast } from "./ui";
 import { useApi, useOnline } from "@/lib/client/api";
@@ -29,6 +30,12 @@ export function useCan(module: Module, action: Action = "view") {
   return can(useContext(UserCtx), module, action);
 }
 
+const NAV_GROUPS: { label: string; hrefs: string[] }[] = [
+  { label: "Front desk", hrefs: ["/", "/rooms", "/bookings"] },
+  { label: "Money", hrefs: ["/payments", "/expenses"] },
+  { label: "Records", hrefs: ["/history"] },
+];
+
 function isAdmin(path: string) {
   return ["/settings", "/reports", "/staff"].some((p) => path === p || path.startsWith(p + "/"));
 }
@@ -42,105 +49,156 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = useApi<{ user: SessionUser; demo: boolean }>("/api/auth/me");
   const user = me.data?.user ?? null;
   const demo = !!me.data?.demo;
+  const reduce = useReducedMotion();
   // Until we know who is signed in, show no tabs, so staff never see a tab they can't open.
   const NAV = user ? ALL_NAV.filter((n) => can(user, n.module, "view")) : [];
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.hrefs.includes(n.href)) })).filter((g) => g.items.length);
+  const canBook = !!user && can(user, "bookings", "create");
 
   return (
     <UserCtx.Provider value={user}>
       <DemoCtx.Provider value={demo}>
       {demo ? (
-        <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center truncate bg-warn-700 px-4 text-center text-xs font-semibold text-white">
+        <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center gap-2 truncate bg-gold-400 px-4 text-center text-xs font-semibold text-brand-950">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-950" aria-hidden />
           TEST COPY for practice. Nothing here is real or affects the real guest house.
         </div>
       ) : null}
-      <div className="min-h-dvh lg:pl-60 print:pl-0">
+      <div className="min-h-dvh lg:pl-64 print:pl-0">
         {/* Desktop sidebar */}
-        <aside className={cn("no-print fixed bottom-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex", demo ? "top-7" : "top-0")}>
-          <div className="flex h-16 items-center gap-2.5 px-5">
-            <Logo />
+        <aside className={cn("no-print fixed bottom-0 left-0 z-30 hidden w-64 flex-col bg-brand-950 text-white lg:flex", demo ? "top-7" : "top-0")}>
+          <div className="flex h-[72px] items-center gap-3 px-5">
+            <Logo onDark />
             <div className="leading-tight">
-              <p className="text-[15px] font-semibold text-ink">Alico Haven</p>
-              <p className="text-xs text-ink-3">Vadanappally</p>
+              <p className="text-[15px] font-bold tracking-[-0.01em]">Alico Haven</p>
+              <p className="text-xs text-white/55">Guest house · Vadanappally</p>
             </div>
           </div>
-          <div className="px-3 pb-3">
-            {can(user, "bookings", "create") || !user ? <Link href="/bookings/new" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
-              <Plus className="h-4 w-4" /> New booking
-            </Link> : null}
-          </div>
-          <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
-            {NAV.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={isActive(path, href) ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                  isActive(path, href) ? "bg-brand-50 text-brand-700" : "text-ink-2 hover:bg-canvas hover:text-ink",
-                )}
-              >
-                <Icon className="h-[18px] w-[18px]" /> {label}
+          <div className="px-4 pb-4">
+            {canBook || !user ? (
+              <Link href="/bookings/new" className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white text-sm font-semibold text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-colors hover:bg-brand-50", !user && "invisible")}>
+                <Plus className="h-4 w-4" strokeWidth={2.4} /> New booking
               </Link>
+            ) : null}
+          </div>
+          <nav className="flex-1 space-y-5 overflow-y-auto px-3" aria-label="Main">
+            {groups.map((g) => (
+              <div key={g.label}>
+                <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">{g.label}</p>
+                <div className="space-y-0.5">
+                  {g.items.map(({ href, label, icon: Icon }) => {
+                    const active = isActive(path, href);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn("relative flex h-10 items-center gap-3 rounded-[9px] px-3 text-sm font-medium transition-colors", active ? "text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
+                      >
+                        {active ? <motion.span layoutId="side-active" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-[9px] bg-white/[0.12] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" aria-hidden /> : null}
+                        <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2.2 : 1.9} />
+                        <span className="relative">{label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             ))}
           </nav>
-          <div className="space-y-2 border-t border-line p-3">
+          <div className="space-y-2 border-t border-white/10 p-3">
             <SyncStatus />
             <Link
               href="/settings"
               aria-current={isAdmin(path) ? "page" : undefined}
-              className={cn("flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium", isAdmin(path) ? "bg-brand-50 text-brand-700" : "text-ink-2 hover:bg-canvas hover:text-ink")}
+              className={cn("flex h-10 items-center gap-3 rounded-[9px] px-3 text-sm font-medium transition-colors", isAdmin(path) ? "bg-white/[0.12] text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white")}
             >
               <Settings className="h-[18px] w-[18px]" /> Admin &amp; settings
             </Link>
-            {user ? <p className="truncate px-3 text-xs text-ink-3">{user.name} · {user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p> : null}
+            {user ? (
+              <div className="flex items-center gap-3 rounded-[10px] bg-white/[0.05] px-3 py-2.5">
+                <Avatar name={user.name} />
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-[13px] font-semibold">{user.name}</p>
+                  <p className="truncate text-xs text-white/50">{user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p>
+                </div>
+              </div>
+            ) : <div className="h-[52px]" />}
           </div>
         </aside>
 
         {/* Mobile top bar */}
-        <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden", demo ? "top-7" : "top-0")}>
-          <Link href="/" className="flex items-center gap-2">
+        <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line/80 bg-surface/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden", demo ? "top-7" : "top-0")}>
+          <Link href="/" className="flex items-center gap-2.5">
             <Logo small />
-            <span className="text-[15px] font-semibold">Alico Haven</span>
+            <span className="text-[15px] font-bold tracking-[-0.01em]">Alico Haven</span>
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
-            <Link href="/settings" aria-label="Settings" className={cn("rounded-lg p-2.5", isAdmin(path) ? "text-brand-700" : "text-ink-2")}>
-              <Settings className="h-5 w-5" />
+            <Link href="/settings" aria-label="Settings" className={cn("flex h-10 w-10 items-center justify-center rounded-full transition-colors", isAdmin(path) ? "bg-brand-50 text-brand-700" : "text-ink-2 hover:bg-sunken")}>
+              {user ? <Avatar name={user.name} small /> : <Settings className="h-5 w-5" />}
             </Link>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-9 lg:pb-14">{children}</main>
 
         {/* Mobile bottom navigation */}
-        <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          <div className="mx-auto grid min-h-16 max-w-xl" style={{ gridTemplateColumns: `repeat(${Math.max(NAV.length, 1)}, minmax(0, 1fr))` }}>
-            {NAV.map(({ href, short, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={isActive(path, href) ? "page" : undefined}
-                className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", isActive(path, href) ? "text-brand-700" : "text-ink-3")}
-              >
-                <Icon className="h-[22px] w-[22px]" strokeWidth={isActive(path, href) ? 2.2 : 1.8} />
-                {short}
-              </Link>
-            ))}
+        <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+          <div className="mx-auto grid min-h-16 max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${Math.max(NAV.length, 1)}, minmax(0, 1fr))` }}>
+            {NAV.map(({ href, short, icon: Icon }) => {
+              const active = isActive(path, href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors", active ? "text-brand-700" : "text-ink-3 hover:text-ink-2")}
+                >
+                  <span className="relative flex h-7 w-12 items-center justify-center">
+                    {active ? <motion.span layoutId="tab-active" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }} className="absolute inset-0 rounded-full bg-brand-50" aria-hidden /> : null}
+                    <Icon className="relative h-[20px] w-[20px]" strokeWidth={active ? 2.3 : 1.9} />
+                  </span>
+                  {short}
+                </Link>
+              );
+            })}
           </div>
         </nav>
+
+        {/* Mobile quick action: new booking, for people who can book */}
+        {canBook && !path.startsWith("/bookings/new") ? (
+          <Link
+            href="/bookings/new"
+            aria-label="New booking"
+            className="no-print fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_10px_24px_-8px_rgba(13,52,41,0.6),0_2px_6px_rgba(13,52,41,0.25)] transition-transform active:scale-95 lg:hidden"
+          >
+            <Plus className="h-6 w-6" strokeWidth={2.4} />
+          </Link>
+        ) : null}
       </div>
       </DemoCtx.Provider>
     </UserCtx.Provider>
   );
 }
 
-export function Logo({ small }: { small?: boolean }) {
+function Avatar({ name, small }: { name: string; small?: boolean }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return (
-    <span className={cn("flex items-center justify-center rounded-lg bg-brand-600 text-white", small ? "h-7 w-7" : "h-9 w-9")} aria-hidden>
-      <svg viewBox="0 0 24 24" className={small ? "h-4 w-4" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 11.5 12 4l9 7.5" />
-        <path d="M5.5 10v9.5h13V10" />
-        <path d="M10 19.5v-5h4v5" />
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-gold-400 font-bold text-brand-950", small ? "h-8 w-8 text-[11px]" : "h-8 w-8 text-xs")} aria-hidden>
+      {initials || "?"}
+    </span>
+  );
+}
+
+/** The Alico Haven mark: a roof line over backwater waves, on a deep green tile. */
+export function Logo({ small, onDark, large }: { small?: boolean; onDark?: boolean; large?: boolean }) {
+  const size = large ? "h-12 w-12 rounded-[var(--radius-card)]" : small ? "h-8 w-8 rounded-[9px]" : "h-10 w-10 rounded-[11px]";
+  return (
+    <span className={cn("relative flex shrink-0 items-center justify-center overflow-hidden", size, onDark ? "bg-white/10 ring-1 ring-white/15" : "bg-brand-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]")} aria-hidden>
+      <svg viewBox="0 0 32 32" className="h-[70%] w-[70%]" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 15 16 7l10 8" stroke="#ffffff" strokeWidth="2.6" />
+        <path d="M9.5 13.5V20h13v-6.5" stroke="#ffffff" strokeWidth="2.2" opacity="0.9" />
+        <path d="M5 24.5c2.2-1.6 4.3-1.6 6.5 0s4.3 1.6 6.5 0 4.3-1.6 6.5 0" stroke="#e2b04a" strokeWidth="2.2" />
       </svg>
     </span>
   );
@@ -174,8 +232,12 @@ function SyncStatus({ compact }: { compact?: boolean }) {
 
   if (online && drafts.length === 0) {
     return compact ? null : (
-      <p className="flex items-center gap-2 px-3 text-xs text-ink-3">
-        <span className="h-2 w-2 rounded-full bg-ok-700" aria-hidden /> Online · synced
+      <p className="flex items-center gap-2 px-3 text-xs text-white/55">
+        <span className="relative flex h-2 w-2" aria-hidden>
+          <span className="absolute inset-0 animate-ping rounded-full bg-ok-500/60 motion-reduce:hidden" style={{ animationDuration: "2.4s" }} />
+          <span className="relative h-2 w-2 rounded-full bg-ok-500" />
+        </span>
+        Online · synced
       </p>
     );
   }
@@ -185,7 +247,7 @@ function SyncStatus({ compact }: { compact?: boolean }) {
       <button
         onClick={() => setOpen(true)}
         className={cn(
-          "flex items-center gap-2 rounded-lg text-xs font-medium",
+          "flex items-center gap-2 rounded-[var(--radius-md)] text-xs font-medium",
           compact ? "h-9 px-2.5" : "h-9 w-full px-3",
           !online ? "bg-warn-50 text-warn-700" : attention ? "bg-bad-50 text-bad-700" : "bg-info-50 text-info-700",
         )}

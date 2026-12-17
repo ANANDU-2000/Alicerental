@@ -28,13 +28,13 @@ function BookingsInner() {
   const view = (VIEWS.find((v) => v.value === params.get("view"))?.value ?? "today") as View;
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <PageHeader
         title="Bookings"
         subtitle="Open bookings. Closed and cancelled ones are in History."
         actions={
           canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
+            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
               <Plus className="h-4 w-4" /> New booking
             </Link>
           ) : null

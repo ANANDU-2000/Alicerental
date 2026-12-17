@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "./ui";
+import { useCan } from "./shell";
 import { formatINR } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 
@@ -50,6 +51,9 @@ export function dueOf(b: { status: string; total_paise: number; cancel_charge_pa
 }
 
 export function PayBadge({ due, paid, pending }: { due: number; paid: number; pending?: number }) {
+  // Money stays out of view for people who can't see payments (for example cleaning staff).
+  const canSeeMoney = useCan("payments", "view");
+  if (!canSeeMoney) return null;
   const bal = due - paid;
   if (pending && bal > 0) return <Badge tone="info">UPI to verify</Badge>;
   if (bal === 0) return <Badge tone="ok">Paid</Badge>;
@@ -76,15 +80,15 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
   return (
     <li>
       <Link href={`/bookings/${b.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
-        <span className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
-          <span className="text-sm font-semibold leading-none">{b.room_number}</span>
+        <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] border border-line bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
+          <span className="tabular text-[15px] font-bold leading-none">{b.room_number}</span>
           <span className="mt-0.5 text-[10px] leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate font-medium text-ink">{b.guest_name}</span>
+            <span className="truncate font-semibold text-ink">{b.guest_name}</span>
           </span>
-          <span className="mt-0.5 block truncate text-sm text-ink-3">
+          <span className="tabular mt-0.5 block truncate text-[13px] text-ink-3">
             {formatDate(b.check_in, { day: "numeric", month: "short" })} → {formatDate(b.check_out, { day: "numeric", month: "short" })} · {b.code}
           </span>
         </span>

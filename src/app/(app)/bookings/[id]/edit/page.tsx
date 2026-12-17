@@ -42,7 +42,7 @@ export default function EditBookingPage({ params }: { params: Promise<{ id: stri
   };
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <Link href={`/bookings/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Back to booking
       </Link>

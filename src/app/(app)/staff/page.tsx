@@ -22,7 +22,7 @@ export default function StaffPage() {
 
   if (!canView) return <Notice tone="warn">You don&apos;t have access to staff accounts.</Notice>;
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <PageHeader
         title="Staff"
         subtitle="Each person signs in with their own account, so every action is recorded under their Staff ID."
@@ -163,7 +163,7 @@ function UserDialog({ u, onClose }: { u: UserRow | null; onClose: () => void }) 
                   <Button size="sm" variant="secondary" onClick={() => setPerms(CLEANING_PRESET)}>Cleaning</Button>
                   <Button size="sm" variant="ghost" onClick={() => setPerms({})}>Clear all</Button>
                 </div>
-                <div className="overflow-hidden rounded-lg border border-line">
+                <div className="overflow-hidden rounded-[var(--radius-md)] border border-line">
                   {(Object.keys(MODULES) as Module[]).map((m) => (
                     <div key={m} className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2 last:border-0">
                       <span className="text-sm font-medium">{MODULES[m].label}</span>

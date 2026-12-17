@@ -54,8 +54,8 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
     return (
       <div className="space-y-4">
         <BackLink />
-        <Skeleton className="h-24 rounded-[14px]" />
-        <Skeleton className="h-64 rounded-[14px]" />
+        <Skeleton className="h-24 rounded-[var(--radius-card)]" />
+        <Skeleton className="h-64 rounded-[var(--radius-card)]" />
       </div>
     );
   }
@@ -104,7 +104,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
     : null;
 
   return (
-    <div className="animate-fade-in space-y-5">
+    <div className="animate-rise space-y-5">
       <BackLink />
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
 
@@ -154,7 +154,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <LinkButton href={`/print/${b.id}?type=invoice`}><Building2 className="h-4 w-4" /> Invoice</LinkButton>
         ) : null}
         {waConfirm && b.status !== "cancelled" ? (
-          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </a>
         ) : null}
@@ -325,7 +325,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
 function LinkButton({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+    <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
       {children}
     </Link>
   );

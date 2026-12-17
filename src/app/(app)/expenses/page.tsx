@@ -74,7 +74,7 @@ function ExpensesInner() {
   const d = q.data;
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <PageHeader
         title="Expenses"
         subtitle="Money spent running the guest house. Deleted expenses are kept and can be restored."
@@ -115,7 +115,7 @@ function ExpensesInner() {
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        q.error ? null : <Skeleton className="h-64 rounded-[14px]" />
+        q.error ? null : <Skeleton className="h-64 rounded-[var(--radius-card)]" />
       ) : (
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="space-y-5 lg:col-span-3">
@@ -281,7 +281,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
         <div>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(x) => upload(x.target.files?.[0])} />
           {receipt ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-line px-3 py-2 text-sm">
               <a href={`/api/files/${receipt}`} target="_blank" rel="noopener" className="inline-flex items-center gap-2 font-medium text-brand-700"><Paperclip className="h-4 w-4" /> Receipt attached</a>
               <button type="button" className="text-ink-3 hover:text-bad-700" onClick={() => setReceipt(null)}>Remove</button>
             </div>

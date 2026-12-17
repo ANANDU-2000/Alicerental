@@ -23,7 +23,7 @@ export default function SettingsPage() {
   const isOwner = user?.role === "owner";
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-rise">
       <PageHeader title="Admin & settings" subtitle="Business settings, staff, reports and your account." />
       {canStaff || canReports || canClosing ? (
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
@@ -34,7 +34,7 @@ export default function SettingsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         {s.error && !s.data ? <ErrorNote onRetry={s.reload}>{s.error}</ErrorNote> : null}
         {!s.data ? (
-          <Skeleton className="h-64 rounded-[14px]" />
+          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
         ) : (
           <>
             {canSettings ? <StayRules initial={s.data.stay} /> : <ReadOnlyStay s={s.data} />}
@@ -53,8 +53,8 @@ export default function SettingsPage() {
 
 function HubLink({ href, icon, title, sub }: { href: string; icon: React.ReactNode; title: string; sub: string }) {
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-[14px] border border-line bg-surface p-4 shadow-card hover:bg-canvas">
-      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</span>
+    <Link href={href} className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-card hover:bg-canvas">
+      <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-brand-50 text-brand-700">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
         <span className="block truncate text-sm text-ink-3">{sub}</span>
@@ -180,9 +180,9 @@ function Property({ initial }: { initial: Settings["property"] }) {
         <div className="flex flex-wrap items-center gap-3">
           {f.logoFileId ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/files/${f.logoFileId}`} alt="Logo" className="h-16 w-28 rounded-lg border border-line bg-white object-contain p-1" />
+            <img src={`/api/files/${f.logoFileId}`} alt="Logo" className="h-16 w-28 rounded-[var(--radius-md)] border border-line bg-white object-contain p-1" />
           ) : (
-            <span className="flex h-16 w-28 items-center justify-center rounded-lg border border-dashed border-line-2 text-xs text-ink-3">No logo</span>
+            <span className="flex h-16 w-28 items-center justify-center rounded-[var(--radius-md)] border border-dashed border-line-2 text-xs text-ink-3">No logo</span>
           )}
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>{f.logoFileId ? "Change logo" : "Upload logo"}</Button>
@@ -237,9 +237,9 @@ function UpiSettings({ initial }: { initial: Settings["payments"] }) {
         <div className="flex flex-wrap items-center gap-3">
           {f.qrFileId ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/files/${f.qrFileId}`} alt="UPI QR" className="h-28 w-28 rounded-lg border border-line bg-white object-contain p-1" />
+            <img src={`/api/files/${f.qrFileId}`} alt="UPI QR" className="h-28 w-28 rounded-[var(--radius-md)] border border-line bg-white object-contain p-1" />
           ) : (
-            <span className="flex h-28 w-28 items-center justify-center rounded-lg border border-dashed border-line-2 text-ink-3"><QrCode className="h-8 w-8" /></span>
+            <span className="flex h-28 w-28 items-center justify-center rounded-[var(--radius-md)] border border-dashed border-line-2 text-ink-3"><QrCode className="h-8 w-8" /></span>
           )}
           <div className="flex flex-col gap-2">
             <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={uploading}>{f.qrFileId ? "Replace QR image" : "Upload QR image"}</Button>
@@ -289,7 +289,7 @@ function Backup() {
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
         <p className="text-ink-2">The database host keeps its own restore history. For a copy you hold yourself, download a backup file regularly, for example every week, and keep it somewhere safe.</p>
         <p className="text-ink-3">The file includes guest names and phone numbers, so store it privately.</p>
-        <a href="/api/backup" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
+        <a href="/api/backup" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
           <Download className="h-4 w-4" /> Download backup
         </a>
       </div>

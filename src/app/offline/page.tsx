@@ -15,8 +15,8 @@ export default function OfflinePage() {
           This page hasn&apos;t been opened on this device before, so there&apos;s no saved copy. Pages you&apos;ve opened recently still work offline.
         </p>
         <div className="mt-5 flex justify-center gap-2">
-          <Link href="/" className="inline-flex h-11 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white">Dashboard</Link>
-          <Link href="/bookings/new" className="inline-flex h-11 items-center rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium">New draft booking</Link>
+          <Link href="/" className="inline-flex h-11 items-center rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-medium text-white">Dashboard</Link>
+          <Link href="/bookings/new" className="inline-flex h-11 items-center rounded-[var(--radius-md)] border border-line-2 bg-surface px-4 text-sm font-medium">New draft booking</Link>
         </div>
       </div>
     </div>

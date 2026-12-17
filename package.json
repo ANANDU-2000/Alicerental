@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/migrate.mjs && next build",
@@ -15,8 +17,10 @@
     "test:api": "node scripts/api-test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
     "@radix-ui/react-dialog": "1.1.15",
     "lucide-react": "0.555.0",
+    "motion": "12.43.0",
     "next": "15.5.31",
     "pdf-lib": "1.17.1",
     "postgres": "3.4.7",
