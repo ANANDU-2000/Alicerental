@@ -34,7 +34,7 @@ function BookingsInner() {
         subtitle="Open bookings. Closed and cancelled ones are in History."
         actions={
           canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
+            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
               <Plus className="h-4 w-4" /> New booking
             </Link>
           ) : null
@@ -64,7 +64,7 @@ function BookingList({ view, canCreate }: { view: View; canCreate: boolean }) {
           <EmptyState
             icon={<CalendarDays className="h-5 w-5" />}
             title={VIEWS.find((v) => v.value === view)!.empty}
-            action={canCreate ? <Link href="/bookings/new" className="text-sm font-medium text-brand-700 hover:underline">Create a booking</Link> : undefined}
+            action={canCreate ? <Link href="/bookings/new" className="text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline underline-offset-4">Create a booking</Link> : undefined}
           />
         )}
       </Card>
@@ -144,7 +144,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                           key={b.id}
                           href={`/bookings/${b.id}`}
                           title={`${b.guest_name} · ${b.code}`}
-                          className={cn("z-10 m-1 flex items-center truncate rounded-md border px-2 text-xs font-medium", BAR[b.status])}
+                          className={cn("z-10 m-1 flex items-center truncate rounded-[8px] border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
                           style={{ gridColumn: `${start + 1} / ${end + 1}`, gridRow: 1 }}
                         >
                           <span className="truncate">{b.guest_name}</span>

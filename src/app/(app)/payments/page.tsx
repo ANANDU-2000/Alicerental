@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Wallet, Plus, QrCode, Check, X, Search, Receipt } from "lucide-react";
+import { Wallet, Plus, QrCode, Check, X, Search, Receipt, IndianRupee, Banknote, Smartphone, Landmark, CircleDollarSign, ShieldCheck } from "lucide-react";
 import { Button, Card, CardHeader, Stat, PageHeader, Segmented, Field, Input, Select, Skeleton, ErrorNote, EmptyState, Badge, Dialog, useToast } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
 import { PaymentDialog, UpiQrDialog, type PayTarget } from "@/components/payment-dialog";
-import { dueOf, KIND_LABEL, METHOD_LABEL, type BookingListItem } from "@/components/booking-bits";
+import { dueOf, KIND_LABEL, METHOD_LABEL, MethodIcon, type BookingListItem } from "@/components/booking-bits";
 import { api, ApiError, refreshAll, useApi, useOnline } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
 import { addDays, formatDate, formatDateTime, todayIST } from "@/lib/time";
@@ -97,9 +97,9 @@ function PaymentsInner() {
       />
 
       {d?.pending.length ? (
-        <Card className="mb-5 border-warn-200 bg-warn-50">
-          <CardHeader title={`${d.pending.length} payment${d.pending.length === 1 ? "" : "s"} waiting for verification`} subtitle="Check the account, then confirm. These don't count as received until then." />
-          <ul className="divide-y divide-warn-200 border-t border-warn-200">
+        <Card className="mb-5 overflow-hidden border-info-200 bg-info-50/60">
+          <CardHeader icon={<ShieldCheck />} title={`${d.pending.length} payment${d.pending.length === 1 ? "" : "s"} waiting for verification`} subtitle="Check the account, then confirm. These don't count as received until then." />
+          <ul className="divide-y divide-info-200/70 border-t border-info-200/70 bg-surface/60">
             {d.pending.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm sm:px-5">
                 <Link href={`/bookings/${p.booking_id}`} className="min-w-0 hover:underline">
@@ -157,22 +157,23 @@ function PaymentsInner() {
       ) : (
         <>
           <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : "Collected"} value={formatINR(d.totals.net)} sub={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified only"} tone="ok" />
-            <Stat label="Cash" value={formatINR(d.totals.cash)} />
-            <Stat label="UPI" value={formatINR(d.totals.upi)} />
-            <Stat label="Bank" value={formatINR(d.totals.bank)} />
-            <Stat label="Other" value={formatINR(d.totals.other)} />
+            <Stat icon={<IndianRupee />} label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : "Collected"} value={formatINR(d.totals.net)} sub={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified only"} tone="ok" />
+            <Stat icon={<Banknote />} label="Cash" value={formatINR(d.totals.cash)} />
+            <Stat icon={<Smartphone />} label="UPI" value={formatINR(d.totals.upi)} />
+            <Stat icon={<Landmark />} label="Bank" value={formatINR(d.totals.bank)} />
+            <Stat icon={<CircleDollarSign />} label="Other" value={formatINR(d.totals.other)} />
           </section>
 
           <div className="mt-5 grid gap-5 lg:grid-cols-5">
             <Card className="lg:col-span-3">
-              <CardHeader title="Payments" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
+              <CardHeader icon={<Wallet />} title="Payments" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.payments.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {d.payments.map((p) => (
-                    <li key={p.id} className={`flex items-center justify-between gap-3 px-4 py-3 sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
-                      <Link href={`/bookings/${p.booking_id}`} className="min-w-0 text-sm hover:underline">
-                        <span className="block truncate font-medium">{p.guest_name} <span className="font-normal text-ink-3">· Room {p.room_number}</span></span>
+                    <li key={p.id} className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
+                      <MethodIcon method={p.method} refund={p.kind === "refund"} />
+                      <Link href={`/bookings/${p.booking_id}`} className="min-w-0 flex-1 text-sm">
+                        <span className="block truncate font-semibold">{p.guest_name} <span className="font-normal text-ink-3">· Room {p.room_number}</span></span>
                         <span className="block truncate text-ink-3">{p.receipt_no} · {formatDateTime(p.received_at)} · {KIND_LABEL[p.kind]} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ""}</span>
                         {p.recorded_by_name ? <span className="block truncate text-xs text-ink-3">By {p.recorded_by_name}{p.staff_id ? ` (${p.staff_id})` : ""}</span> : null}
                       </Link>

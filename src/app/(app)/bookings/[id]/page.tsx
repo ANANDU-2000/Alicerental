@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X } from "lucide-react";
+import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X, Wallet, BedDouble, History } from "lucide-react";
 import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
 import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -205,7 +205,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <Card>
-            <CardHeader title="Charges" subtitle={`${b.billing_mode === "nights" ? "Billed per night" : "Billed per 24 hours"} · price saved at booking`} />
+            <CardHeader icon={<Receipt />} title="Charges" subtitle={`${b.billing_mode === "nights" ? "Billed per night" : "Billed per 24 hours"} · price saved at booking`} />
             <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
               <Row label={`${unitLabel(b.billing_mode, b.units)} × ${formatINR(b.rate_paise)}`} value={formatINR(b.room_charge_paise)} />
               {b.bed_charge_paise ? <Row label={`Extra bed × ${b.extra_beds}`} value={formatINR(b.bed_charge_paise)} /> : null}
@@ -226,7 +226,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           </Card>
 
           <Card>
-            <CardHeader title="Payments" subtitle={payments.length ? `${payments.length} record${payments.length === 1 ? "" : "s"}` : undefined} />
+            <CardHeader icon={<Wallet />} title="Payments" subtitle={payments.length ? `${payments.length} record${payments.length === 1 ? "" : "s"}` : undefined} />
             {payments.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {payments.map((p) => (
@@ -268,7 +268,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
         <div className="space-y-5 lg:col-span-2">
           <Card>
-            <CardHeader title="Stay" />
+            <CardHeader icon={<BedDouble />} title="Stay" />
             <dl className="grid grid-cols-2 gap-4 border-t border-line px-4 py-4 sm:px-5">
               <KV label="Check-in">{b.actual_check_in_at ? formatDateTime(b.actual_check_in_at) : `${formatDate(b.check_in)}, from ${b.check_in_time}`}</KV>
               <KV label="Check-out">{b.actual_check_out_at ? formatDateTime(b.actual_check_out_at) : `${formatDate(b.check_out)}, by ${b.check_out_time}`}</KV>
@@ -302,7 +302,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
             </dl>
           </Card>
           <Card>
-            <CardHeader title="History" />
+            <CardHeader icon={<History />} title="History" />
             <ol className="space-y-3 border-t border-line px-4 py-4 sm:px-5">
               {activity.map((a) => (
                 <li key={a.id} className="text-sm">

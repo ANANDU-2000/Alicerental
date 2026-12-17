@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, LogOut, Users, BarChart3, QrCode, RotateCcw, ChevronRight } from "lucide-react";
+import { Download, LogOut, Users, BarChart3, QrCode, RotateCcw, ChevronRight, Clock, BedDouble, Building2, FlaskConical, DatabaseBackup, UserRound } from "lucide-react";
 import { Card, CardHeader, Button, Field, Input, Textarea, Segmented, Checkbox, ErrorNote, Skeleton, PageHeader, MoneyInput, useToast } from "@/components/ui";
 import { useCan, useDemo, useUser } from "@/components/shell";
 import { api, useApi, refreshAll, ApiError, uploadFile } from "@/lib/client/api";
@@ -101,7 +101,7 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
   const { error, busy, save } = useSaver();
   return (
     <Card>
-      <CardHeader title="Stay rules" subtitle="New bookings use these. Existing bookings keep the rules they were made with." />
+      <CardHeader icon={<Clock />} title="Stay rules" subtitle="New bookings use these. Existing bookings keep the rules they were made with." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <Field label="How a stay is charged">
@@ -135,7 +135,7 @@ function Pricing({ initial }: { initial: Settings["pricing"] }) {
   };
   return (
     <Card>
-      <CardHeader title="Guest and extra bed charges" subtitle="Room prices are set on each room. These apply to new bookings." />
+      <CardHeader icon={<BedDouble />} title="Guest and extra bed charges" subtitle="Room prices are set on each room. These apply to new bookings." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -173,7 +173,7 @@ function Property({ initial }: { initial: Settings["property"] }) {
   };
   return (
     <Card>
-      <CardHeader title="Business details" subtitle="Printed at the top of every bill, receipt and invoice. Only filled-in lines are printed." />
+      <CardHeader icon={<Building2 />} title="Business details" subtitle="Printed at the top of every bill, receipt and invoice. Only filled-in lines are printed." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
@@ -226,7 +226,7 @@ function UpiSettings({ initial }: { initial: Settings["payments"] }) {
   };
   return (
     <Card>
-      <CardHeader title="UPI" subtitle="Staff show this QR to guests. Showing it never marks a payment as received." />
+      <CardHeader icon={<QrCode />} title="UPI" subtitle="Staff show this QR to guests. Showing it never marks a payment as received." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -273,7 +273,7 @@ function DemoReset() {
   };
   return (
     <Card>
-      <CardHeader title="Demo data" subtitle="This is the practice copy. Resetting never touches the real guest house." />
+      <CardHeader icon={<FlaskConical />} title="Demo data" subtitle="This is the practice copy. Resetting never touches the real guest house." />
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
         <Checkbox id="demo-sure" checked={sure} onChange={setSure} label="Replace all demo bookings, payments and expenses with fresh sample data" />
         <Button variant="secondary" onClick={go} loading={busy} disabled={!sure}><RotateCcw className="h-4 w-4" /> Reset demo</Button>
@@ -285,7 +285,7 @@ function DemoReset() {
 function Backup() {
   return (
     <Card>
-      <CardHeader title="Backups" />
+      <CardHeader icon={<DatabaseBackup />} title="Backups" />
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
         <p className="text-ink-2">The database host keeps its own restore history. For a copy you hold yourself, download a backup file regularly, for example every week, and keep it somewhere safe.</p>
         <p className="text-ink-3">The file includes guest names and phone numbers, so store it privately.</p>
@@ -334,7 +334,7 @@ function Account() {
 
   return (
     <Card>
-      <CardHeader title="Your account" subtitle={user ? `${user.name} · ${user.username} · ${user.role === "owner" ? "Owner" : "Staff"}` : undefined} />
+      <CardHeader icon={<UserRound />} title="Your account" subtitle={user ? `${user.name} · ${user.username} · ${user.role === "owner" ? "Owner" : "Staff"}` : undefined} />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <div className="grid gap-3 sm:grid-cols-2">

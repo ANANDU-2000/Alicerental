@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Receipt, Search, Paperclip, Trash2, RotateCcw, Pencil } from "lucide-react";
+import { Plus, Receipt, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee } from "lucide-react";
 import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, Select, Textarea, MoneyInput, Skeleton, ErrorNote, EmptyState, Badge, Dialog, Stat, useToast } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
@@ -120,7 +120,7 @@ function ExpensesInner() {
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="space-y-5 lg:col-span-3">
             <Card>
-              <CardHeader title={deleted ? "Deleted expenses" : "Expenses"} subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
+              <CardHeader icon={<Receipt />} title={deleted ? "Deleted expenses" : "Expenses"} subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.items.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {d.items.map((e) => (
@@ -133,9 +133,9 @@ function ExpensesInner() {
             </Card>
           </div>
           <div className="space-y-5 lg:col-span-2">
-            <Stat label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} />
+            <Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} />
             <Card>
-              <CardHeader title="By category" />
+              <CardHeader icon={<Tags />} title="By category" />
               {d.byCategory.length ? (
                 <ul className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                   {d.byCategory.map((c) => (
@@ -149,7 +149,7 @@ function ExpensesInner() {
             </Card>
             {d.byDay.length > 1 ? (
               <Card>
-                <CardHeader title="By day" />
+                <CardHeader icon={<CalendarDays />} title="By day" />
                 <ul className="max-h-72 space-y-2 overflow-y-auto border-t border-line px-4 py-4 text-sm sm:px-5">
                   {d.byDay.map((x) => (
                     <li key={x.day} className="flex justify-between gap-3">

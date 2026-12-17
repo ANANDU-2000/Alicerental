@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Printer, Download, Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Lock, Printer, Download, Plus, ChevronLeft, ChevronRight, Smartphone, Receipt, CalendarCheck, Banknote, IndianRupee, Wallet, Activity, CalendarDays, FileSpreadsheet, Percent, TrendingUp } from "lucide-react";
 import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, MoneyInput, Select, Textarea, Skeleton, ErrorNote, Notice, Dialog, Stat, Badge, useToast } from "@/components/ui";
 import { useCan } from "@/components/shell";
 import { api, ApiError, refreshAll, useApi, useOnline } from "@/lib/client/api";
@@ -77,10 +77,10 @@ function DailyClosing() {
           {d.pendingVerification ? <Notice tone="warn">{formatINR(d.pendingVerification)} in UPI or bank payments is still waiting for verification and is not counted below.</Notice> : null}
 
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Collected (all methods)" value={formatINR(d.collectedTotal)} tone="ok" />
-            <Stat label="Expenses" value={formatINR(d.expenses.total)} />
-            <Stat label="Expected cash in drawer" value={d.cash.expectedClosing === null ? "—" : formatINR(d.cash.expectedClosing)} sub={d.cash.expectedClosing === null ? "Enter opening cash" : undefined} />
-            <Stat label="Balances owed (all guests)" value={formatINR(d.outstanding)} tone={d.outstanding ? "bad" : undefined} />
+            <Stat icon={<Wallet />} label="Collected (all methods)" value={formatINR(d.collectedTotal)} tone="ok" />
+            <Stat icon={<Receipt />} label="Expenses" value={formatINR(d.expenses.total)} />
+            <Stat icon={<Banknote />} label="Expected cash in drawer" value={d.cash.expectedClosing === null ? "—" : formatINR(d.cash.expectedClosing)} sub={d.cash.expectedClosing === null ? "Enter opening cash" : undefined} />
+            <Stat icon={<IndianRupee />} label="Balances owed (all guests)" value={formatINR(d.outstanding)} tone={d.outstanding ? "bad" : undefined} />
           </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
@@ -99,7 +99,7 @@ function DailyClosing() {
               </dl>
             </Card>
             <Card>
-              <CardHeader title="UPI, bank and other" subtitle="Verified payments only" />
+              <CardHeader icon={<Smartphone />} title="UPI, bank and other" subtitle="Verified payments only" />
               <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                 <Row k="UPI" v={formatINR(d.digital.upi)} />
                 <Row k="Bank transfer" v={formatINR(d.digital.bank)} />
@@ -108,7 +108,7 @@ function DailyClosing() {
               </dl>
             </Card>
             <Card>
-              <CardHeader title="Expenses by category" />
+              <CardHeader icon={<Receipt />} title="Expenses by category" />
               {d.expenses.byCategory.length ? (
                 <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                   {d.expenses.byCategory.map((c) => <Row key={c.category} k={CATEGORY_LABEL[c.category] ?? c.category} v={formatINR(c.total)} />)}
@@ -116,7 +116,7 @@ function DailyClosing() {
               ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">No expenses.</p>}
             </Card>
             <Card>
-              <CardHeader title="Bookings" />
+              <CardHeader icon={<CalendarCheck />} title="Bookings" />
               <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                 <Row k="New bookings" v={String(d.bookings.created)} />
                 <Row k="Check-ins" v={String(d.bookings.checkIns)} />
@@ -127,7 +127,7 @@ function DailyClosing() {
           </div>
 
           <Card>
-            <CardHeader title="Cash adjustments" subtitle="Withdrawals, deposits and corrections" action={canEdit ? <Button size="sm" variant="secondary" onClick={() => setDialog("adjust")} disabled={!online} className="no-print"><Plus className="h-4 w-4" /> Add</Button> : undefined} />
+            <CardHeader icon={<Banknote />} title="Cash adjustments" subtitle="Withdrawals, deposits and corrections" action={canEdit ? <Button size="sm" variant="secondary" onClick={() => setDialog("adjust")} disabled={!online} className="no-print"><Plus className="h-4 w-4" /> Add</Button> : undefined} />
             {d.adjustments.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {d.adjustments.map((a) => (
@@ -288,14 +288,14 @@ function Monthly() {
         <>
           <h2 className="text-lg font-semibold">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Money in (net of refunds)" value={formatINR(d.collections.net)} tone="ok" />
-            <Stat label="Expenses" value={formatINR(d.expenses.total)} sub={`${d.expenses.count} entries`} />
-            <Stat label="Cash flow after expenses" value={formatINR(d.net)} tone={d.net < 0 ? "bad" : undefined} />
-            <Stat label="Occupancy" value={`${d.occupancy.percent}%`} sub={`${d.occupancy.nightsSold} of ${d.occupancy.nightsAvailable} room-nights`} />
+            <Stat icon={<Wallet />} label="Money in (net of refunds)" value={formatINR(d.collections.net)} tone="ok" />
+            <Stat icon={<Receipt />} label="Expenses" value={formatINR(d.expenses.total)} sub={`${d.expenses.count} entries`} />
+            <Stat icon={<TrendingUp />} label="Cash flow after expenses" value={formatINR(d.net)} tone={d.net < 0 ? "bad" : undefined} />
+            <Stat icon={<Percent />} label="Occupancy" value={`${d.occupancy.percent}%`} sub={`${d.occupancy.nightsSold} of ${d.occupancy.nightsAvailable} room-nights`} />
           </section>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
-              <CardHeader title="Billed" subtitle="Stays checked out this month, plus cancellation charges" />
+              <CardHeader icon={<IndianRupee />} title="Billed" subtitle="Stays checked out this month, plus cancellation charges" />
               <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                 <Row k={`Room and bed charges (${d.revenue.stays.count} stays)`} v={formatINR(d.revenue.stays.room)} />
                 <Row k="Additional charges" v={formatINR(d.revenue.stays.extras)} />
@@ -305,7 +305,7 @@ function Monthly() {
               </dl>
             </Card>
             <Card>
-              <CardHeader title="Collected" subtitle="Verified payments received this month" />
+              <CardHeader icon={<Wallet />} title="Collected" subtitle="Verified payments received this month" />
               <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                 <Row k="Cash" v={formatINR(d.collections.byMethod.cash)} />
                 <Row k="UPI" v={formatINR(d.collections.byMethod.upi)} />
@@ -316,7 +316,7 @@ function Monthly() {
               </dl>
             </Card>
             <Card>
-              <CardHeader title="Expenses by category" />
+              <CardHeader icon={<Receipt />} title="Expenses by category" />
               {d.expenses.byCategory.length ? (
                 <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                   {d.expenses.byCategory.map((c) => <Row key={c.category} k={CATEGORY_LABEL[c.category] ?? c.category} v={formatINR(c.total)} />)}
@@ -324,7 +324,7 @@ function Monthly() {
               ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">No expenses.</p>}
             </Card>
             <Card>
-              <CardHeader title="Activity" />
+              <CardHeader icon={<Activity />} title="Activity" />
               <dl className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
                 <Row k="Bookings made" v={String(d.counts.bookings)} />
                 <Row k="Check-ins" v={String(d.counts.checkins)} />
@@ -334,7 +334,7 @@ function Monthly() {
             </Card>
           </div>
           <Card>
-            <CardHeader title="Day by day" />
+            <CardHeader icon={<CalendarDays />} title="Day by day" />
             <div className="overflow-x-auto border-t border-line">
               <table className="w-full text-sm">
                 <thead className="bg-canvas text-left text-xs text-ink-3">
@@ -366,7 +366,7 @@ function ExportCard({ defaultFrom, defaultTo }: { defaultFrom: string; defaultTo
   const [to, setTo] = useState(defaultTo);
   return (
     <Card className="no-print">
-      <CardHeader title="Export to spreadsheet" subtitle="CSV file. Amounts in rupees." />
+      <CardHeader icon={<FileSpreadsheet />} title="Export to spreadsheet" subtitle="CSV file. Amounts in rupees." />
       <div className="grid gap-3 border-t border-line px-4 py-4 sm:grid-cols-4 sm:items-end sm:px-5">
         <Field label="What" htmlFor="ex-t">
           <Select id="ex-t" value={type} onChange={(e) => setType(e.target.value)}>

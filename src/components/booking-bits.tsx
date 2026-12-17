@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Banknote, Smartphone, Landmark, CircleDollarSign, Undo2 } from "lucide-react";
 import { Badge } from "./ui";
 import { useCan } from "./shell";
 import { formatINR } from "@/lib/money";
@@ -103,5 +103,15 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
         <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-3 sm:block" aria-hidden />
       </Link>
     </li>
+  );
+}
+
+/** A small tile showing how money moved: cash, UPI, bank, other, or a refund. */
+export function MethodIcon({ method, refund }: { method: string; refund?: boolean }) {
+  const Icon = refund ? Undo2 : method === "cash" ? Banknote : method === "upi" ? Smartphone : method === "bank" ? Landmark : CircleDollarSign;
+  return (
+    <span className={refund ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-warn-50 text-warn-700" : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand-700"} aria-hidden>
+      <Icon className="h-[18px] w-[18px]" />
+    </span>
   );
 }
