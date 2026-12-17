@@ -10,9 +10,13 @@ if (!/^[a-z_][a-z0-9_]{0,30}$/.test(schema)) {
   console.error("[migrate] DB_SCHEMA must be a simple lowercase name");
   process.exit(1);
 }
-// A separate schema (the demo copy) needs a direct connection so search_path is honoured.
+// Migrations use the direct (unpooled) connection when there is one: the advisory lock and
+// search_path need a real session, which a pooler doesn't guarantee.
 const url =
-  (schema !== "public" && process.env.DATABASE_URL_UNPOOLED) || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  process.env.DATABASE_URL_UNPOOLED ||
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL;
 if (!url) {
   console.warn("[migrate] DATABASE_URL is not set; skipping migrations.");
   process.exit(0);
@@ -45,6 +49,9 @@ try {
   console.log(`[migrate] database is up to date (schema ${schema})`);
 } catch (err) {
   console.error("[migrate] failed:", err.message);
+  if (/already exists/.test(err.message)) {
+    console.error("[migrate] This database already has tables from something else. Nothing was changed. Use an empty database for Alico Haven.");
+  }
   process.exitCode = 1;
 } finally {
   await sql`select pg_advisory_unlock(727001)`.catch(() => {});
