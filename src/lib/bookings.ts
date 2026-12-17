@@ -9,6 +9,8 @@ import { todayIST, addDays, daysBetween, formatDate } from "./time";
 import { formatINR } from "./money";
 import type { NewBooking, EditBooking, NewPayment } from "./schemas";
 
+const METHOD_NAME: Record<string, string> = { cash: "cash", upi: "UPI", bank: "bank transfer", other: "other" };
+
 const MAX_NIGHTS = 60;
 
 export interface BookingRow {
@@ -270,7 +272,7 @@ export async function createBooking(user: SessionUser, input: NewBooking) {
         values (${b.id}, 'advance', ${a.method}, ${a.amountPaise}, ${status}, ${a.reference}, ${user.id},
                 ${a.verified ? user.id : null}, ${a.verified ? new Date() : null})
         returning id, receipt_no`;
-      await audit(tx, user, { action: "payment.recorded", entity: "payment", entityId: p.id, bookingId: b.id, detail: `${b.code} · Advance ${formatINR(a.amountPaise)} by ${a.method.toUpperCase()}${status === "pending" ? " (waiting for verification)" : ""} · ${p.receipt_no}`, after: { amount: a.amountPaise, method: a.method, status } });
+      await audit(tx, user, { action: "payment.recorded", entity: "payment", entityId: p.id, bookingId: b.id, detail: `${b.code} · Advance ${formatINR(a.amountPaise)} by ${METHOD_NAME[a.method] ?? a.method}${status === "pending" ? " (waiting for verification)" : ""} · ${p.receipt_no}`, after: { amount: a.amountPaise, method: a.method, status } });
     }
     if (input.checkInNow) {
       await doCheckIn(tx, user, { id: b.id, code: b.code, guest_name: input.guestName, room_id: room.id, check_in: input.checkIn, check_out: input.checkOut });
@@ -454,6 +456,19 @@ export async function addPayment(user: SessionUser, bookingId: number, p: NewPay
     if (p.kind !== "refund" && b.status === "cancelled" && p.amountPaise > Math.max(0, s.balance)) {
       throw new HttpError(400, "This booking is cancelled. Only the cancellation charge can be collected.", "invalid");
     }
+    if (p.kind !== "refund") {
+      const open = Math.max(0, s.balance - s.pending);
+      if (p.amountPaise > open) {
+        const waiting = s.pending > 0 ? ` (${formatINR(s.pending)} is already waiting to be checked)` : "";
+        throw new HttpError(
+          400,
+          open === 0
+            ? `Nothing more is due on this booking${waiting}. Change the bill first if the guest owes more.`
+            : `Only ${formatINR(open)} is still due${waiting}. Enter that amount, or change the bill first if the guest owes more.`,
+          "overpayment",
+        );
+      }
+    }
     const status = p.verified ? "received" : "pending";
     const [row] = await tx<{ id: number; receipt_no: string }[]>`
       insert into payments (client_ref, booking_id, kind, method, amount_paise, status, reference, note, recorded_by, verified_by, verified_at)
@@ -462,13 +477,12 @@ export async function addPayment(user: SessionUser, bookingId: number, p: NewPay
       returning id, receipt_no`;
     await tx`update bookings set updated_at = now(), version = version + 1 where id = ${bookingId}`;
     const label = p.kind === "refund" ? "Refund paid" : `${p.kind[0].toUpperCase()}${p.kind.slice(1)} payment`;
-    const overpaid = p.kind !== "refund" && status === "received" && p.amountPaise > s.balance && s.balance >= 0 ? ` · ${formatINR(p.amountPaise - Math.max(0, s.balance))} more than the balance` : "";
     await audit(tx, user, {
       action: p.kind === "refund" ? "payment.refunded" : "payment.recorded",
       entity: "payment",
       entityId: row.id,
       bookingId,
-      detail: `${b.code} · ${label} ${formatINR(p.amountPaise)} by ${p.method.toUpperCase()}${status === "pending" ? " (waiting for verification)" : ""} · ${row.receipt_no}${overpaid}`,
+      detail: `${b.code} · ${label} ${formatINR(p.amountPaise)} by ${METHOD_NAME[p.method] ?? p.method}${status === "pending" ? " (waiting for verification)" : ""} · ${row.receipt_no}`,
       after: { kind: p.kind, method: p.method, amount: p.amountPaise, status, reference: p.reference },
     });
     return { id: row.id, receiptNo: row.receipt_no, duplicate: false };
@@ -491,7 +505,7 @@ export async function verifyPayment(user: SessionUser, paymentId: number, receiv
       entity: "payment",
       entityId: paymentId,
       bookingId: p.booking_id,
-      detail: `${p.receipt_no} · ${formatINR(p.amount_paise)} ${p.method.toUpperCase()} ${received ? "confirmed received" : "marked as not received"}`,
+      detail: `${p.receipt_no} · ${formatINR(p.amount_paise)} ${METHOD_NAME[p.method] ?? p.method} ${received ? "confirmed received" : "marked as not received"}`,
       before: { status: "pending" },
       after: { status: to },
     });
@@ -512,7 +526,7 @@ export async function voidPayment(user: SessionUser, paymentId: number, reason: 
       entity: "payment",
       entityId: paymentId,
       bookingId: p.booking_id,
-      detail: `${p.receipt_no} · Voided ${p.kind} ${formatINR(p.amount_paise)} ${p.method.toUpperCase()}: ${reason}`,
+      detail: `${p.receipt_no} · Voided ${p.kind} ${formatINR(p.amount_paise)} ${METHOD_NAME[p.method] ?? p.method}: ${reason}`,
       before: { voided: false },
       after: { voided: true, reason },
     });

@@ -50,7 +50,7 @@ export const POST = route(async (req, { user }) => {
       values (${input.clientRef ?? null}, ${input.title}, ${input.category}, ${input.amountPaise}, ${input.spentOn}, ${input.method},
               ${input.notes}, ${input.receiptFile}, ${user.id}, ${user.id}) returning id`;
     if (input.receiptFile) await tx`update files set ref_id = ${e.id} where id = ${input.receiptFile} and kind = 'expense_receipt'`;
-    await audit(tx, user, { action: "expense.created", entity: "expense", entityId: e.id, detail: `Expense: ${input.title} · ${formatINR(input.amountPaise)} (${input.category}, ${input.method.toUpperCase()})`, after: input });
+    await audit(tx, user, { action: "expense.created", entity: "expense", entityId: e.id, detail: `Expense: ${input.title} · ${formatINR(input.amountPaise)} (${input.category}, ${({ cash: "cash", upi: "UPI", bank: "bank transfer", other: "other" } as Record<string, string>)[input.method] ?? input.method})`, after: input });
     return { id: e.id, duplicate: false };
   });
 }, { perm: ["expenses", "create"] });

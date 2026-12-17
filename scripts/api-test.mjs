@@ -207,6 +207,10 @@ await test("check-in needs a clean room; check-out marks it for cleaning", async
   assert.equal(p.status, 200, JSON.stringify(p.data));
   const s = (await owner("GET", `/api/bookings/${ids.b1}`)).data;
   assert.equal(s.summary.paid, 150000);
+  // A payment bigger than what is still due is refused, not stored.
+  const over = await owner("POST", `/api/bookings/${ids.b1}/payments`, { clientRef: uuid(), kind: "partial", method: "upi", amountPaise: s.summary.balance + 100, verified: false });
+  assert.equal(over.status, 400);
+  assert.equal(over.data.code, "overpayment");
   // Leaving on the arrival day bills one night.
   const q = (await owner("GET", `/api/bookings/${ids.b1}/checkout`)).data;
   assert.equal(q.units, 1);

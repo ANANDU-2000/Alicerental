@@ -50,7 +50,7 @@ function PaymentsInner() {
   const [search, setSearch] = useState("");
   const [qText, setQText] = useState("");
   const [picker, setPicker] = useState(false);
-  const [target, setTarget] = useState<{ b: PayTarget; balance: number; paid: number } | null>(null);
+  const [target, setTarget] = useState<{ b: PayTarget; balance: number; paid: number; pending?: number } | null>(null);
   const [qr, setQr] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
   const { from, to } = useMemo(() => rangeDates(range, custom), [range, custom]);
@@ -206,13 +206,13 @@ function PaymentsInner() {
           onPick={(t) => { setPicker(false); setTarget(t); }}
         />
       ) : null}
-      {target ? <PaymentDialog b={target.b} balance={target.balance} paid={target.paid} onClose={() => setTarget(null)} /> : null}
+      {target ? <PaymentDialog b={target.b} balance={target.balance} paid={target.paid} pending={target.pending ?? 0} onClose={() => setTarget(null)} /> : null}
       {qr ? <UpiQrDialog amountPaise={0} onClose={() => setQr(false)} /> : null}
     </div>
   );
 }
 
-function BookingPicker({ owed, onClose, onPick }: { owed: BalanceRow[]; onClose: () => void; onPick: (t: { b: PayTarget; balance: number; paid: number }) => void }) {
+function BookingPicker({ owed, onClose, onPick }: { owed: BalanceRow[]; onClose: () => void; onPick: (t: { b: PayTarget; balance: number; paid: number; pending?: number }) => void }) {
   const open = useApi<{ bookings: BookingListItem[] }>("/api/bookings?view=all");
   const [s, setS] = useState("");
   const term = s.trim().toLowerCase();
@@ -221,7 +221,7 @@ function BookingPicker({ owed, onClose, onPick }: { owed: BalanceRow[]; onClose:
   const rows = [
     ...(open.data?.bookings ?? []).filter(match).map((b) => {
       const due = dueOf(b);
-      return { key: `o${b.id}`, label: b.guest_name, sub: `Room ${b.room_number} · ${b.code} · ${formatDate(b.check_in, { day: "numeric", month: "short" })}`, balance: due - b.paid_paise, t: { b: { id: b.id, code: b.code, guest_name: b.guest_name, status: b.status }, balance: due - b.paid_paise, paid: b.paid_paise } };
+      return { key: `o${b.id}`, label: b.guest_name, sub: `Room ${b.room_number} · ${b.code} · ${formatDate(b.check_in, { day: "numeric", month: "short" })}`, balance: due - b.paid_paise, t: { b: { id: b.id, code: b.code, guest_name: b.guest_name, status: b.status }, balance: due - b.paid_paise, paid: b.paid_paise, pending: b.pending_paise ?? 0 } };
     }),
     ...owed.filter((r) => r.status === "checked_out" || r.status === "cancelled").filter(match).map((r) => ({
       key: `w${r.id}`, label: r.guest_name, sub: `Room ${r.room_number} · ${r.code} · left, still owes`, balance: r.balance, t: { b: { id: r.id, code: r.code, guest_name: r.guest_name, status: r.status }, balance: r.balance, paid: r.paid },

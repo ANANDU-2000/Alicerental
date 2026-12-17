@@ -22,13 +22,14 @@ export interface PayTarget {
  * Records a payment or refund. Choosing UPI never confirms the money: staff tick that they saw
  * it arrive, or it is saved as waiting for verification and does not count yet.
  */
-export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTarget; balance: number; paid: number; onClose: () => void; onSaved?: (receipt: string) => void }) {
+export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved }: { b: PayTarget; balance: number; paid: number; pending?: number; onClose: () => void; onSaved?: (receipt: string) => void }) {
+  const openDue = Math.max(0, balance - pending);
   const toast = useToast();
   const canRefund = useCan("refunds", "create");
   const refundMode = balance < 0 && canRefund;
   const defaultKind: Kind = refundMode ? "refund" : b.status === "confirmed" ? "advance" : b.status === "checked_in" ? "partial" : "final";
   const [kind, setKind] = useState<Kind>(defaultKind);
-  const [amount, setAmount] = useState(balance !== 0 ? rupees(Math.abs(balance)) : "");
+  const [amount, setAmount] = useState(balance < 0 ? rupees(-balance) : balance - pending > 0 ? rupees(balance - pending) : "");
   const [method, setMethod] = useState<Method>("cash");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -43,6 +44,7 @@ export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTa
   const save = async () => {
     if (!paise || paise <= 0) return setError("Enter the amount");
     if (kind === "refund" && paise > paid) return setError(`A refund can't be more than the ${formatINR(paid)} received`);
+    if (kind !== "refund" && paise > openDue) return setError(openDue === 0 ? "Nothing more is due on this booking. Change the bill first if the guest owes more." : `Only ${formatINR(openDue)} is still due. Enter that amount, or change the bill first if the guest owes more.`);
     if (mustVerify && !verified) return setError(kind === "refund" ? "Confirm the refund was paid to the guest" : "Confirm the cash is in hand");
     setBusy(true);
     setError(null);
@@ -55,7 +57,7 @@ export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTa
         kind === "refund"
           ? `Refund of ${formatINR(paise)} recorded`
           : !verified
-            ? `${formatINR(paise)} ${method.toUpperCase()} saved as waiting for verification`
+            ? `${formatINR(paise)} ${method === "upi" ? "UPI" : method} payment saved as waiting for verification`
             : `${formatINR(paise)} received from ${b.guest_name}`,
       );
       refreshAll();
@@ -85,7 +87,7 @@ export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTa
           <>
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
             <Button onClick={save} loading={busy} disabled={mustVerify && !verified}>
-              {kind === "refund" ? "Save refund" : !verified ? "Save as waiting" : "Save payment"}
+              {kind === "refund" ? "Save refund" : !verified && !mustVerify ? "Save as waiting" : "Save payment"}
             </Button>
           </>
         }
@@ -93,7 +95,7 @@ export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTa
         <div className="space-y-4">
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <Field label="Type">
-            <Segmented ariaLabel="Payment type" className="w-full" value={kind} onChange={(k) => { setKind(k); setVerified(false); }} options={kinds} />
+            <Segmented ariaLabel="Payment type" className="w-full" value={kind} onChange={(k) => { setKind(k); setVerified(false); setError(null); }} options={kinds} />
           </Field>
           <Field label="Amount" htmlFor="pay-amt" required>
             <MoneyInput id="pay-amt" value={amount} onChange={setAmount} autoFocus />
@@ -121,7 +123,7 @@ export function PaymentDialog({ b, balance, paid, onClose, onSaved }: { b: PayTa
           <Checkbox
             id="pay-ok"
             checked={verified}
-            onChange={setVerified}
+            onChange={(ok) => { setVerified(ok); setError(null); }}
             label={kind === "refund" ? "I confirm this refund has been paid to the guest" : method === "cash" ? "I have the cash in hand" : "I have seen this money arrive in the account"}
             description={!mustVerify ? "Leave unticked if you haven't checked yet. It waits in Payments and doesn't count until someone verifies it." : undefined}
           />

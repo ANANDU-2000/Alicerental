@@ -9,7 +9,7 @@ import { billableUnits, charges, extraGuestCount } from "@/lib/pricing";
 import { formatINR, rupees, toPaise } from "@/lib/money";
 import { addDays, daysBetween, formatDate, isDate, todayIST } from "@/lib/time";
 import type { Settings } from "@/lib/settings";
-import { unitLabel, CLEAN_LABEL } from "./booking-bits";
+import { unitLabel, CLEAN_LABEL, METHOD_LABEL } from "./booking-bits";
 
 interface AvailRoom {
   id: number;
@@ -367,7 +367,7 @@ export function BookingForm({
                   <Checkbox id="adv-on" checked={adv.on && online} onChange={(on) => setAdv((a) => ({ ...a, on }))} label="Record an advance payment" description={online ? "UPI and bank payments you haven't seen arrive yet are saved as waiting for verification." : "Payments can't be recorded offline. Record the advance after the booking syncs."} />
                   {adv.on && online ? (
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <Field label="Advance amount" htmlFor="f-advAmount" required error={errors.advAmount}><MoneyInput id="f-advAmount" value={adv.amount} onChange={(amount) => setAdv((a) => ({ ...a, amount }))} /></Field>
+                      <Field label="Advance amount" htmlFor="f-advAmount" required error={errors.advAmount}><MoneyInput id="f-advAmount" value={adv.amount} onChange={(amount) => { setAdv((a) => ({ ...a, amount })); setErrors((e) => ({ ...e, advAmount: "" })); }} /></Field>
                       <Field label="Paid by">
                         <Segmented ariaLabel="Payment method" className="w-full" value={adv.method} onChange={(method) => setAdv((a) => ({ ...a, method, verified: false }))} options={[{ value: "cash", label: "Cash" }, { value: "upi", label: "UPI" }, { value: "bank", label: "Bank" }, { value: "other", label: "Other" }]} />
                       </Field>
@@ -375,7 +375,7 @@ export function BookingForm({
                         <Field label="Reference" htmlFor="f-advRef" hint="Transaction ID (optional)" className="sm:col-span-2"><Input id="f-advRef" value={adv.reference} onChange={(e) => setAdv((a) => ({ ...a, reference: e.target.value }))} maxLength={80} /></Field>
                       ) : null}
                       <div className="sm:col-span-2" id="f-advVerified">
-                        <Checkbox id="adv-ok" checked={adv.verified} onChange={(verified) => setAdv((a) => ({ ...a, verified }))} label={adv.method === "cash" ? "I have the cash in hand" : "I have seen this money arrive in the account"} description={adv.method !== "cash" ? "Leave unticked if you haven't checked yet. It will wait in Payments for verification." : undefined} />
+                        <Checkbox id="adv-ok" checked={adv.verified} onChange={(verified) => { setAdv((a) => ({ ...a, verified })); setErrors((e) => ({ ...e, advVerified: "" })); }} label={adv.method === "cash" ? "I have the cash in hand" : "I have seen this money arrive in the account"} description={adv.method !== "cash" ? "Leave unticked if you haven't checked yet. It will wait in Payments for verification." : undefined} />
                         {errors.advVerified ? <p className="mt-1 text-sm text-bad-700" role="alert">{errors.advVerified}</p> : null}
                       </div>
                     </div>
@@ -464,7 +464,7 @@ export function BookingForm({
             <Row k="Dates" v={`${formatDate(review.checkIn)} to ${formatDate(review.checkOut)} (${daysBetween(review.checkIn, review.checkOut)} night${daysBetween(review.checkIn, review.checkOut) === 1 ? "" : "s"})`} />
             <Row k="Guests" v={`${review.adults} adult${review.adults === 1 ? "" : "s"}${review.children ? `, ${review.children} child${review.children === 1 ? "" : "ren"}` : ""}${review.extraBeds ? `, ${review.extraBeds} extra bed${review.extraBeds === 1 ? "" : "s"}` : ""}`} />
             <Row k="Total" v={quote ? formatINR(quote.total) : "—"} strong />
-            {review.advance ? <Row k="Advance" v={`${formatINR(review.advance.amountPaise)} by ${review.advance.method.toUpperCase()}${review.advance.verified ? "" : " (to verify)"}`} /> : null}
+            {review.advance ? <Row k="Advance" v={`${formatINR(review.advance.amountPaise)} by ${METHOD_LABEL[review.advance.method] ?? review.advance.method}${review.advance.verified ? "" : " (to verify)"}`} /> : null}
             {review.checkInNow ? <Row k="Check-in" v="Guest checks in now" /> : null}
           </dl>
         </Dialog>

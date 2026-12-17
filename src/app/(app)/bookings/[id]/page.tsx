@@ -315,7 +315,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
         </div>
       </div>
 
-      {dialog === "pay" ? <PaymentDialog b={b} balance={summary.balance} paid={summary.paid} onClose={() => setDialog(null)} /> : null}
+      {dialog === "pay" ? <PaymentDialog b={b} balance={summary.balance} paid={summary.paid} pending={summary.pending ?? 0} onClose={() => setDialog(null)} /> : null}
       {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} /> : null}
       {dialog === "cancel" || dialog === "noshow" ? <CancelDialog b={b} paid={summary.paid} type={dialog === "noshow" ? "no_show" : "cancelled"} onClose={() => setDialog(null)} /> : null}
       {dialog === "void" && voidTarget ? <VoidDialog p={voidTarget} onClose={() => { setDialog(null); setVoidTarget(null); }} /> : null}
