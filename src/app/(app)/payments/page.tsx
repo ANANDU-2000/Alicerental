@@ -153,7 +153,7 @@ function PaymentsInner() {
       <CachedNote show={q.fromCache} at={q.cachedAt} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>
+        q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>
       ) : (
         <>
           <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">

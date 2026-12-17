@@ -66,7 +66,7 @@ export default function DashboardPage() {
       </div>
 
       {!d ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>
+        q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>
       ) : (
         <div className="space-y-5">
           {/* Rooms */}
@@ -99,7 +99,7 @@ export default function DashboardPage() {
               <Stat label="Cash" value={formatINR(d.money.byMethod.cash)} />
               <Stat label="UPI" value={formatINR(d.money.byMethod.upi)} />
               <Stat label="Bank transfer" value={formatINR(d.money.byMethod.bank + d.money.byMethod.other)} sub={d.money.byMethod.other ? `incl. ${formatINR(d.money.byMethod.other)} other` : undefined} />
-              <Stat label="Pending payments" value={formatINR(d.pending?.total ?? 0)} sub={d.pending?.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"} owe` : "All settled"} tone={d.pending && d.pending.total > 0 ? "bad" : undefined} />
+              <Stat label="Pending payments" value={formatINR(d.pending?.total ?? 0)} sub={d.pending?.count ? `${d.pending.count} ${d.pending.count === 1 ? "guest owes" : "guests owe"}` : "All settled"} tone={d.pending && d.pending.total > 0 ? "bad" : undefined} />
               <Stat label="Expenses today" value={d.expenses ? formatINR(d.expenses.total) : "—"} sub={d.expenses ? `${d.expenses.count} entr${d.expenses.count === 1 ? "y" : "ies"}` : undefined} />
             </section>
           ) : null}

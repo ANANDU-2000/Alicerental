@@ -64,7 +64,7 @@ function DailyClosing() {
       </div>
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        <Skeleton className="h-80 rounded-[14px]" />
+        q.error ? null : <Skeleton className="h-80 rounded-[14px]" />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +202,16 @@ function ClosingDialog({ kind, d, onClose }: { kind: "opening" | "adjust" | "clo
         </>
       }
     >
-      <div className="space-y-4">
+      <div
+        className="space-y-4"
+        onKeyDown={(e) => {
+          // Enter in an amount or reason box saves, like the Save button (a note box keeps Enter for new lines).
+          if (e.key === "Enter" && !busy && (e.target as HTMLElement).tagName === "INPUT") {
+            e.preventDefault();
+            go();
+          }
+        }}
+      >
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         {kind === "close" ? (
           <>
@@ -274,7 +283,7 @@ function Monthly() {
       </div>
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
-        <Skeleton className="h-80 rounded-[14px]" />
+        q.error ? null : <Skeleton className="h-80 rounded-[14px]" />
       ) : (
         <>
           <h2 className="text-lg font-semibold">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>

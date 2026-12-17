@@ -45,7 +45,7 @@ export function confirmationText(property: { name: string; phone?: string; addre
     `Check-out: ${formatDate(b.check_out, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, by ${b.check_out_time}`,
     `Guests: ${b.adults} adult${b.adults === 1 ? "" : "s"}${b.children ? `, ${b.children} child${b.children === 1 ? "" : "ren"}` : ""}`,
     `Total: ${formatINR(total)}`,
-    paid > 0 ? `Advance received: ${formatINR(paid)}` : ``,
+    paid > 0 ? `Paid so far: ${formatINR(paid)}` : ``,
     paid < total ? `Balance at check-in/out: ${formatINR(total - paid)}` : `Fully paid`,
     ``,
     property.address ? `Address: ${property.address}` : ``,

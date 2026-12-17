@@ -76,6 +76,7 @@ export function useApi<T>(url: string | null): Query<T> {
   const [state, setState] = useState<Omit<Query<T>, "reload">>({ data: undefined, error: null, loading: !!url, fromCache: false, cachedAt: null });
   const [tick, setTick] = useState(0);
   const lastFetch = useRef(0);
+  const shownUrl = useRef<string | null>(null);
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
@@ -100,7 +101,11 @@ export function useApi<T>(url: string | null): Query<T> {
     }
     let cancelled = false;
     const key = `GET ${url}`;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    // A different address (another tab, filter or day) must not keep showing the last one's data,
+    // or an empty list from one view reads as "nothing here" in the next while it loads.
+    const sameView = shownUrl.current === url;
+    shownUrl.current = url;
+    setState((s) => (sameView ? { ...s, loading: true, error: null } : { data: undefined, error: null, loading: true, fromCache: false, cachedAt: null }));
     // Show the cached copy while the network request runs (only if nothing is on screen yet).
     // It is not flagged as cached yet: the "may be out of date" notice is only for when the live request fails.
     idb.get<{ at: number; data: T }>("cache", key).then((c) => {
