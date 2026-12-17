@@ -70,6 +70,6 @@ The app installs as a PWA. Pages opened before keep working offline and show the
 `deploy/staging/Dockerfile` builds the app with its own private Postgres inside the container,
 so a test copy never touches the real database. On a free Render web service (runtime Docker,
 Dockerfile path `deploy/staging/Dockerfile`), no environment variables are needed: it runs as a
-blank demo copy (`DEMO_SEED=blank`) with only the demo owner sign-in, the settings and the room list.
+blank demo copy (`DEMO_SEED=blank`) with the demo sign-ins (owner, reception, cleaning, accounts), the settings and the room list. Bookings, payments and expenses start empty.
 Staff, bookings, payments and expenses are entered through the app. Data is wiped whenever the
 instance restarts or sleeps, so use it for testing, never for real bookings.

@@ -2,13 +2,14 @@ import type postgres from "postgres";
 import { hashPassword } from "./auth";
 import { priceBooking } from "./bookings";
 import { todayIST, addDays } from "./time";
-import { RECEPTION_PRESET, CLEANING_PRESET } from "./permissions";
+import { RECEPTION_PRESET, CLEANING_PRESET, ACCOUNTS_PRESET } from "./permissions";
 
 /** Sign-ins for the demo copy only. They are printed on the demo sign-in page on purpose. */
 export const DEMO_ACCOUNTS = [
   { username: "demo.owner", name: "Demo Owner", role: "owner" as const, password: "demo-owner-1" },
   { username: "demo.reception", name: "Demo Reception", role: "staff" as const, password: "demo-staff-1", permissions: RECEPTION_PRESET },
   { username: "demo.cleaning", name: "Demo Cleaning", role: "staff" as const, password: "demo-clean-1", permissions: CLEANING_PRESET },
+  { username: "demo.accounts", name: "Demo Accounts", role: "staff" as const, password: "demo-accts-1", permissions: ACCOUNTS_PRESET },
 ];
 
 const GUESTS = [
@@ -19,13 +20,14 @@ const GUESTS = [
 
 /**
  * DEMO_SEED=blank: a clean test copy. Only the business settings, the room list and the demo
- * owner sign-in are created; staff, bookings, payments and expenses are entered through the app.
+ * sign-ins (owner and three staff) are created; bookings, payments and expenses are entered
+ * through the app.
  */
 export const DEMO_BLANK = process.env.DEMO_SEED === "blank";
 
-/** The demo sign-ins that exist in this copy (the blank copy starts with the owner only). */
+/** The demo sign-ins that exist in this copy. */
 export function demoAccounts() {
-  return DEMO_BLANK ? DEMO_ACCOUNTS.filter((a) => a.role === "owner") : DEMO_ACCOUNTS;
+  return DEMO_ACCOUNTS;
 }
 
 /**

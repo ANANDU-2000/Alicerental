@@ -65,6 +65,20 @@ export const CLEANING_PRESET: Permissions = {
   cleaning: ["view", "edit"],
 };
 
+/** Money side: payments, refunds, bills, expenses and the daily closing. No check-in or cleaning. */
+export const ACCOUNTS_PRESET: Permissions = {
+  dashboard: ["view"],
+  rooms: ["view"],
+  bookings: ["view"],
+  payments: ["view", "create", "edit", "cancel"],
+  refunds: ["create"],
+  bills: ["view", "create", "edit"],
+  expenses: ["view", "create", "edit"],
+  closing: ["view", "create", "edit"],
+  reports: ["view"],
+  history: ["view"],
+};
+
 export function can(user: { role: string; permissions?: Permissions | null } | null | undefined, module: Module, action: Action): boolean {
   if (!user) return false;
   if (user.role === "owner") return true;

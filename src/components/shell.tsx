@@ -48,13 +48,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <UserCtx.Provider value={user}>
       <DemoCtx.Provider value={demo}>
       {demo ? (
-        <div className="sticky top-0 z-40 bg-warn-700 px-4 py-1.5 text-center text-xs font-semibold text-white lg:pl-60">
-          DEMO – sample data for practice. Nothing here is real or affects the real guest house.
+        <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center truncate bg-warn-700 px-4 text-center text-xs font-semibold text-white">
+          TEST COPY for practice. Nothing here is real or affects the real guest house.
         </div>
       ) : null}
       <div className="min-h-dvh lg:pl-60 print:pl-0">
         {/* Desktop sidebar */}
-        <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
+        <aside className={cn("no-print fixed bottom-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex", demo ? "top-7" : "top-0")}>
           <div className="flex h-16 items-center gap-2.5 px-5">
             <Logo />
             <div className="leading-tight">
@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Mobile top bar */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+        <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden", demo ? "top-7" : "top-0")}>
           <Link href="/" className="flex items-center gap-2">
             <Logo small />
             <span className="text-[15px] font-semibold">Alico Haven</span>

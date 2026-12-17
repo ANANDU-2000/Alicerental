@@ -49,7 +49,7 @@ function LoginForm() {
       ) : null}
       {demo ? (
         <div className="rounded-lg border border-warn-200 bg-warn-50 px-4 py-3 text-sm">
-          <p className="font-semibold text-warn-800">Demo with sample data. Tap an account to fill it in.</p>
+          <p className="font-semibold text-warn-800">Test copy. Tap an account to fill it in.</p>
           <ul className="mt-2 space-y-1.5">
             {demo.map((a) => (
               <li key={a.username}>
