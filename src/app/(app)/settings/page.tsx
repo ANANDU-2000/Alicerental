@@ -69,7 +69,7 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
           <Notice tone="warn">Owner decision needed: choose how a stay is charged, then tick the confirmation. Until then, bills use the setting below as a default.</Notice>
         ) : null}
         <Field label="How is a stay charged?">
-          <Segmented ariaLabel="Billing mode" className="w-full sm:w-auto" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night (calendar days)" }, { value: "hours24", label: "Per 24 hours" }]} />
+          <Segmented ariaLabel="Billing mode" className="w-full sm:w-auto" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night" }, { value: "hours24", label: "Per 24 hours" }]} />
         </Field>
         <p className="text-sm text-ink-3">
           {f.billingMode === "nights"

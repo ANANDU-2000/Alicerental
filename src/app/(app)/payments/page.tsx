@@ -43,7 +43,7 @@ export default function PaymentsPage() {
     <div className="animate-fade-in">
       <PageHeader title="Payments & Bills" subtitle="Money received, balances owed and refunds. Open a booking to record a payment or get its bill." />
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Segmented ariaLabel="Date range" value={range} onChange={setRange} options={[{ value: "today", label: "Today" }, { value: "week", label: "7 days" }, { value: "month", label: "This month" }, { value: "custom", label: "Custom" }]} />
+        <div className="w-full overflow-x-auto sm:w-auto"><Segmented ariaLabel="Date range" className="min-w-full sm:min-w-0" value={range} onChange={setRange} options={[{ value: "today", label: "Today" }, { value: "week", label: "7 days" }, { value: "month", label: "This month" }, { value: "custom", label: "Custom" }]} /></div>
         {range === "custom" ? (
           <div className="flex gap-2">
             <Field label="From" htmlFor="pf"><Input id="pf" type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></Field>

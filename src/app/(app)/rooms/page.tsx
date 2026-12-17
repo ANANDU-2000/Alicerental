@@ -23,7 +23,7 @@ export default function RoomsPage() {
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Rooms" subtitle={q.data ? `${rooms.length} rooms · prices per ${"night"}` : "\u00a0"} />
+      <PageHeader title="Rooms" subtitle={q.data ? `${rooms.length} rooms on two floors` : "\u00a0"} />
       <CachedNote show={q.fromCache} at={q.cachedAt} />
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!q.data ? (
