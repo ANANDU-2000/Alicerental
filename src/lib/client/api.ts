@@ -65,6 +65,8 @@ export interface Query<T> {
   /** Data shown came from this device's cache because the server could not be reached. */
   fromCache: boolean;
   cachedAt: number | null;
+  /** A saved copy is on screen while the live answer loads; show that it is being updated. */
+  updating: boolean;
   reload: () => void;
 }
 
@@ -73,7 +75,7 @@ export interface Query<T> {
  * answer. Offline, the cached copy stays on screen with `fromCache` set.
  */
 export function useApi<T>(url: string | null): Query<T> {
-  const [state, setState] = useState<Omit<Query<T>, "reload">>({ data: undefined, error: null, loading: !!url, fromCache: false, cachedAt: null });
+  const [state, setState] = useState<Omit<Query<T>, "reload">>({ data: undefined, error: null, loading: !!url, fromCache: false, cachedAt: null, updating: false });
   const [tick, setTick] = useState(0);
   const lastFetch = useRef(0);
   const shownUrl = useRef<string | null>(null);
@@ -96,7 +98,7 @@ export function useApi<T>(url: string | null): Query<T> {
 
   useEffect(() => {
     if (!url) {
-      setState({ data: undefined, error: null, loading: false, fromCache: false, cachedAt: null });
+      setState({ data: undefined, error: null, loading: false, fromCache: false, cachedAt: null, updating: false });
       return;
     }
     let cancelled = false;
@@ -105,18 +107,18 @@ export function useApi<T>(url: string | null): Query<T> {
     // or an empty list from one view reads as "nothing here" in the next while it loads.
     const sameView = shownUrl.current === url;
     shownUrl.current = url;
-    setState((s) => (sameView ? { ...s, loading: true, error: null } : { data: undefined, error: null, loading: true, fromCache: false, cachedAt: null }));
+    setState((s) => (sameView ? { ...s, loading: true, error: null } : { data: undefined, error: null, loading: true, fromCache: false, cachedAt: null, updating: false }));
     // Show the cached copy while the network request runs (only if nothing is on screen yet).
     // It is not flagged as cached yet: the "may be out of date" notice is only for when the live request fails.
     idb.get<{ at: number; data: T }>("cache", key).then((c) => {
       if (cancelled || !c) return;
-      setState((s) => (s.data === undefined ? { ...s, data: c.data, cachedAt: c.at } : s));
+      setState((s) => (s.data === undefined && s.loading ? { ...s, data: c.data, cachedAt: c.at, updating: true } : s));
     });
     lastFetch.current = Date.now();
     api<T>(url)
       .then((data) => {
         if (cancelled) return;
-        setState({ data, error: null, loading: false, fromCache: false, cachedAt: Date.now() });
+        setState({ data, error: null, loading: false, fromCache: false, cachedAt: Date.now(), updating: false });
         idb.set("cache", key, { at: Date.now(), data });
       })
       .catch(async (e: ApiError) => {
@@ -124,9 +126,9 @@ export function useApi<T>(url: string | null): Query<T> {
         if (e.status === 0) {
           const c = await idb.get<{ at: number; data: T }>("cache", key);
           if (cancelled) return;
-          if (c) return setState({ data: c.data, error: null, loading: false, fromCache: true, cachedAt: c.at });
+          if (c) return setState({ data: c.data, error: null, loading: false, fromCache: true, cachedAt: c.at, updating: false });
         }
-        setState((s) => ({ ...s, error: e.message, loading: false, fromCache: s.data !== undefined }));
+        setState((s) => ({ ...s, error: e.message, loading: false, fromCache: s.data !== undefined, updating: false }));
       });
     return () => {
       cancelled = true;

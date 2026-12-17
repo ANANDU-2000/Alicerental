@@ -54,7 +54,7 @@ export default function DashboardPage() {
           ) : null
         }
       />
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
       {/* Shortcuts */}
@@ -87,7 +87,7 @@ export default function DashboardPage() {
             </div>
             {d.rooms.needsCleaning ? (
               <p className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-sm text-warn-700 sm:px-5">
-                <Sparkles className="h-4 w-4" /> {d.rooms.needsCleaning} room{d.rooms.needsCleaning === 1 ? "" : "s"} need cleaning · {d.rooms.readyForGuests} ready for guests
+                <Sparkles className="h-4 w-4" /> {d.rooms.needsCleaning} {d.rooms.needsCleaning === 1 ? "room needs" : "rooms need"} cleaning · {d.rooms.readyForGuests} ready for guests
               </p>
             ) : null}
           </Card>

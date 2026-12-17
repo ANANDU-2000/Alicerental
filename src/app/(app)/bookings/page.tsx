@@ -53,7 +53,7 @@ function BookingList({ view, canCreate }: { view: View; canCreate: boolean }) {
   const list = q.data?.bookings;
   return (
     <>
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       <Card>
         {!list ? (
@@ -101,7 +101,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
           <Button size="icon" variant="secondary" onClick={() => setFrom(addDays(from, 7))} aria-label="Later"><ChevronRight className="h-4 w-4" /></Button>
         </div>
       </div>
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       <Card className="overflow-x-auto">
         {!rooms.data || !q.data ? (

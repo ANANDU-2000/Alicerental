@@ -35,7 +35,7 @@ export default function RoomsPage() {
         subtitle={q.data ? `${active.length} rooms · ${active.filter((r) => r.cleaning_status !== "ready").length} need cleaning` : "\u00a0"}
         actions={canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
       />
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {settings.data && !settings.data.stay.floorsConfirmed ? (
         <Notice tone="warn" className="mb-4">Room numbers, floors and prices are starting values. The owner can confirm them in Admin &amp; settings once they match the building.</Notice>
       ) : null}

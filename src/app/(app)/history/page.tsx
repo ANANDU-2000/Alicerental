@@ -119,7 +119,7 @@ function BookingHistory({ canAudit }: { canAudit: boolean }) {
           <Button variant="ghost" size="sm" className="mt-3" onClick={() => { setQ(""); setFrom(""); setTo(""); setStatus(""); setRoom(""); setPay(""); setStaff(""); }}>Clear filters</Button>
         ) : null}
       </Card>
-      <CachedNote show={res.fromCache} at={res.cachedAt} />
+      <CachedNote show={res.fromCache} at={res.cachedAt} updating={res.updating} />
       {res.error && !list ? <ErrorNote onRetry={res.reload}>{res.error}</ErrorNote> : null}
       <Card>
         {!list ? (

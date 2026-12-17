@@ -106,7 +106,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
   return (
     <div className="animate-fade-in space-y-5">
       <BackLink />
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

@@ -150,7 +150,7 @@ function PaymentsInner() {
         </div>
       </div>
 
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
         q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-[14px]" />)}</div>

@@ -112,7 +112,7 @@ function ExpensesInner() {
         </label>
       </div>
 
-      <CachedNote show={q.fromCache} at={q.cachedAt} />
+      <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
         q.error ? null : <Skeleton className="h-64 rounded-[14px]" />
