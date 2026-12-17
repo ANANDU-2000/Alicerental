@@ -1,0 +1,83 @@
+"use client";
+
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PageHeader, Spinner, useToast } from "@/components/ui";
+import { BookingForm, emptyValues, type BookingFormValues, type BookingPayload } from "@/components/booking-form";
+import { rupees as _r } from "@/lib/money";
+import { api, ApiError, newRef, refreshAll } from "@/lib/client/api";
+import { idb } from "@/lib/client/idb";
+import { removeDraft, saveDraft, type Draft } from "@/lib/client/drafts";
+
+function NewBookingInner() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const toast = useToast();
+  const draftId = params.get("draft");
+  const ref = useRef<string>(draftId ?? newRef());
+  const [initial, setInitial] = useState<BookingFormValues | null>(draftId ? null : emptyValues(params.get("from"), Number(params.get("room")) || null));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!draftId) return;
+    idb.get<Draft>("drafts", draftId).then((d) => {
+      if (!d) return setInitial(emptyValues());
+      const p = d.payload;
+      setError(d.error ?? null);
+      setInitial({
+        checkIn: p.checkIn, checkOut: p.checkOut, roomId: p.roomId, guestName: p.guestName, guestPhone: p.guestPhone ?? "",
+        guestCount: String(p.guestCount), guestAddress: p.guestAddress ?? "", idProof: p.idProof ?? "", notes: p.notes ?? "",
+        rate: p.ratePaise ? _r(p.ratePaise) : "", extra: p.extraPaise ? _r(p.extraPaise) : "", extraNote: p.extraNote ?? "", discount: p.discountPaise ? _r(p.discountPaise) : "",
+      });
+    });
+  }, [draftId]);
+
+  const toDraft = async (p: BookingPayload) => {
+    const { advance: _a, ...payload } = p;
+    await saveDraft({ id: ref.current, savedAt: Date.now(), status: "pending", payload });
+    toast("Saved on this device. It will be booked when you're back online and the room is still free.", "info");
+    router.push("/bookings");
+  };
+
+  const submit = async (p: BookingPayload) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { roomNumber: _n, ...body } = p;
+      const res = await api<{ id: number; code?: string }>("/api/bookings", { method: "POST", body: { ...body, clientRef: ref.current } });
+      if (draftId) await removeDraft(draftId);
+      refreshAll();
+      toast(`Booking ${res.code ?? ""} confirmed for ${p.guestName}`);
+      router.push(`/bookings/${res.id}`);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 0) {
+        setBusy(false);
+        setError("The connection dropped. Try again, or save this as an offline draft.");
+        return;
+      }
+      setError(err.message);
+      setBusy(false);
+      if (err.code === "overlap") refreshAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader title={draftId ? "Finish draft booking" : "New booking"} subtitle="Name, room and dates are all that's required." />
+      {!initial ? <div className="flex justify-center py-10"><Spinner /></div> : (
+        <BookingForm mode="new" initial={initial} submitLabel="Confirm booking" onSubmit={submit} onSaveDraft={toDraft} serverError={error} busy={busy} />
+      )}
+    </div>
+  );
+}
+
+export default function NewBookingPage() {
+  return (
+    <Suspense>
+      <NewBookingInner />
+    </Suspense>
+  );
+}

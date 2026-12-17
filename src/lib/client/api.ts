@@ -1,0 +1,136 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { idb } from "./idb";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string, public field?: string) {
+    super(message);
+  }
+}
+
+export function isOfflineError(e: unknown) {
+  return e instanceof ApiError && e.status === 0;
+}
+
+/** JSON request to our API. Throws ApiError (status 0 = network unreachable). */
+export async function api<T = unknown>(url: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: opts.method ?? "GET",
+      headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "You're offline. Check the connection and try again.", "offline");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
+      location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+    }
+    throw new ApiError(res.status, (data as { error?: string }).error ?? "Something went wrong", (data as { code?: string }).code, (data as { field?: string }).field);
+  }
+  return data as T;
+}
+
+/* ---- Online status ---- */
+
+function subscribeOnline(cb: () => void) {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
+export function useOnline() {
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+}
+
+/* ---- Data refresh bus: mutations call refreshAll() so every open view reloads ---- */
+
+const listeners = new Set<() => void>();
+export function refreshAll() {
+  listeners.forEach((l) => l());
+}
+
+export interface Query<T> {
+  data: T | undefined;
+  error: string | null;
+  loading: boolean;
+  /** Data shown came from this device's cache because the server could not be reached. */
+  fromCache: boolean;
+  cachedAt: number | null;
+  reload: () => void;
+}
+
+/**
+ * Fetches a GET endpoint. Shows the last synced copy from IndexedDB at once, then the server's
+ * answer. Offline, the cached copy stays on screen with `fromCache` set.
+ */
+export function useApi<T>(url: string | null): Query<T> {
+  const [state, setState] = useState<Omit<Query<T>, "reload">>({ data: undefined, error: null, loading: !!url, fromCache: false, cachedAt: null });
+  const [tick, setTick] = useState(0);
+  const lastFetch = useRef(0);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    const onRefresh = () => setTick((t) => t + 1);
+    const onFocus = () => {
+      if (Date.now() - lastFetch.current > 30_000) setTick((t) => t + 1);
+    };
+    listeners.add(onRefresh);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onRefresh);
+    return () => {
+      listeners.delete(onRefresh);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onRefresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!url) {
+      setState({ data: undefined, error: null, loading: false, fromCache: false, cachedAt: null });
+      return;
+    }
+    let cancelled = false;
+    const key = `GET ${url}`;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    // Show cached copy while the network request runs (only if nothing is on screen yet).
+    idb.get<{ at: number; data: T }>("cache", key).then((c) => {
+      if (cancelled || !c) return;
+      setState((s) => (s.data === undefined ? { ...s, data: c.data, cachedAt: c.at, fromCache: true } : s));
+    });
+    lastFetch.current = Date.now();
+    api<T>(url)
+      .then((data) => {
+        if (cancelled) return;
+        setState({ data, error: null, loading: false, fromCache: false, cachedAt: Date.now() });
+        idb.set("cache", key, { at: Date.now(), data });
+      })
+      .catch(async (e: ApiError) => {
+        if (cancelled) return;
+        if (e.status === 0) {
+          const c = await idb.get<{ at: number; data: T }>("cache", key);
+          if (cancelled) return;
+          if (c) return setState({ data: c.data, error: null, loading: false, fromCache: true, cachedAt: c.at });
+        }
+        setState((s) => ({ ...s, error: e.message, loading: false }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [url, tick]);
+
+  return { ...state, reload };
+}
+
+export function newRef(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
+}

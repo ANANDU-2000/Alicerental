@@ -1,0 +1,64 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { Button, Field, Input, ErrorNote } from "@/components/ui";
+import { AuthFrame } from "@/components/auth-frame";
+import { api } from "@/lib/client/api";
+
+function LoginForm() {
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
+
+  useEffect(() => {
+    api<{ needsSetup: boolean }>("/api/setup").then((r) => setNeedsSetup(r.needsSetup)).catch(() => {});
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api("/api/auth/login", { method: "POST", body: { username, password } });
+      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {needsSetup ? (
+        <p className="rounded-lg bg-info-50 px-4 py-3 text-sm text-info-700">
+          No accounts exist yet. <Link href="/setup" className="font-medium underline">Set up the owner account</Link>.
+        </p>
+      ) : null}
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <Field label="Username" htmlFor="username">
+        <Input id="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} required />
+      </Field>
+      <Field label="Password" htmlFor="password">
+        <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </Field>
+      <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password}>Sign in</Button>
+    </form>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <AuthFrame title="Sign in" subtitle="Staff access to Alico Haven">
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </AuthFrame>
+  );
+}
