@@ -153,22 +153,52 @@ function Pricing({ initial }: { initial: Settings["pricing"] }) {
 
 function Property({ initial }: { initial: Settings["property"] }) {
   const [f, setF] = useState(initial);
-  const { error, busy, save } = useSaver();
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { error, busy, save, setError } = useSaver();
   const set = (k: keyof Settings["property"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const id = await uploadFile("logo", file);
+      setF((x) => ({ ...x, logoFileId: id }));
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
   return (
     <Card>
-      <CardHeader title="Business details" subtitle="Printed on bills, receipts and invoices." />
+      <CardHeader title="Business details" subtitle="Printed at the top of every bill, receipt and invoice. Only filled-in lines are printed." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="Name" htmlFor="pp-n" required><Input id="pp-n" value={f.name} onChange={set("name")} maxLength={80} /></Field>
-        <Field label="Address" htmlFor="pp-a"><Textarea id="pp-a" rows={2} value={f.address} onChange={set("address")} maxLength={200} /></Field>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+        <div className="flex flex-wrap items-center gap-3">
+          {f.logoFileId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/files/${f.logoFileId}`} alt="Logo" className="h-16 w-28 rounded-lg border border-line bg-white object-contain p-1" />
+          ) : (
+            <span className="flex h-16 w-28 items-center justify-center rounded-lg border border-dashed border-line-2 text-xs text-ink-3">No logo</span>
+          )}
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>{f.logoFileId ? "Change logo" : "Upload logo"}</Button>
+            {f.logoFileId ? <Button variant="ghost" size="sm" onClick={() => setF({ ...f, logoFileId: null })}>Remove</Button> : null}
+          </div>
+          <p className="w-full text-xs text-ink-3">PNG or JPEG, up to 2 MB. A simple dark logo prints best on thermal paper.</p>
+        </div>
+        <Field label="Business name" htmlFor="pp-n" required><Input id="pp-n" value={f.name} onChange={set("name")} maxLength={80} /></Field>
+        <Field label="Full address" htmlFor="pp-a" hint="One line each: building, street, town, district and PIN."><Textarea id="pp-a" rows={3} value={f.address} onChange={set("address")} maxLength={300} /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Phone" htmlFor="pp-p"><Input id="pp-p" type="tel" value={f.phone} onChange={set("phone")} maxLength={40} /></Field>
           <Field label="WhatsApp" htmlFor="pp-w"><Input id="pp-w" type="tel" value={f.whatsapp} onChange={set("whatsapp")} maxLength={20} /></Field>
           <Field label="Email" htmlFor="pp-e"><Input id="pp-e" type="email" value={f.email} onChange={set("email")} maxLength={80} /></Field>
           <Field label="GSTIN" htmlFor="pp-g" hint="Only if registered. No tax is added to bills."><Input id="pp-g" value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={20} /></Field>
         </div>
-        <Field label="Bill footer" htmlFor="pp-f"><Input id="pp-f" value={f.billFooter} onChange={set("billFooter")} maxLength={200} placeholder="Thank you for staying with us" /></Field>
+        <Field label="Thank-you line" htmlFor="pp-f" hint="Printed at the bottom of bills and invoices."><Input id="pp-f" value={f.billFooter} onChange={set("billFooter")} maxLength={200} placeholder="Thank you for staying with us!" /></Field>
         <div className="flex justify-end"><Button onClick={() => save({ property: f }, "Business details saved")} loading={busy}>Save</Button></div>
       </div>
     </Card>

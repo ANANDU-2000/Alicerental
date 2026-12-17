@@ -171,6 +171,16 @@ function PrintInner({ id }: { id: string }) {
 
 function DocBlock({ b, thermal }: { b: Block; thermal: boolean }) {
   switch (b.t) {
+    case "logo":
+      // eslint-disable-next-line @next/next/no-img-element
+      return <img src={`/api/files/${b.fileId}`} alt="" className={cn("mx-auto mb-1 object-contain", thermal ? "max-h-14 max-w-[60%] grayscale" : "max-h-20 max-w-[50%]")} />;
+    case "signature":
+      if (thermal) return null;
+      return (
+        <div className="mt-12 flex justify-end">
+          <p className="w-48 border-t border-black pt-1 text-center text-[0.9em] text-gray-600">{b.text}</p>
+        </div>
+      );
     case "brand":
       return <p className={cn("text-center font-bold", thermal ? "text-[1.35em]" : "text-[1.7em] tracking-tight")}>{b.text}</p>;
     case "center":

@@ -4,12 +4,13 @@ import { db } from "./db";
 
 export const propertySchema = z.object({
   name: z.string().trim().min(1, "Property name is required").max(80),
-  address: z.string().trim().max(200).default(""),
+  address: z.string().trim().max(300).default(""),
   phone: z.string().trim().max(40).default(""),
   email: z.string().trim().max(80).default(""),
   gstin: z.string().trim().max(20).default(""),
   whatsapp: z.string().trim().max(20).refine((v) => v === "" || /^[0-9+ -]{8,20}$/.test(v), "Enter a valid WhatsApp number").default(""),
   billFooter: z.string().trim().max(200).default(""),
+  logoFileId: z.string().uuid().nullable().default(null),
 });
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 11:00");
@@ -45,7 +46,7 @@ export type PaymentSettings = z.infer<typeof paymentSettingsSchema>;
 export interface Settings { property: PropertySettings; stay: StaySettings; pricing: PricingSettings; payments: PaymentSettings }
 
 const DEFAULTS: Settings = {
-  property: { name: "Alico Haven", address: "", phone: "", email: "", gstin: "", whatsapp: "", billFooter: "" },
+  property: { name: "Alico Haven", address: "", phone: "", email: "", gstin: "", whatsapp: "", billFooter: "", logoFileId: null },
   stay: { billingMode: "nights", billingModeConfirmed: false, checkInTime: "12:00", checkOutTime: "11:00", graceMinutes: 60, floorsConfirmed: false },
   pricing: { baseOccupancy: 2, extraBedPaise: 0, extraGuestPaise: 0, confirmed: false },
   payments: { upiId: "", upiName: "", qrFileId: null },

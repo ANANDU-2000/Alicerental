@@ -257,6 +257,12 @@ await test("bill numbers: issued once, reissue keeps the old one; PDFs in 80 mm,
   const doc = (await owner("GET", `/api/bookings/${ids.b1}/document?type=bill`)).data;
   assert.equal(doc.number, re.data.number);
   assert.ok(!JSON.stringify(doc.blocks).match(/GST\s*\d|CGST|SGST/), "no invented tax lines");
+  const kv = Object.fromEntries(doc.blocks.filter((x) => x.t === "kv").map((x) => [x.k, x.v]));
+  assert.match(kv["Room"], /^01 \(AC\), Ground floor$/, "room shows its floor");
+  assert.match(kv["Bill made by"], /\(S001, Owner\)$/, "bill names who made it");
+  assert.ok(doc.blocks.some((x) => x.t === "text" && /received by Owner \(S001, Owner\)/.test(x.text)), "each payment names who received it");
+  assert.ok(doc.blocks.some((x) => x.t === "center" && /computer-generated bill/.test(x.text)), "footer note");
+  assert.ok(!JSON.stringify(doc.blocks).includes("GSTIN"), "no GSTIN line when none is set");
   assert.equal((await owner("POST", `/api/bookings/${ids.b1}/bills`, { kind: "invoice" })).status, 400);
 });
 

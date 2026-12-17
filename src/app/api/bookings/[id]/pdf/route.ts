@@ -1,5 +1,5 @@
 import { route, HttpError } from "@/lib/api";
-import { buildDocument } from "@/lib/doc-service";
+import { buildDocument, loadLogo } from "@/lib/doc-service";
 import { renderPdf } from "@/lib/pdf";
 import type { DocType, PaperSize } from "@/lib/documents";
 
@@ -14,7 +14,7 @@ export const GET = route<{ id: string }>(async (req, { params }) => {
   const size = (p.get("size") ?? "a4") as PaperSize;
   if (!TYPES.includes(type) || !SIZES.includes(size)) throw new HttpError(400, "Unknown document type or paper size");
   const doc = await buildDocument(Number(params.id), type, Number(p.get("payment")) || undefined);
-  const bytes = await renderPdf(doc, size);
+  const bytes = await renderPdf(doc, size, await loadLogo());
   const name = `${doc.title.replace(/[^\w-]+/g, "-").toLowerCase()}.pdf`;
   return new Response(Buffer.from(bytes), {
     headers: {

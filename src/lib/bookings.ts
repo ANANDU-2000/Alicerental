@@ -78,7 +78,10 @@ export interface PaymentRow {
   received_at: Date;
   recorded_by_name: string | null;
   recorded_by_staff: string | null;
+  recorded_by_role: "owner" | "staff" | null;
   verified_by_name: string | null;
+  verified_by_staff: string | null;
+  verified_by_role: "owner" | "staff" | null;
   verified_at: Date | null;
   voided: boolean;
   void_reason: string | null;
@@ -523,7 +526,8 @@ export async function getBooking(id: number) {
   if (!b) throw new HttpError(404, "Booking not found");
   const payments = await sql<PaymentRow[]>`
     select p.id, p.receipt_no, p.booking_id, p.kind, p.method, p.amount_paise, p.status, p.reference, p.note, p.received_at,
-           u.name as recorded_by_name, u.staff_id as recorded_by_staff, v.name as verified_by_name, p.verified_at,
+           u.name as recorded_by_name, u.staff_id as recorded_by_staff, u.role as recorded_by_role,
+           v.name as verified_by_name, v.staff_id as verified_by_staff, v.role as verified_by_role, p.verified_at,
            p.voided, p.void_reason
     from payments p left join users u on u.id = p.recorded_by left join users v on v.id = p.verified_by
     where p.booking_id = ${id} order by p.received_at, p.id`;

@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from "pdf-lib";
 import type { Block, DocModel, PaperSize } from "./documents";
 
 const MM = 72 / 25.4;
@@ -45,10 +45,14 @@ function wrap(text: string, font: PDFFont, size: number, max: number): string[] 
   return lines.length ? lines : [""];
 }
 
-type Op = { kind: "text"; x: number; text: string; font: PDFFont; size: number; gray?: boolean } | { kind: "rule" };
+type Op =
+  | { kind: "text"; x: number; text: string; font: PDFFont; size: number; gray?: boolean }
+  | { kind: "rule" }
+  | { kind: "image"; x: number; w: number; h: number; image: PDFImage }
+  | { kind: "line"; x1: number; x2: number };
 type Line = { height: number; ops: Op[] };
 
-function layoutBlocks(blocks: Block[], L: Layout, font: PDFFont, bold: PDFFont): Line[] {
+function layoutBlocks(blocks: Block[], L: Layout, font: PDFFont, bold: PDFFont, logo: PDFImage | null): Line[] {
   const W = L.width - L.margin * 2;
   const s = L.size;
   const lh = s * 1.4;
@@ -57,6 +61,24 @@ function layoutBlocks(blocks: Block[], L: Layout, font: PDFFont, bold: PDFFont):
   const narrow = L.width < 300;
   for (const b of blocks) {
     switch (b.t) {
+      case "logo": {
+        if (!logo) break;
+        const maxH = (L.height ? 20 : 14) * MM;
+        const maxW = W * 0.6;
+        const scale = Math.min(maxH / logo.height, maxW / logo.width);
+        const w = logo.width * scale, h = logo.height * scale;
+        lines.push({ height: h + s * 0.6, ops: [{ kind: "image", x: L.margin + (W - w) / 2, w, h, image: logo }] });
+        break;
+      }
+      case "signature": {
+        if (!L.height) break; // thermal rolls have no signature line
+        const x2 = L.margin + W, x1 = x2 - Math.min(W * 0.4, 170);
+        lines.push({ height: lh * 3, ops: [] });
+        lines.push({ height: lh * 0.6, ops: [{ kind: "line", x1, x2 }] });
+        const t = safe(b.text);
+        lines.push({ height: lh, ops: [{ kind: "text", x: x1 + (x2 - x1 - font.widthOfTextAtSize(t, s * 0.9)) / 2, text: t, font, size: s * 0.9, gray: true }] });
+        break;
+      }
       case "brand":
         for (const t of wrap(b.text, bold, s * 1.6, W)) lines.push({ height: s * 2.1, ops: [center(t, bold, s * 1.6)] });
         break;
@@ -104,13 +126,21 @@ function layoutBlocks(blocks: Block[], L: Layout, font: PDFFont, bold: PDFFont):
   return lines;
 }
 
-export async function renderPdf(doc: DocModel, paper: PaperSize): Promise<Uint8Array> {
+export async function renderPdf(doc: DocModel, paper: PaperSize, logoFile?: { mime: string; data: Uint8Array } | null): Promise<Uint8Array> {
   const L = LAYOUTS[paper];
   const pdf = await PDFDocument.create();
   pdf.setTitle(safe(doc.title));
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const lines = layoutBlocks(doc.blocks, L, font, bold);
+  let logo: PDFImage | null = null;
+  if (logoFile) {
+    try {
+      logo = logoFile.mime === "image/png" ? await pdf.embedPng(logoFile.data) : await pdf.embedJpg(logoFile.data);
+    } catch {
+      logo = null; // a damaged image never stops the bill from printing
+    }
+  }
+  const lines = layoutBlocks(doc.blocks, L, font, bold, logo);
   const contentHeight = lines.reduce((h, l) => h + l.height, 0);
   // Thermal rolls: one page exactly as tall as the content.
   const pageHeight = L.height ?? contentHeight + L.margin * 2 + 10;
@@ -125,7 +155,11 @@ export async function renderPdf(doc: DocModel, paper: PaperSize): Promise<Uint8A
     }
     y -= line.height;
     for (const op of line.ops) {
-      if (op.kind === "rule") {
+      if (op.kind === "image") {
+        page.drawImage(op.image, { x: op.x, y: y + (line.height - op.h), width: op.w, height: op.h });
+      } else if (op.kind === "line") {
+        page.drawLine({ start: { x: op.x1, y: y + line.height / 2 }, end: { x: op.x2, y: y + line.height / 2 }, thickness: 0.6, color: ink });
+      } else if (op.kind === "rule") {
         const ry = y + line.height / 2;
         page.drawLine({ start: { x: L.margin, y: ry }, end: { x: L.width - L.margin, y: ry }, thickness: 0.6, color: ink, dashArray: L.width < 300 ? [2, 2] : undefined });
       } else {

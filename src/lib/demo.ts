@@ -29,7 +29,7 @@ export async function seedDemo(sql: postgres.Sql) {
     for (const s of ["booking_code_seq", "receipt_seq", "bill_seq", "invoice_seq", "staff_id_seq"]) await tx.unsafe(`alter sequence ${s} restart`);
 
     await tx`insert into settings (key, value) values
-      ('property', ${tx.json({ name: "Alico Haven (DEMO)", address: "Vadanappally, Thrissur, Kerala", phone: "", email: "", gstin: "", whatsapp: "", billFooter: "DEMO BILL – sample data, not a real stay." })}),
+      ('property', ${tx.json({ name: "Alico Haven (DEMO)", address: "[Building name – demo]\n[Street and area – demo]\n[Town, District, Kerala – PIN – demo]", phone: "+91 00000 00000", email: "demo@example.com", gstin: "", whatsapp: "+91 00000 00001", billFooter: "Thank you for staying with us! (Demo bill: sample data, not a real stay.)", logoFileId: null })}),
       ('stay', ${tx.json({ billingMode: "nights", billingModeConfirmed: false, checkInTime: "12:00", checkOutTime: "11:00", graceMinutes: 60, floorsConfirmed: false })}),
       ('pricing', ${tx.json({ baseOccupancy: 2, extraBedPaise: 30000, extraGuestPaise: 20000, confirmed: false })}),
       ('payments', ${tx.json({ upiId: "", upiName: "", qrFileId: null })})`;

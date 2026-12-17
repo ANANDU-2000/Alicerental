@@ -136,7 +136,7 @@ export function newRef(): string {
 }
 
 /** Uploads one file (image, or PDF for expense receipts). Returns the stored file id. */
-export async function uploadFile(kind: "room_photo" | "upi_qr" | "expense_receipt", file: File, refId?: number): Promise<string> {
+export async function uploadFile(kind: "room_photo" | "upi_qr" | "logo" | "expense_receipt", file: File, refId?: number): Promise<string> {
   const fd = new FormData();
   fd.set("kind", kind);
   if (refId) fd.set("refId", String(refId));
