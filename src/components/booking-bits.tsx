@@ -77,9 +77,11 @@ export function unitLabel(mode: "nights" | "hours24", n: number) {
 
 /** One booking as a tappable row. Used by lists on every page. */
 export function BookingRow({ b, right }: { b: BookingListItem; right?: React.ReactNode }) {
+  const canOpen = useCan("bookings", "view");
+  const Row = canOpen ? Link : PlainRow;
   return (
     <li>
-      <Link href={`/bookings/${b.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
+      <Row href={`/bookings/${b.id}`} className={`flex items-center gap-3 px-4 py-3 sm:px-5${canOpen ? " transition-colors hover:bg-canvas" : ""}`}>
         <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] border border-line bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
           <span className="tabular text-[15px] font-bold leading-none">{b.room_number}</span>
           <span className="mt-0.5 text-[10px] leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
@@ -101,7 +103,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
           )}
         </span>
         <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-3 sm:block" aria-hidden />
-      </Link>
+      </Row>
     </li>
   );
 }
@@ -114,4 +116,8 @@ export function MethodIcon({ method, refund }: { method: string; refund?: boolea
       <Icon className="h-[18px] w-[18px]" />
     </span>
   );
+}
+
+function PlainRow({ className, children }: { href?: string; className?: string; children: React.ReactNode }) {
+  return <div className={className}>{children}</div>;
 }

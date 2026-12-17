@@ -121,7 +121,7 @@ export default function DashboardPage() {
                 <ul className="divide-y divide-line border-t border-line">
                   {d.arrivals.map((b) => (
                     <li key={b.id}>
-                      <Link href={`/bookings/${b.id}`} className="block px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
+                      <RowLink href={`/bookings/${b.id}`} on={canSeeBookings} className="block px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-medium">{b.guest_name}</p>
@@ -137,7 +137,7 @@ export default function DashboardPage() {
                             <PayBadge due={dueOf(b)} paid={b.paid_paise} pending={b.pending_paise} />
                           </div>
                         </div>
-                      </Link>
+                      </RowLink>
                     </li>
                   ))}
                 </ul>
@@ -153,7 +153,7 @@ export default function DashboardPage() {
                     const bal = dueOf(b) - b.paid_paise;
                     return (
                       <li key={b.id}>
-                        <Link href={`/bookings/${b.id}`} className="block px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
+                        <RowLink href={`/bookings/${b.id}`} on={canSeeBookings} className="block px-4 py-3 transition-colors hover:bg-canvas sm:px-5">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="truncate font-medium">{b.guest_name}</p>
@@ -165,7 +165,7 @@ export default function DashboardPage() {
                               {bal > 0 ? <span className="tabular text-sm font-semibold text-bad-700">{formatINR(bal)} due</span> : <Badge tone="ok">Paid</Badge>}
                             </div>
                           </div>
-                        </Link>
+                        </RowLink>
                       </li>
                     );
                   })}
@@ -195,13 +195,13 @@ export default function DashboardPage() {
                     <ul className="divide-y divide-line border-t border-line">
                       {d.pending.items.map((p) => (
                         <li key={p.id}>
-                          <Link href={`/bookings/${p.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas sm:px-5">
+                          <RowLink href={`/bookings/${p.id}`} on={canSeeBookings} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas sm:px-5">
                             <span className="min-w-0">
                               <span className="block truncate font-medium">{p.guest_name}</span>
                               <span className="block text-sm text-ink-3">Room {p.room_number} · {p.code}</span>
                             </span>
                             <span className="tabular shrink-0 font-semibold text-bad-700">{formatINR(p.balance)}</span>
-                          </Link>
+                          </RowLink>
                         </li>
                       ))}
                     </ul>
@@ -217,7 +217,7 @@ export default function DashboardPage() {
                     {d.activity.map((a) => (
                       <li key={a.id} className="relative pl-6 text-sm">
                         <span className="absolute top-1.5 left-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-brand-300 ring-1 ring-brand-200" aria-hidden />
-                        {a.booking_id ? <Link href={`/bookings/${a.booking_id}`} className="text-ink hover:underline">{a.detail}</Link> : <span className="text-ink">{a.detail}</span>}
+                        {a.booking_id && canSeeBookings ? <Link href={`/bookings/${a.booking_id}`} className="text-ink hover:underline">{a.detail}</Link> : <span className="text-ink">{a.detail}</span>}
                         <span className="mt-0.5 block text-xs text-ink-3">{formatDateTime(a.at)}{a.user_name ? ` · ${a.user_name}${a.staff_id ? ` (${a.staff_id})` : ""}` : ""}</span>
                       </li>
                     ))}
@@ -241,4 +241,9 @@ function Shortcut({ href, icon, label }: { href: string; icon: React.ReactNode; 
       <span className="min-w-0 truncate">{label}</span>
     </Link>
   );
+}
+
+function RowLink({ href, on, className, children }: { href: string; on: boolean; className?: string; children: React.ReactNode }) {
+  if (on) return <Link href={href} className={className}>{children}</Link>;
+  return <div className={(className ?? "").replace(/\s?hover:bg-canvas/g, "")}>{children}</div>;
 }

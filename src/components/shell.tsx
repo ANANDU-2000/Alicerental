@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Mobile quick action: new booking, for people who can book */}
-        {canBook && !path.startsWith("/bookings/new") ? (
+        {canBook && !path.startsWith("/bookings/new") && !/^\/bookings\/\d+/.test(path) ? (
           <Link
             href="/bookings/new"
             aria-label="New booking"
