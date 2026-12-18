@@ -561,7 +561,7 @@ function VoidDialog({ p, onClose }: { p: PaymentRow; onClose: () => void }) {
 function StayTimeline({ b, paid }: { b: BookingRow; paid: boolean }) {
   if (b.status === "cancelled") return null;
   const steps: { label: string; done: boolean; when?: string }[] = [
-    { label: "Booked", done: true, when: formatDate(b.check_in, { day: "numeric", month: "short" }) + " arrival" },
+    { label: "Booked", done: true, when: formatDateTime(b.created_at) },
     { label: "Checked in", done: !!b.actual_check_in_at, when: b.actual_check_in_at ? formatDateTime(b.actual_check_in_at) : undefined },
     { label: "Paid", done: paid },
     { label: "Checked out", done: !!b.actual_check_out_at, when: b.actual_check_out_at ? formatDateTime(b.actual_check_out_at) : formatDate(b.check_out, { day: "numeric", month: "short" }) + " due" },

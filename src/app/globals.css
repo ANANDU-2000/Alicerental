@@ -173,7 +173,7 @@
   to { opacity: 1; transform: none; }
 }
 .animate-fade-in { animation: ah-fade-in 200ms var(--ease-out) both; }
-.animate-rise { animation: ah-rise 280ms var(--ease-out) both; }
+.animate-rise { animation: ah-rise 280ms var(--ease-out) backwards; } /* backwards, not both: a kept transform would trap position:fixed children */
 .animate-overlay-in { animation: ah-overlay-in 120ms ease-out both; }
 .animate-sheet-in { animation: ah-sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 

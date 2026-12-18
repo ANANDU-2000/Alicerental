@@ -37,7 +37,7 @@ function BookingsInner() {
         subtitle="Open bookings. Closed and cancelled ones are in History."
         actions={
           canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
+            <Link href="/bookings/new" className="inline-flex h-11 lg:hidden items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
               <Plus className="h-4 w-4" /> New booking
             </Link>
           ) : null
