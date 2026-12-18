@@ -2,7 +2,7 @@
 //
 //   DATABASE_URL=... RESTORE_OWNER_PASSWORD=... node scripts/restore-backup.mjs alico-haven-backup-2026-12-17.json
 //
-// - Run `npm run migrate` against the new database first.
+// - Run `npm run db:migrate` against the new database first.
 // - Refuses to run if the database already has any staff or bookings, so it can never overwrite real data.
 // - Backups hold no passwords. Owner accounts get RESTORE_OWNER_PASSWORD (at least 8 characters);
 //   staff accounts can't sign in until the owner sets a new password for them in Staff.
@@ -41,7 +41,7 @@ const counts = {};
 try {
   await sql.begin(async (tx) => {
     const [{ n: migrated }] = await tx`select count(*)::int as n from information_schema.tables where table_schema = ${schema} and table_name = 'bookings'`;
-    if (!migrated) throw new Error("The database has no Alico Haven tables. Run `npm run migrate` against it first.");
+    if (!migrated) throw new Error("The database has no Alico Haven tables. Run `npm run db:migrate` against it first.");
     const [{ u }] = await tx`select count(*)::int as u from users`;
     const [{ b }] = await tx`select count(*)::int as b from bookings`;
     if (u || b) throw new Error(`The database is not empty (${u} staff, ${b} bookings). Restore only into a new database.`);

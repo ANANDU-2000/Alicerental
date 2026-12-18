@@ -29,7 +29,8 @@ Internal booking, payment, billing and expense app for Alico Haven guest house (
 
 ```bash
 npm install
-npm run migrate      # apply migrations/*.sql (also runs before every build)
+npm run db:status    # read-only: which migrations are applied or pending
+npm run db:migrate   # apply pending migrations (asks for MIGRATE_CONFIRM, see below)
 npm run dev
 npm test             # pricing and date rules
 npm run test:api     # end-to-end API test against DATABASE_URL (use a throwaway database)
@@ -39,10 +40,24 @@ npm run build
 ## First run
 
 1. Add `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `SETUP_TOKEN` to the Vercel project.
-2. Deploy. Migrations run during the build and create rooms 01–07 with default prices.
-3. Open `/setup`, enter the setup code, and create the owner account.
-4. In Admin & settings: confirm the billing rule, the floor layout, guest and extra bed charges, business details and the UPI QR.
-5. In Rooms, check AC and Non-AC prices. In Staff, add each person with their permissions.
+2. Against the new empty database run `npm run db:status`, then `MIGRATE_CONFIRM=<database name it printed> npm run db:migrate`. This creates the tables and rooms 01–07 with default prices.
+3. Deploy. The build never touches the database.
+4. Open `/setup`, enter the setup code, and create the owner account.
+5. In Admin & settings: confirm the billing rule, the floor layout, guest and extra bed charges, business details and the UPI QR.
+6. In Rooms, check AC and Non-AC prices. In Staff, add each person with their permissions.
+
+## Changing the live database
+
+Vercel builds only build the app. They never run migrations, so a bad build can't change live data. When a release adds a file in `migrations/`:
+
+1. Back up first: in Neon, create a branch of the production database (Branches > New branch), and download an app backup in Admin & settings > Backup.
+2. Review: `DATABASE_URL=<production direct URL> npm run db:status`. It lists the pending files and changes nothing. Read those files.
+3. Try it on the Neon branch: `DATABASE_URL=<branch URL> MIGRATE_CONFIRM=<branch database name> npm run db:migrate`, then open the app against the branch.
+4. Apply to production: `DATABASE_URL=<production direct URL> MIGRATE_CONFIRM=<database name> npm run db:migrate`. Each file runs in its own transaction, and the script checks afterwards that nothing is left pending.
+5. Verify: run `db:status` again, and open `/api/health` while signed in as owner.
+6. Then deploy the code that needs the new tables.
+
+`db:migrate` refuses a database that has tables from another app, or migrations this code doesn't know about.
 
 ## Demo
 
@@ -55,7 +70,7 @@ The owner downloads a backup in Admin & settings > Backup. It holds every bookin
 To restore into a new database:
 
 ```bash
-DATABASE_URL=<new empty database> npm run migrate
+DATABASE_URL=<new empty database> MIGRATE_CONFIRM=<its name> npm run db:migrate
 DATABASE_URL=<new empty database> RESTORE_OWNER_PASSWORD=<new owner password> npm run restore -- alico-haven-backup-YYYY-MM-DD.json
 ```
 
