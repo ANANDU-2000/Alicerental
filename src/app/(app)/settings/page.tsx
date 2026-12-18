@@ -116,7 +116,7 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
           <Field label="Grace (min)" htmlFor="st-g"><Input id="st-g" type="number" inputMode="numeric" min={0} max={240} value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) || 0 })} /></Field>
         </div>
         <Checkbox id="st-ok" checked={f.billingModeConfirmed} onChange={(v) => setF({ ...f, billingModeConfirmed: v })} label="I confirm this billing rule is correct for Alico Haven" description="Until this is ticked, booking screens show that the rule is waiting for confirmation." />
-        <Checkbox id="st-fl" checked={f.floorsConfirmed} onChange={(v) => setF({ ...f, floorsConfirmed: v })} label="Rooms 01–03 ground floor and 04–07 first floor is correct" />
+        <Checkbox id="st-fl" checked={f.floorsConfirmed} onChange={(v) => setF({ ...f, floorsConfirmed: v })} label="The floor of each room on the Rooms page is correct" />
         <div className="flex justify-end"><Button onClick={() => save({ stay: f }, "Stay rules saved")} loading={busy}>Save</Button></div>
       </div>
     </Card>
