@@ -59,5 +59,5 @@ export function planFloor(floor: number, rooms: { id: number; floor: number }[],
 
 /** Screen box of a floor drawn with its origin at 0,0, including walls and tags above. */
 export function floorBox(f: FloorPlan) {
-  return { minX: -f.depth * C * UNIT, maxX: f.length * C * UNIT, minY: -3.2 * UNIT, maxY: (f.length + f.depth) * 0.5 * UNIT };
+  return { minX: -f.depth * C * UNIT, maxX: f.length * C * UNIT, minY: -2.6 * UNIT, maxY: (f.length + f.depth) * 0.5 * UNIT };
 }

@@ -54,8 +54,8 @@ export function RoomMap({ rooms, layout, floors, selectedId, onSelect, dimmed, c
 }) {
   const refs = useRef(new Map<number, SVGGElement>());
   const plans = floors.map((f) => planFloor(f, rooms, layout)).filter((p) => p.rooms.length);
-  const GAP = 3.2 * UNIT;
-  const LABEL = compact ? 0 : 84;
+  const GAP = 1.5 * UNIT;
+  const LABEL = compact ? 0 : 112;
   // Stack floors: each floor's origin is shifted so the boxes line up on the left and sit one above the other.
   let y = 0;
   const minX = Math.min(...plans.map((p) => floorBox(p).minX));
@@ -79,7 +79,7 @@ export function RoomMap({ rooms, layout, floors, selectedId, onSelect, dimmed, c
   if (!plans.length) return <p className="py-10 text-center text-meta text-ink-3">No rooms on this floor yet.</p>;
 
   return (
-    <svg viewBox={`0 0 ${width.toFixed(0)} ${height.toFixed(0)}`} className="block h-auto w-full select-none" role="group" aria-label="Room map">
+    <svg viewBox={`0 0 ${width.toFixed(0)} ${height.toFixed(0)}`} className="mx-auto block h-auto w-full select-none" style={{ maxWidth: `${Math.round(width * (compact ? 1.25 : 1.1))}px` }} role="group" aria-label="Room map">
       <defs>
         <pattern id="ah-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" className="stroke-line-2" strokeWidth="2" />
@@ -89,7 +89,7 @@ export function RoomMap({ rooms, layout, floors, selectedId, onSelect, dimmed, c
         <g key={plan.floor}>
           <Plate plan={plan} ox={ox} oy={oy} />
           {!compact ? (
-            <text x={iso(ox, oy, 0, plan.depth).x - 10} y={iso(ox, oy, 0, plan.depth - 1).y} textAnchor="end" className="fill-ink-3 text-[11px] font-semibold uppercase tracking-[0.08em]">
+            <text x={iso(ox, oy, 0, plan.depth).x - 10} y={iso(ox, oy, 0, plan.depth - 1).y} textAnchor="end" className="fill-ink-3 text-[11px] font-semibold uppercase tracking-[0.08em]" stroke="none">
               {FLOOR_NAME[plan.floor]}
             </text>
           ) : null}
@@ -193,9 +193,9 @@ function Tag({ p, ox, oy, room, compact, selected, dim, refCb, onSelect, onMove 
         <rect x={c.x - w / 2} y={c.y - h / 2} width={w} height={h} rx={h / 2} strokeWidth={selected ? 0 : 1} className="transition-[filter] group-hover:brightness-[0.97]" />
         {selected ? <rect x={c.x - w / 2 - 2} y={c.y - h / 2 - 2} width={w + 4} height={h + 4} rx={h / 2 + 2} fill="none" className="stroke-brand-600" strokeWidth="2" /> : null}
         <rect x={c.x - w / 2 - 3} y={c.y - h / 2 - 3} width={w + 6} height={h + 6} rx={h / 2 + 3} fill="none" className="stroke-brand-500 opacity-0 group-focus-visible:opacity-100" strokeWidth="2" />
-        <text x={c.x - w / 2 + 10} y={c.y + 4.5} className="fill-current text-[12.5px] font-semibold tabular-nums">{room.number}</text>
-        <Icon x={c.x - w / 2 + 30} y={c.y - 7} width={14} height={14} strokeWidth={2} />
-        {compact ? null : <text x={c.x - w / 2 + 48} y={c.y + 4} className="fill-current text-[11.5px] font-medium">{word}</text>}
+        <text x={c.x - w / 2 + 10} y={c.y + 4.5} stroke="none" className="fill-current text-[12.5px] font-semibold tabular-nums">{room.number}</text>
+        <Icon x={c.x - w / 2 + 30} y={c.y - 7} width={14} height={14} strokeWidth={2} fill="none" stroke="currentColor" />
+        {compact ? null : <text x={c.x - w / 2 + 48} y={c.y + 4} stroke="none" className="fill-current text-[11.5px] font-medium">{word}</text>}
       </g>
     </g>
   );
