@@ -29,7 +29,7 @@ export const SHORTCUTS: { keys: string; what: string; whileTyping?: boolean }[] 
   { keys: "G then B", what: "Go to Bookings" },
   { keys: "G then M", what: "Go to Money (payments)" },
   { keys: "1 to 7", what: "Pick that room on the map (Today and Rooms)" },
-  { keys: "Arrow keys", what: "Move between rooms on the map" },
+  { keys: "← → ↑ ↓", what: "Move between rooms on the map" },
   { keys: "Ctrl Enter", what: "Save the open form", whileTyping: true },
   { keys: "Esc", what: "Close the sheet, dialog or room panel", whileTyping: true },
   { keys: "?", what: "Show these shortcuts" },

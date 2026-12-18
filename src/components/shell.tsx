@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <UserCtx.Provider value={user}>
       <DemoCtx.Provider value={demo}>
-      <a href="#main" className="no-print sr-only z-50 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
+      <a href="#main" className="no-print sr-only z-50 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:px-4 focus:py-2">Skip to content</a>
       {demo ? (
         <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center gap-2 truncate bg-warn-50 px-4 text-center text-xs font-semibold text-warn-800 shadow-[inset_0_-1px_0_var(--color-warn-200)]">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-500" aria-hidden />
