@@ -435,7 +435,6 @@ function CheckInSheet({ id, onClose }: { id: number; onClose: () => void }) {
                 </div>
                 <div className="flex items-end gap-3">
                   <div className="flex-1"><Label htmlFor="ci-last4">Last 4 digits (optional)</Label><Input id="ci-last4" value={last4} onChange={(e) => setLast4(e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 6))} inputMode="text" className="w-32" /></div>
-                  <IIdCard className="mb-2.5 h-6 w-6 text-ink-3" />
                 </div>
               </div>
             )}

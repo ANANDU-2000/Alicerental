@@ -110,7 +110,7 @@ export default function TodayPage() {
           ))}
         </dl>
         {d?.money ? (
-          <div className="flex gap-7 text-right">
+          <div className="flex gap-7 sm:text-right">
             {d.pending ? (
               <Link href="/payments" className="group">
                 <p className="text-meta text-ink-3">Due from guests</p>
@@ -127,8 +127,6 @@ export default function TodayPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
-          {/* Phone: the next thing to do comes first */}
-          <NextUp d={d} className="lg:hidden" />
           <RoomBoard rooms={map.rooms} states={map.states} today={today} stays={stayByRoom} loading={loading} showMoney={canSeeMoney} onOpen={sheets.openRoom} />
           {today ? <NextNights today={today} total={map.rooms.filter((r) => r.status === "active").length} /> : null}
           {canSeeMoney ? <PaymentsToday q={pays} pendingTotal={pendingTotal} /> : null}
@@ -152,15 +150,15 @@ function RoomBoard({ rooms, states, today, stays, loading, showMoney, onOpen }: 
         </ul>
       </div>
       {loading ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-[16px]" />)}</div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-[16px]" />)}</div>
       ) : (
-        <div className="flex flex-col gap-5 xl:flex-row xl:gap-4">
+        <div className="flex flex-col gap-5">
           {floors.map((f) => {
             const list = rooms.filter((r) => r.floor === f);
             return (
-              <div key={f} className="min-w-0" style={{ flexGrow: list.length, flexBasis: 0 }}>
+              <div key={f} className="min-w-0">
                 <p className="mb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{f === 0 ? "Ground floor" : f === 1 ? "First floor" : `Floor ${f}`}</p>
-                <ul className={cn("grid gap-2.5", "grid-cols-2 sm:grid-cols-4", list.length <= 3 ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
+                <ul className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">
                   {list.map((r) => <li key={r.id}><RoomTile r={r} k={states.get(r.id)!} today={today} stay={stays.get(r.id)} showMoney={showMoney} onOpen={onOpen} /></li>)}
                 </ul>
               </div>
@@ -186,17 +184,17 @@ function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: Ro
     : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean · ready";
   return (
     <button onClick={() => onOpen(r.id)}
-      className={cn("press group flex h-full min-h-[136px] w-full flex-col rounded-[16px] p-3.5 text-left transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]", tone.tile)}>
-      <span className="flex items-start justify-between gap-2">
-        <span className={cn("text-[1.625rem] font-semibold leading-7 tracking-[-0.03em] tabular", tone.text)}><span className="sr-only">Room </span>{r.number}</span>
-        <span className={cn("mt-1 text-[11px] font-semibold", tone.text)}>{tone.word}</span>
+      className={cn("press group flex h-full min-h-[108px] w-full flex-col rounded-[16px] p-2.5 sm:min-h-[124px] sm:p-3.5 text-left transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]", tone.tile)}>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={cn("text-[1.375rem] font-semibold leading-7 tracking-[-0.03em] tabular sm:text-[1.625rem]", tone.text)}><span className="sr-only">Room </span>{r.number}</span>
+        <span className={cn("truncate whitespace-nowrap rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-[11px]", tone.text)}>{tone.word}</span>
       </span>
-      <span className="mt-auto pt-3">
-        <span className="block truncate text-body font-semibold text-ink">{name}</span>
+      <span className="mt-auto pt-2 sm:pt-3">
+        <span className="block truncate text-meta font-semibold text-ink sm:text-body">{name}</span>
         <span className="block truncate text-xs text-ink-2">{line}</span>
         <span className="mt-1.5 flex items-center justify-between text-xs">
           {due ? <span className="tabular font-semibold text-bad-700">{formatINR(due)}<span className="sr-only"> due</span></span> : <span aria-hidden />}
-          {occ ? <span className={cn("text-[11px] font-semibold", tone.text)}>{occ.ac ? "AC" : "Non-AC"}</span> : null}
+          {occ ? <span className={cn("whitespace-nowrap text-[11px] font-semibold", tone.text)}>{occ.ac ? "AC" : "Non-AC"}</span> : null}
         </span>
       </span>
     </button>
@@ -267,22 +265,6 @@ function PaymentsToday({ q, pendingTotal }: { q: ReturnType<typeof useApi<Paymen
 
 /* ---------- Today's moves ---------- */
 
-function NextUp({ d, className }: { d?: Dashboard; className?: string }) {
-  const sheets = useSheets();
-  const canCheck = useCan("checkin", "edit");
-  const b = d?.arrivals[0];
-  if (!b || !canCheck) return null;
-  return (
-    <div className={cn("flex items-center justify-between gap-3 rounded-[16px] bg-plum-50 p-4", className)}>
-      <div className="min-w-0">
-        <p className="text-overline uppercase tracking-[0.08em] text-plum-700">Next</p>
-        <p className="truncate text-body font-semibold text-ink">{b.guest_name} · Room {b.room_number}</p>
-        <p className="text-meta text-ink-2">{b.arrival_time ? `Arrives ${hm12(b.arrival_time)}` : "Arrives today"}</p>
-      </div>
-      <button onClick={() => sheets.openCheckIn(b.id)} className="press h-10 shrink-0 rounded-[10px] bg-brand-600 px-4 text-button text-white">Check in</button>
-    </div>
-  );
-}
 
 function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: RoomView[]; states: Map<number, RoomStateKey>; loading: boolean }) {
   const sheets = useSheets();
@@ -314,7 +296,7 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
   const empty = d && !d.arrivals.length && !d.departures.length && !toClean.length;
 
   return (
-    <aside aria-label="Today's moves" className="h-fit rounded-[20px] border border-line bg-surface p-5 lg:sticky lg:top-24">
+    <aside aria-label="Today's moves" className="order-first h-fit rounded-[20px] border border-line bg-surface p-4 sm:p-5 lg:order-none lg:sticky lg:top-24">
       <h2 className="text-section text-ink">Today&apos;s moves</h2>
       {loading ? <div className="mt-4 space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : empty ? (
         <p className="mt-3 text-meta text-ink-3">Nothing to do right now.{arrived ? ` ${arrived} checked in today.` : ""}</p>
