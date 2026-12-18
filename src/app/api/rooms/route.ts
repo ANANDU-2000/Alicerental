@@ -20,7 +20,7 @@ export interface RoomView {
   archived: boolean;
   version: number;
   photos: string[];
-  occupant: { booking_id: number; code: string; guest_name: string; check_out: string; status: string; ac: boolean } | null;
+  occupant: { booking_id: number; code: string; guest_name: string; guest_phone: string | null; adults: number; children: number; check_in: string; check_out: string; arrival_time: string | null; status: string; ac: boolean } | null;
   next_arrival: { booking_id: number; code: string; guest_name: string; check_in: string } | null;
   upcoming_count: number;
 }
@@ -33,7 +33,7 @@ export const GET = route(async (req) => {
     select r.id, r.number, r.floor, r.description, r.rate_ac_paise, r.rate_nonac_paise, r.status, r.maintenance_note,
       r.cleaning_status, r.cleaning_at, cu.name as cleaning_by_name, r.archived, r.version,
       coalesce((select json_agg(f.id order by f.created_at) from files f where f.kind = 'room_photo' and f.ref_id = r.id and f.deleted_at is null), '[]') as photos,
-      (select json_build_object('booking_id', b.id, 'code', b.code, 'guest_name', b.guest_name, 'check_out', b.check_out, 'status', b.status, 'ac', b.ac)
+      (select json_build_object('booking_id', b.id, 'code', b.code, 'guest_name', b.guest_name, 'guest_phone', b.guest_phone, 'adults', b.adults, 'children', b.children, 'check_in', b.check_in, 'check_out', b.check_out, 'arrival_time', to_char(b.arrival_time, 'HH24:MI'), 'status', b.status, 'ac', b.ac)
          from bookings b where b.room_id = r.id and (b.status = 'checked_in'
            or (b.status = 'confirmed' and b.check_in <= ${today} and b.check_out > ${today}))
          order by (b.status = 'checked_in') desc limit 1) as occupant,

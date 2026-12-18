@@ -83,7 +83,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
     <li>
       <Row href={`/bookings/${b.id}`} className={`flex items-center gap-3 px-4 py-3 sm:px-5${canOpen ? " transition-colors hover:bg-canvas" : ""}`}>
         <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border border-line bg-canvas text-ink" aria-label={`Room ${b.room_number}`}>
-          <span className="tabular text-card leading-none">{b.room_number}</span>
+          <span className="font-display text-[1.25rem] leading-none">{b.room_number}</span>
           <span className="mt-0.5 text-tiny leading-none text-ink-3">{b.ac ? "AC" : "Non-AC"}</span>
         </span>
         <span className="min-w-0 flex-1">

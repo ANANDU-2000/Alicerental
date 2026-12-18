@@ -54,7 +54,7 @@ export default function SettingsPage() {
 
 function HubLink({ href, icon, title, sub }: { href: string; icon: React.ReactNode; title: string; sub: string }) {
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-card hover:bg-canvas">
+    <Link href={href} className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-card hover:bg-canvas">
       <span className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-50 text-brand-700">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
@@ -105,10 +105,10 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
       <CardHeader icon={<Clock />} title="Stay rules" subtitle="New bookings use these. Existing bookings keep the rules they were made with." />
       <div className="space-y-4 border-t border-line px-4 py-4 sm:px-5">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Field label="How a stay is charged">
-          <Segmented ariaLabel="Billing" className="w-full" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night (calendar day)" }, { value: "hours24", label: "Per 24 hours" }]} />
+        <Field label="How a stay is charged" hint={f.billingMode === "nights" ? "Each calendar night is one charge, whatever the check-in time." : "Each 24 hours from check-in is one charge, after the grace minutes."}>
+          <Segmented ariaLabel="Billing" className="w-full" value={f.billingMode} onChange={(billingMode) => setF({ ...f, billingMode })} options={[{ value: "nights", label: "Per night" }, { value: "hours24", label: "Per 24 hours" }]} />
         </Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Check-in from" htmlFor="st-in"><Input id="st-in" type="time" value={f.checkInTime} onChange={(e) => setF({ ...f, checkInTime: e.target.value })} /></Field>
           <Field label="Check-out by" htmlFor="st-out"><Input id="st-out" type="time" value={f.checkOutTime} onChange={(e) => setF({ ...f, checkOutTime: e.target.value })} /></Field>
           <Field label="Grace (min)" htmlFor="st-g"><Input id="st-g" type="number" inputMode="numeric" min={0} max={240} value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) || 0 })} /></Field>
@@ -290,7 +290,7 @@ function Backup() {
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
         <p className="text-ink-2">The database host keeps its own restore history. For a copy you hold yourself, download a backup file regularly, for example every week, and keep it somewhere safe.</p>
         <p className="text-ink-3">The file includes guest names and phone numbers, so store it privately.</p>
-        <a href="/api/backup" className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
+        <a href="/api/backup" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
           <Download className="h-4 w-4" /> Download backup
         </a>
       </div>

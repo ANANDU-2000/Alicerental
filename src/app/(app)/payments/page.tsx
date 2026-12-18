@@ -156,15 +156,19 @@ function PaymentsInner() {
         q.error ? null : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] rounded-lg" />)}</div>
       ) : (
         <>
-          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat icon={<IndianRupee />} label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : "Collected"} value={formatINR(d.totals.net)} sub={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified only"} tone="ok" />
-            <Stat icon={<Banknote />} label="Cash" value={formatINR(d.totals.cash)} />
-            <Stat icon={<Smartphone />} label="UPI" value={formatINR(d.totals.upi)} />
-            <Stat icon={<Landmark />} label="Bank" value={formatINR(d.totals.bank)} />
-            <Stat icon={<CircleDollarSign />} label="Other" value={formatINR(d.totals.other)} />
-          </section>
+          <MoneyByMethod
+            label={from === to ? `Collected ${from === todayIST() ? "today" : formatDate(from)}` : `Collected, ${formatDate(from, { day: "numeric", month: "short" })} to ${formatDate(to, { day: "numeric", month: "short" })}`}
+            net={d.totals.net}
+            note={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified payments only"}
+            parts={[
+              { key: "cash", label: "Cash", value: d.totals.cash, cls: "bg-brand-600" },
+              { key: "upi", label: "UPI", value: d.totals.upi, cls: "bg-terra-500" },
+              { key: "bank", label: "Bank", value: d.totals.bank, cls: "bg-sand-700" },
+              { key: "other", label: "Other", value: d.totals.other, cls: "bg-line-control" },
+            ]}
+          />
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-5">
+          <div className="mt-5 grid gap-5 *:min-w-0 lg:grid-cols-5">
             <Card className="lg:col-span-3">
               <CardHeader icon={<Wallet />} title="Payments" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.payments.length ? (
@@ -281,6 +285,35 @@ function BalanceCard({ title, subtitle, rows, tone, empty }: { title: string; su
         <p className="border-t border-line px-5 py-4 text-sm text-ink-3">{empty}</p>
       )}
     </Card>
+  );
+}
+
+/** One big figure, then how it splits by method as a single bar with its four amounts under it. */
+function MoneyByMethod({ label, net, note, parts }: { label: string; net: number; note: string; parts: { key: string; label: string; value: number; cls: string }[] }) {
+  const total = parts.reduce((a, p) => a + Math.max(0, p.value), 0);
+  return (
+    <section aria-label="Totals" className="rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(36,41,35,0.04)] sm:p-5">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:items-end">
+        <div className="min-w-0">
+          <p className="text-overline uppercase tracking-[0.08em] text-ink-3">{label}</p>
+          <p className="tabular mt-1 text-[2rem] font-semibold leading-10 tracking-[-0.02em] text-ink">{formatINR(net)}</p>
+          <p className="text-xs text-ink-3">{note}</p>
+        </div>
+        <div className="min-w-0">
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-sunken" role="img" aria-label={parts.map((p) => `${p.label} ${formatINR(p.value)}`).join(", ")}>
+            {total > 0 ? parts.filter((p) => p.value > 0).map((p) => <span key={p.key} className={`${p.cls} h-full border-r-2 border-surface last:border-r-0`} style={{ width: `${(p.value / total) * 100}%` }} />) : null}
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+            {parts.map((p) => (
+              <div key={p.key} className="min-w-0">
+                <dt className="flex items-center gap-1.5 text-xs text-ink-3"><span aria-hidden className={`h-2 w-2 rounded-full ${p.cls}`} />{p.label}</dt>
+                <dd className="tabular text-body font-semibold text-ink">{formatINR(p.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
   );
 }
 

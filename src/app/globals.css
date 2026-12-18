@@ -1,90 +1,114 @@
 @import "tailwindcss";
 
 @theme {
-  /* Type: one family, Manrope Variable (self-hosted), with a fixed scale. */
+  /* Alico Haven design tokens, phase 1 of the premium redesign.
+     Contrast ratios (WCAG) are noted where text sits on a colour. Full table: DESIGN.md. */
+
+  /* Type: Manrope for everything people read and type; Instrument Serif for display only (titles, room names, large times). */
   --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
   --text-2xs: 0.6875rem;   --text-2xs--line-height: 1rem;      /* 11 */
-  --text-xs: 0.75rem;      --text-xs--line-height: 1.125rem;   /* 12 */
+  --text-xs: 0.75rem;      --text-xs--line-height: 1rem;       /* 12 */
   --text-sm: 0.875rem;     --text-sm--line-height: 1.375rem;   /* 14 */
-  --text-base: 1rem;       --text-base--line-height: 1.5rem;   /* 16 */
-  --text-lg: 1.125rem;     --text-lg--line-height: 1.625rem;   /* 18 */
-  --text-xl: 1.375rem;     --text-xl--line-height: 1.875rem;   /* 22 */
-  --text-2xl: 1.75rem;     --text-2xl--line-height: 2.25rem;   /* 28 */
+  --text-base: 1rem;       --text-base--line-height: 1.375rem; /* 16 */
+  --text-lg: 1.0625rem;    --text-lg--line-height: 1.5rem;     /* 17 */
+  --text-xl: 1.375rem;     --text-xl--line-height: 1.75rem;    /* 22 */
+  --text-2xl: 1.75rem;     --text-2xl--line-height: 2.125rem;  /* 28 */
   --text-3xl: 2.125rem;    --text-3xl--line-height: 2.5rem;    /* 34 */
 
-  /* Named roles. Use these, not raw sizes. */
-  --text-page: 1.625rem;   --text-page--line-height: 2.125rem;   --text-page--font-weight: 700;  /* 26, 28 from sm */
-  --text-page-lg: 1.75rem; --text-page-lg--line-height: 2.25rem;
-  --text-section: 1.125rem; --text-section--line-height: 1.625rem; --text-section--font-weight: 700; /* 18 */
-  --text-card: 0.9375rem;  --text-card--line-height: 1.375rem;   --text-card--font-weight: 700;  /* 15 */
+  /* Named roles. Use these, not raw sizes. Weights: 400, 500, 600 only. */
+  --text-display: 2rem;    --text-display--line-height: 2.25rem;   /* 32 serif, 40 from lg */
+  --text-display-lg: 2.5rem; --text-display-lg--line-height: 2.75rem;
+  --text-page: 1.625rem;   --text-page--line-height: 2rem;         /* 26 serif, 30 from sm */
+  --text-page-lg: 1.875rem; --text-page-lg--line-height: 2.25rem;
+  --text-section: 1.0625rem; --text-section--line-height: 1.5rem; --text-section--font-weight: 600; /* 17 */
+  --text-card: 0.9375rem;  --text-card--line-height: 1.375rem;   --text-card--font-weight: 600;  /* 15 */
   --text-body: 0.875rem;   --text-body--line-height: 1.375rem;   /* 14 */
   --text-meta: 0.8125rem;  --text-meta--line-height: 1.125rem;   /* 13 */
   --text-label: 0.8125rem; --text-label--line-height: 1.125rem;  --text-label--font-weight: 600; /* 13 */
+  --text-overline: 0.6875rem; --text-overline--line-height: 0.875rem; --text-overline--font-weight: 600; /* 11, uppercase */
   --text-button: 0.875rem; --text-button--line-height: 1.25rem;  --text-button--font-weight: 600; /* 14 */
-  --text-figure: 1.375rem; --text-figure--line-height: 1.75rem;  --text-figure--font-weight: 700; /* 22, money */
+  --text-figure: 1.5rem;   --text-figure--line-height: 1.75rem;  --text-figure--font-weight: 600; /* 24, money */
   --text-tiny: 0.6875rem;  --text-tiny--line-height: 0.875rem;   /* 11, nav labels */
 
-  /* Neutrals: warm paper canvas, near-black ink */
-  --color-canvas: #f5f5f2;
+  /* Neutrals: warm ivory canvas, charcoal ink */
+  --color-canvas: #f7f4ef;        /* warm ivory */
   --color-surface: #ffffff;
-  --color-sunken: #efefeb;
-  --color-ink: #14171c;
-  --color-ink-2: #464c57;
-  --color-ink-3: #7c828d;
-  --color-line: #e7e6e1;
-  --color-line-2: #d5d4ce;
+  --color-raised: #fbf9f5;        /* sidebar, table headers */
+  --color-sunken: #efeae2;        /* wells, map floor plates */
+  --color-ink: #242923;           /* 13.5 on canvas */
+  --color-ink-2: #4a4c46;         /* secondary text */
+  --color-ink-3: #6b6a63;         /* captions, 4.95 on canvas (was #77766F, 4.16, too faint) */
+  --color-line: #e8e3dc;          /* dividers, decorative */
+  --color-line-2: #d9d2c7;        /* stronger dividers */
+  --color-line-control: #8f877a;  /* input and checkbox borders, 3.55 on white */
 
-  /* Brand: deep backwater green. 600 is the action colour; 900/950 the sidebar. */
-  --color-brand-50: #ecf5f1;
-  --color-brand-100: #d3e9df;
-  --color-brand-200: #a8d3bf;
-  --color-brand-300: #74b79b;
-  --color-brand-500: #23866a;
-  --color-brand-600: #176e55;
-  --color-brand-700: #125a46;
-  --color-brand-800: #0f4637;
-  --color-brand-900: #0d3429;
-  --color-brand-950: #0a251e;
+  /* Brand: deep forest. 600 is the action colour (white on it 12.0); 100 is soft sage for selection. */
+  --color-brand-50: #f0f4ef;
+  --color-brand-100: #dde6d7;     /* soft sage */
+  --color-brand-200: #c2d3c3;
+  --color-brand-300: #8fae98;
+  --color-brand-500: #2f6b57;     /* focus ring, 5.7 on canvas */
+  --color-brand-600: #173d32;     /* deep forest, primary buttons */
+  --color-brand-700: #22574a;     /* hover, links (white on it 8.3) */
+  --color-brand-800: #12322a;
+  --color-brand-900: #0f2a22;
+  --color-brand-950: #0b1f19;
 
-  /* Accent: a single warm gold, used sparingly for highlights only */
+  /* Accent: muted terracotta. 500 for illustration fills only; 600 for urgent buttons and "needs you" (white on it 5.4). */
+  --color-terra-50: #f8ece6;
+  --color-terra-100: #f6e3da;
+  --color-terra-500: #b95d40;
+  --color-terra-600: #a9502f;
+  --color-terra-700: #933f25;
+  --color-sand-100: #f2ece3;
+  --color-sand-200: #e9e1d6;      /* warm sand, neutral chips */
+  --color-sand-700: #5c4a33;
+  /* Kept for the test-copy banner and older references. */
   --color-gold-400: #e2b04a;
   --color-gold-500: #c9952c;
 
-  /* Status */
-  --color-ok-50: #eaf6ee;
-  --color-ok-200: #b6dfc3;
-  --color-ok-500: #2e9a57;
-  --color-ok-700: #1b6a3a;
-  --color-warn-50: #fdf4e3;
-  --color-warn-200: #f0d59c;
-  --color-warn-500: #d99a1e;
-  --color-warn-700: #8a5806;
-  --color-warn-800: #6b4404;
-  --color-bad-50: #fcedeb;
-  --color-bad-200: #f2c2bb;
-  --color-bad-500: #d9503d;
-  --color-bad-600: #bb3a29;
-  --color-bad-700: #9b2e20;
-  --color-info-50: #edf2fc;
-  --color-info-100: #dae5f8;
-  --color-info-200: #b6cbef;
-  --color-info-500: #3d6fcf;
-  --color-info-700: #2b5297;
-  --color-info-800: #224175;
+  /* Status: tints sit close to the canvas, so meaning rides on text and icon, never tint alone. */
+  --color-ok-50: #e8efe4;
+  --color-ok-200: #c2d6bd;
+  --color-ok-500: #3f7d53;
+  --color-ok-700: #2e5a3a;        /* 6.2 on sage */
+  --color-warn-50: #f6eedc;
+  --color-warn-200: #e8d3a6;
+  --color-warn-500: #b7801f;
+  --color-warn-700: #7a4f0e;      /* 5.9 on its tint */
+  --color-warn-800: #5f3d0a;
+  --color-bad-50: #f8e9e3;
+  --color-bad-200: #ecc3b4;
+  --color-bad-500: #b95d40;
+  --color-bad-600: #a9502f;
+  --color-bad-700: #933f25;       /* 5.7 on its tint */
+  --color-info-50: #e8eff6;
+  --color-info-100: #dbe6f1;
+  --color-info-200: #b9cde2;
+  --color-info-500: #3e6e99;
+  --color-info-700: #2b527a;      /* 6.8 on its tint */
+  --color-info-800: #213f5e;
+  --color-plum-50: #efeaf1;
+  --color-plum-700: #5e4470;      /* cleaning and inspection, 6.8 on its tint */
 
-  /* Radius and depth */
-  /* Radius: three steps only. sm = chips and small controls, md = inputs and buttons, lg = cards and dialogs. */
+  /* Radius: 6 small, 10 controls, 14 panels, 20 sheets. */
   --radius-xs: 4px;
-  --radius-sm: 8px;
+  --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 14px;
+  --radius-xl: 20px;
   --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgba(16, 20, 26, 0.05), 0 0 0 1px rgba(16, 20, 26, 0.02);
-  --shadow-raise: 0 4px 14px -6px rgba(16, 20, 26, 0.12), 0 1px 2px rgba(16, 20, 26, 0.05);
-  --shadow-pop: 0 18px 40px -12px rgba(16, 20, 26, 0.28), 0 4px 10px rgba(16, 20, 26, 0.08);
+  /* Depth: panels are flat with a hairline; only sheets, popovers and raised map rooms cast shadow. */
+  --shadow-card: 0 0 0 1px rgba(36, 41, 35, 0.02);
+  --shadow-raise: 0 6px 18px -10px rgba(36, 41, 35, 0.18), 0 1px 2px rgba(36, 41, 35, 0.05);
+  --shadow-pop: 0 24px 48px -18px rgba(23, 61, 50, 0.32), 0 4px 10px rgba(36, 41, 35, 0.06);
 
+  /* Motion: three durations, one curve. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 280ms;
 }
 
 @layer base {
@@ -97,10 +121,17 @@
     text-rendering: optimizeLegibility;
   }
   h1, h2, h3 {
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
   }
   ::selection {
     background: var(--color-brand-100);
+  }
+  /* Display serif: titles and room names only. Never for money (no ₹ sign, figures don't line up). */
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    font-feature-settings: normal;
   }
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
@@ -142,9 +173,9 @@
   to { opacity: 1; transform: none; }
 }
 .animate-fade-in { animation: ah-fade-in 200ms var(--ease-out) both; }
-.animate-rise { animation: ah-rise 260ms var(--ease-out) both; }
-.animate-overlay-in { animation: ah-overlay-in 140ms ease-out both; }
-.animate-sheet-in { animation: ah-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-rise { animation: ah-rise 280ms var(--ease-out) backwards; } /* backwards, not both: a kept transform would trap position:fixed children */
+.animate-overlay-in { animation: ah-overlay-in 120ms ease-out both; }
+.animate-sheet-in { animation: ah-sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in, .animate-rise, .animate-overlay-in, .animate-sheet-in { animation: none; }

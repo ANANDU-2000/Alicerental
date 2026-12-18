@@ -1,0 +1,57 @@
+name: Browser tests
+
+# Runs the Playwright workflows, permission, accessibility and layout checks against a
+# throwaway demo copy with its own Postgres. Never touches the live database.
+on:
+  push:
+    branches: [design/**, feat/**]
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: alico_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/alico_test
+      DB_SCHEMA: e2e
+      DEMO_MODE: "1"
+      DEMO_SEED: sample
+      SETUP_TOKEN: ci-setup-token-not-secret-0001
+      E2E_BASE_URL: http://localhost:3100
+      MIGRATE_CONFIRM: alico_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: node scripts/migrate.mjs --apply --yes
+      - run: npm run build
+      - name: Start the demo copy
+        run: |
+          npx next start -p 3100 > /tmp/next.log 2>&1 &
+          npx --yes wait-on@8 -t 60000 http://localhost:3100/api/health
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+      - if: failure()
+        run: tail -100 /tmp/next.log

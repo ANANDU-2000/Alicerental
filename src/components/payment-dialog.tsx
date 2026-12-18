@@ -36,6 +36,7 @@ export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved 
   const [verified, setVerified] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ref] = useState(newRef);
   const paise = toPaise(amount);
@@ -44,9 +45,13 @@ export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved 
   const mustVerify = method === "cash" || kind === "refund";
 
   const save = async () => {
-    if (!paise || paise <= 0) return setError("Enter the amount");
-    if (kind === "refund" && paise > paid) return setError(`A refund can't be more than the ${formatINR(paid)} received`);
-    if (kind !== "refund" && paise > openDue) return setError(openDue === 0 ? "Nothing more is due on this booking. Change the bill first if the guest owes more." : `Only ${formatINR(openDue)} is still due. Enter that amount, or change the bill first if the guest owes more.`);
+    // Amount problems show under the amount; the rest above the form.
+    const amtErr = !paise || paise <= 0 ? "Enter the amount"
+      : kind === "refund" && paise > paid ? `A refund can't be more than the ${formatINR(paid)} received`
+      : kind !== "refund" && paise > openDue ? (openDue === 0 ? "Nothing more is due on this booking. Change the bill first if the guest owes more." : `Only ${formatINR(openDue)} is still due. Enter that amount, or change the bill first if the guest owes more.`)
+      : null;
+    setAmountError(amtErr);
+    if (amtErr || !paise) { setError(null); document.getElementById("pay-amt")?.focus(); return; }
     if (mustVerify && !verified) return setError(kind === "refund" ? "Confirm the refund was paid to the guest" : "Confirm the cash is in hand");
     setBusy(true);
     setError(null);
@@ -99,7 +104,7 @@ export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved 
           <Field label="Type">
             <Segmented ariaLabel="Payment type" className="w-full" value={kind} onChange={(k) => { setKind(k); setVerified(false); setError(null); }} options={kinds} />
           </Field>
-          <Field label="Amount" htmlFor="pay-amt" required>
+          <Field label="Amount" htmlFor="pay-amt" required error={amountError ?? undefined}>
             <MoneyInput id="pay-amt" value={amount} onChange={setAmount} autoFocus />
           </Field>
           <Field label={kind === "refund" ? "Paid back by" : "Paid by"}>

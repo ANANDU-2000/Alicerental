@@ -134,7 +134,7 @@ function PrintInner({ id }: { id: string }) {
               href={waLink(d.guestPhone, d.shareText)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas"
+              className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas"
               onClick={async (e) => {
                 if (needsNumber) {
                   e.preventDefault();
@@ -178,7 +178,7 @@ function DocBlock({ b, size }: { b: Block; size: PaperSize }) {
       // eslint-disable-next-line @next/next/no-img-element
       return <img src={`/api/files/${b.fileId}`} alt="" className={cn("mx-auto mb-0.5 object-contain", thermal ? "max-h-12 max-w-[50%] grayscale" : "max-h-16 max-w-[40%]")} />;
     case "brand":
-      return <p className={cn("text-center font-bold leading-tight", thermal ? "text-[1.4em]" : "text-[1.7em] tracking-wide")}>{b.text}</p>;
+      return <p className={cn("text-center leading-tight", thermal ? "text-[1.4em] font-bold" : "font-display text-[2.1em] tracking-[0.01em]")}>{b.text}</p>;
     case "center":
       return <p className={cn("text-center", b.small && "text-[0.9em]", b.strong && "font-bold")}>{b.text}</p>;
     case "title":

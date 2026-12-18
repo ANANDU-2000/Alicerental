@@ -120,6 +120,8 @@ function ExpensesInner() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="space-y-5 lg:col-span-3">
+            {/* Phones see the total before the list; the side column with it comes after the list there */}
+            <div className="lg:hidden"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div>
             <Card>
               <CardHeader icon={<Receipt />} title={deleted ? "Deleted expenses" : "Expenses"} subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.items.length ? (
@@ -134,17 +136,25 @@ function ExpensesInner() {
             </Card>
           </div>
           <div className="space-y-5 lg:col-span-2">
-            <Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} />
+            <div className="hidden lg:block"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div>
             <Card>
               <CardHeader icon={<Tags />} title="By category" />
               {d.byCategory.length ? (
-                <ul className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
-                  {d.byCategory.map((c) => (
-                    <li key={c.category} className="flex justify-between gap-3">
-                      <span className="text-ink-2">{CATEGORY_LABEL[c.category] ?? c.category}</span>
-                      <span className="tabular font-medium">{formatINR(c.total)}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
+                  {d.byCategory.map((c) => {
+                    const max = Math.max(...d.byCategory.map((x) => x.total), 1);
+                    return (
+                      <li key={c.category}>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-ink-2">{CATEGORY_LABEL[c.category] ?? c.category}</span>
+                          <span className="tabular font-medium">{formatINR(c.total)}</span>
+                        </div>
+                        <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken">
+                          <div className="h-full rounded-full bg-terra-500/80" style={{ width: `${(c.total / max) * 100}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">Nothing yet.</p>}
             </Card>
@@ -199,13 +209,13 @@ function ExpenseItem({ e, onEdit, onRemove }: { e: Expense; onEdit: () => void; 
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <span className="tabular font-semibold">{formatINR(e.amount_paise)}</span>
-        <span className="flex items-center gap-3">
+        <span className="-mr-2 flex items-center gap-0.5">
           {e.receipt_file ? (
-            <a href={`/api/files/${e.receipt_file}`} target="_blank" rel="noopener" className="text-ink-3 hover:text-ink" aria-label="Open receipt" title="Receipt"><Paperclip className="h-4 w-4" /></a>
+            <a href={`/api/files/${e.receipt_file}`} target="_blank" rel="noopener" className="flex h-10 w-10 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-sand-100 lg:h-8 lg:w-8 hover:text-ink" aria-label="Open receipt" title="Receipt"><Paperclip className="h-4 w-4" /></a>
           ) : null}
-          {!e.deleted_at && canEdit ? <button onClick={onEdit} className="text-ink-3 hover:text-ink" aria-label={`Edit ${e.title}`}><Pencil className="h-4 w-4" /></button> : null}
-          {!e.deleted_at && canDelete ? <button onClick={onRemove} className="text-ink-3 hover:text-bad-700" aria-label={`Delete ${e.title}`}><Trash2 className="h-4 w-4" /></button> : null}
-          {e.deleted_at && canEdit ? <button onClick={onRemove} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700" aria-label={`Restore ${e.title}`}><RotateCcw className="h-3.5 w-3.5" /> Restore</button> : null}
+          {!e.deleted_at && canEdit ? <button onClick={onEdit} className="flex h-10 w-10 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-sand-100 lg:h-8 lg:w-8 hover:text-ink" aria-label={`Edit ${e.title}`}><Pencil className="h-4 w-4" /></button> : null}
+          {!e.deleted_at && canDelete ? <button onClick={onRemove} className="flex h-10 w-10 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-sand-100 lg:h-8 lg:w-8 hover:text-bad-700" aria-label={`Delete ${e.title}`}><Trash2 className="h-4 w-4" /></button> : null}
+          {e.deleted_at && canEdit ? <button onClick={onRemove} className="inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 lg:h-8" aria-label={`Restore ${e.title}`}><RotateCcw className="h-3.5 w-3.5" /> Restore</button> : null}
         </span>
       </div>
     </li>
@@ -220,6 +230,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
   const [spentOn, setSpentOn] = useState(e?.spent_on ?? todayIST());
   const [method, setMethod] = useState<Expense["method"]>(e?.method ?? "cash");
   const [notes, setNotes] = useState(e?.notes ?? "");
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<string | null>(e?.receipt_file ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,9 +256,14 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
 
   const save = async () => {
     const paise = toPaise(amount);
-    if (!title.trim()) return setError("Enter what the expense was for");
-    if (!paise || paise <= 0) return setError("Enter the amount");
-    if (spentOn > todayIST()) return setError("The date can't be in the future");
+    // Problems show under the field they belong to, and the first one gets the focus.
+    const fe: Record<string, string> = {};
+    if (!title.trim()) fe.title = "Enter what the expense was for";
+    if (!paise || paise <= 0) fe.amount = "Enter the amount";
+    if (spentOn > todayIST()) fe.date = "The date can't be in the future";
+    setFieldErr(fe);
+    const first = Object.keys(fe)[0];
+    if (first || !paise) return document.getElementById({ title: "ex-title", amount: "ex-amt", date: "ex-date" }[first ?? "amount"]!)?.focus();
     setBusy(true);
     setError(null);
     const body = { title: title.trim(), category, amountPaise: paise, spentOn, method, notes: notes.trim() || null, receiptFile: receipt };
@@ -288,12 +304,12 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         {offlineNew ? <p className="rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-700">You&apos;re offline. This expense is kept on this device and added when you&apos;re back online. Attach a receipt after it syncs.</p> : null}
         {e && !online ? <p className="rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-700">You&apos;re offline. Changes to a saved expense need a connection.</p> : null}
-        <Field label="What for" htmlFor="ex-title" required>
+        <Field label="What for" htmlFor="ex-title" required error={fieldErr.title}>
           <Input id="ex-title" value={title} onChange={(x) => setTitle(x.target.value)} maxLength={120} placeholder="Electricity bill, cleaning supplies…" autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount" htmlFor="ex-amt" required><MoneyInput id="ex-amt" value={amount} onChange={setAmount} /></Field>
-          <Field label="Date" htmlFor="ex-date" required><Input id="ex-date" type="date" max={todayIST()} value={spentOn} onChange={(x) => setSpentOn(x.target.value)} /></Field>
+          <Field label="Amount" htmlFor="ex-amt" required error={fieldErr.amount}><MoneyInput id="ex-amt" value={amount} onChange={setAmount} /></Field>
+          <Field label="Date" htmlFor="ex-date" required error={fieldErr.date}><Input id="ex-date" type="date" max={todayIST()} value={spentOn} onChange={(x) => setSpentOn(x.target.value)} /></Field>
         </div>
         <Field label="Category" htmlFor="ex-cat">
           <Select id="ex-cat" value={category} onChange={(x) => setCategory(x.target.value)}>
