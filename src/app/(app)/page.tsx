@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Skeleton, ErrorNote, useToast, cn } from "@/components/ui";
 import { dueOf, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
-import { useCan } from "@/components/shell";
+import { useCan, useUser } from "@/components/shell";
 import { useSheets } from "@/components/front-desk/context";
 import { ROOM_TONE, LEGEND } from "@/components/front-desk/tones";
 import { ICheckIn, ICheckOut, IClean, IChevron } from "@/components/icons";
@@ -91,6 +91,8 @@ export default function TodayPage() {
       </header>
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
+
+      {map.q.data && map.rooms.length === 0 ? <FirstRun /> : null}
 
       {/* The four numbers reception asks first, and the money in one corner */}
       <section aria-label="At a glance" className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line pb-5">
@@ -376,5 +378,32 @@ function WhatsAppIcon() {
     <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden fill="currentColor">
       <path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.2a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.7zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z" />
     </svg>
+  );
+}
+
+/** Shown when the property has no rooms yet, right after first-time setup. */
+function FirstRun() {
+  const isOwner = useUser()?.role === "owner";
+  const steps = [
+    { n: 1, t: "Add your rooms", s: "Room number, floor and AC / Non-AC price for each room.", href: "/rooms", cta: "Add rooms" },
+    { n: 2, t: "Set your details and UPI", s: "Property name, phone, check-in times and your UPI ID for bills.", href: "/settings", cta: "Open settings" },
+    { n: 3, t: "Add your staff", s: "Reception and housekeeping logins, each with their own password.", href: "/staff", cta: "Add staff" },
+  ];
+  return (
+    <section aria-label="Getting started" className="rounded-card border border-line bg-surface p-5 shadow-card">
+      <h2 className="text-card text-ink">Welcome to Alico Haven</h2>
+      {isOwner ? (
+        <ol className="mt-4 grid gap-3 md:grid-cols-3">
+          {steps.map((x) => (
+            <li key={x.n} className="flex flex-col rounded-lg bg-raised p-4">
+              <span className="text-meta font-semibold text-ink-3">Step {x.n}</span>
+              <span className="mt-1 text-body font-semibold text-ink">{x.t}</span>
+              <span className="mt-1 flex-1 text-meta text-ink-2">{x.s}</span>
+              <Link href={x.href} className="press mt-3 inline-flex h-9 w-fit items-center rounded-md bg-brand-600 px-3 text-button text-white hover:bg-brand-700">{x.cta}</Link>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="mt-1 text-meta text-ink-2">The owner hasn&apos;t added any rooms yet.</p>}
+    </section>
   );
 }
