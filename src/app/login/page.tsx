@@ -35,7 +35,7 @@ function LoginForm() {
       await api("/api/auth/login", { method: "POST", body: { username: u, password: p } });
       // Start every sign-in from live data: a copy saved under an earlier session can be out of date.
       await idb.clear("cache");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      router.replace(safeNext(next));
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -94,4 +94,15 @@ export default function LoginPage() {
       </Suspense>
     </AuthFrame>
   );
+}
+
+/** Only same-site paths: "/x" is fine; "//host", "/\host" and anything with a scheme are not. */
+function safeNext(next: string | null) {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
+  try {
+    const u = new URL(next, "https://alico.invalid");
+    return u.host === "alico.invalid" ? u.pathname + u.search + u.hash : "/";
+  } catch {
+    return "/";
+  }
 }
