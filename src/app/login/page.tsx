@@ -82,6 +82,7 @@ function LoginForm() {
         <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </Field>
       <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password}>Sign in</Button>
+      <p className="text-center text-xs text-ink-3">Forgot your password? Ask the owner to reset it.</p>
     </form>
   );
 }
