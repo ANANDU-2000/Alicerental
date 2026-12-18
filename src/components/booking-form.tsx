@@ -104,6 +104,7 @@ export function BookingForm({
   onSaveDraft,
   serverError,
   busy,
+  walkIn,
 }: {
   mode: "new" | "edit";
   initial: BookingFormValues;
@@ -114,6 +115,8 @@ export function BookingForm({
   onSaveDraft?: (p: BookingPayload) => void;
   serverError: string | null;
   busy: boolean;
+  /** Opened from Walk-in: start with "check the guest in now" ticked. */
+  walkIn?: boolean;
 }) {
   const online = useOnline();
   const canPrice = useCan("pricing", "edit");
@@ -127,7 +130,7 @@ export function BookingForm({
   const [rateTouched, setRateTouched] = useState(false);
   const initialKey = `${initial.roomId}-${initial.ac}`;
   const [adv, setAdv] = useState({ on: false, amount: "", method: "cash" as "cash" | "upi" | "bank" | "other", reference: "", verified: false });
-  const [checkInNow, setCheckInNow] = useState(false);
+  const [checkInNow, setCheckInNow] = useState(!!walkIn);
   const [review, setReview] = useState<BookingPayload | null>(null);
   const settings = useApi<Settings>("/api/settings");
   const stay = settings.data?.stay;

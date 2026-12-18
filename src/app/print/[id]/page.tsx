@@ -37,7 +37,9 @@ function PrintInner({ id }: { id: string }) {
   const toast = useToast();
   const type = (["bill", "receipt", "invoice"].includes(params.get("type") ?? "") ? params.get("type") : "bill") as DocType;
   const payment = params.get("payment");
-  const [size, setSize] = useState<PaperSize>(DEFAULT_SIZE[type]);
+  // ?size= (from Quick bill's Print 80 mm / 58 mm buttons) wins over the size last used on this device.
+  const askedSize = SIZES.find((x) => x.value === params.get("size"))?.value;
+  const [size, setSize] = useState<PaperSize>(askedSize ?? DEFAULT_SIZE[type]);
   const me = useApi<{ user: SessionUser }>("/api/auth/me");
   const docUrl = `/api/bookings/${id}/document?type=${type}${payment ? `&payment=${payment}` : ""}`;
   const doc = useApi<DocModel>(docUrl);
@@ -46,9 +48,10 @@ function PrintInner({ id }: { id: string }) {
   const [reissue, setReissue] = useState(false);
 
   useEffect(() => {
+    if (askedSize) return;
     const saved = localStorage.getItem(`ah:paper:${type}`) as PaperSize | null;
     if (saved && SIZES.some((s) => s.value === saved)) setSize(saved);
-  }, [type]);
+  }, [type, askedSize]);
   const pickSize = (s: PaperSize) => {
     setSize(s);
     localStorage.setItem(`ah:paper:${type}`, s);
