@@ -37,7 +37,7 @@ const [m1] = await money(src); const [m2] = await money(dst);
 assert.deepEqual(m2, m1);
 console.log(`  ✓ booking totals and payment totals match`);
 // The restored database still enforces the overlap rule.
-const [b] = await dst`select room_id, check_in, check_out from bookings where status <> 'cancelled' limit 1`;
+const [b] = await dst`select room_id, check_in, check_out from bookings where status in ('confirmed', 'checked_in') limit 1`;
 await assert.rejects(dst`insert into bookings (room_id, ac, guest_name, check_in, check_out, billing_mode, rate_paise, units, room_charge_paise, total_paise) values (${b.room_id}, true, 'Overlap', ${b.check_in}, ${b.check_out}, 'nights', 1, 1, 1, 1)`);
 console.log("  ✓ restored database still refuses an overlapping booking");
 await src.end(); await dst.end();
