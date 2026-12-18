@@ -290,7 +290,7 @@ function Backup() {
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
         <p className="text-ink-2">The database host keeps its own restore history. For a copy you hold yourself, download a backup file regularly, for example every week, and keep it somewhere safe.</p>
         <p className="text-ink-3">The file includes guest names and phone numbers, so store it privately.</p>
-        <a href="/api/backup" className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
+        <a href="/api/backup" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 font-medium shadow-sm hover:bg-canvas">
           <Download className="h-4 w-4" /> Download backup
         </a>
       </div>

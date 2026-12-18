@@ -73,7 +73,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-4 gap-2 border-t border-line p-4 sm:grid-cols-7 sm:gap-2.5 sm:px-5">
               {d.rooms.list.map((r) => (
                 <Link key={r.id} href="/rooms" className={cn("relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface px-2.5 pt-3 pb-2.5 transition-[border-color,box-shadow] before:absolute before:inset-x-0 before:top-0 before:h-1 hover:border-line-2 hover:shadow-[var(--shadow-raise)]", STATE_STYLE[r.state])} title={`${STATE_LABEL[r.state]} · ${CLEAN_LABEL[r.cleaning_status]}`}>
-                  <span className="tabular text-lg font-bold leading-none text-ink">{r.number}</span>
+                  <span className="tabular text-lg font-semibold leading-none text-ink">{r.number}</span>
                   <span className="mt-1.5 truncate text-tiny font-semibold leading-none">{STATE_LABEL[r.state]}</span>
                   <span className={cn("mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-medium leading-none", r.cleaning_status === "ready" ? "text-ink-3" : "text-warn-700")}>
                     <Sparkles className="h-3 w-3" aria-hidden />{r.cleaning_status === "ready" ? "Ready" : r.cleaning_status === "in_progress" ? "Cleaning" : "To clean"}

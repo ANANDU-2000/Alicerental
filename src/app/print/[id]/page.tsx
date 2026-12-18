@@ -134,7 +134,7 @@ function PrintInner({ id }: { id: string }) {
               href={waLink(d.guestPhone, d.shareText)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas"
+              className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-lg border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas"
               onClick={async (e) => {
                 if (needsNumber) {
                   e.preventDefault();

@@ -380,7 +380,7 @@ function ExportCard({ defaultFrom, defaultTo }: { defaultFrom: string; defaultTo
         <Field label="To" htmlFor="ex-to"><Input id="ex-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <a
           href={`/api/reports/export?type=${type}&from=${from}&to=${to}`}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700"
+          className="inline-flex h-11 lg:h-9 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700"
         >
           <Download className="h-4 w-4" /> Download CSV
         </a>

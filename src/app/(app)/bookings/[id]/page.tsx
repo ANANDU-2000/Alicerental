@@ -154,7 +154,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <LinkButton href={`/print/${b.id}?type=invoice`}><Building2 className="h-4 w-4" /> Invoice</LinkButton>
         ) : null}
         {waConfirm && b.status !== "cancelled" ? (
-          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </a>
         ) : null}
@@ -326,7 +326,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
 function LinkButton({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+    <Link href={href} className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
       {children}
     </Link>
   );
@@ -388,7 +388,7 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>Done</Button>
-            <Link href={`/print/${b.id}?type=bill`} className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+            <Link href={`/print/${b.id}?type=bill`} className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
               <Printer className="h-4 w-4" /> Print final bill
             </Link>
           </>

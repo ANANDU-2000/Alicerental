@@ -62,7 +62,7 @@ function LoginForm() {
             {demo.map((a) => (
               <li key={a.username}>
                 <button type="button" disabled={busy} className="group flex w-full items-center gap-3 rounded-md border border-transparent bg-surface px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(16,20,26,0.05)] transition-[border-color,transform] hover:border-brand-200 active:scale-[0.99] disabled:opacity-60" onClick={() => { setUsername(a.username); void signIn(a.username, a.password); }}>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{a.name.replace(/^Demo\s+/, "").slice(0, 2).toUpperCase()}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{a.name.replace(/^Demo\s+/, "").slice(0, 2).toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-ink">{a.name}</span>
                     <span className="block truncate text-xs text-ink-3">{a.username}</span>

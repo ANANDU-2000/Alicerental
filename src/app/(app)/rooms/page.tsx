@@ -120,7 +120,7 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
   return (
     <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-[var(--shadow-raise)]">
       <div className="flex items-start gap-3 p-4 pb-3">
-        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-bold", ROOM_TILE[state.tone])} aria-hidden>
+        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-semibold", ROOM_TILE[state.tone])} aria-hidden>
           <span className="text-tiny font-semibold uppercase tracking-wide opacity-70">Room</span>
           <span className="tabular text-lg leading-5">{r.number}</span>
         </span>
@@ -133,8 +133,8 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
         </div>
       </div>
       <dl className="mx-4 grid grid-cols-2 overflow-hidden rounded-md border border-line text-center">
-        <div className="px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
-        <div className="border-l border-line px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
+        <div className="px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-semibold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
+        <div className="border-l border-line px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-semibold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
       </dl>
       <div className="mt-3 min-h-[44px] flex-1 px-4 text-sm">
         {occ ? (
@@ -327,7 +327,7 @@ function Photos({ room }: { room: RoomView }) {
         ))}
       </div>
       {room.photos.length < 4 ? (
-        <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
+        <label className="flex h-11 cursor-pointer items-center lg:h-9 justify-center gap-2 rounded-md border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
           <ImagePlus className="h-4 w-4" /> {busy ? "Uploading…" : "Add photo (JPEG, PNG or WebP, up to 2 MB)"}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
         </label>

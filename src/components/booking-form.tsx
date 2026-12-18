@@ -86,7 +86,7 @@ export function emptyValues(from?: string | null, roomId?: number | null): Booki
 
 function Stepper({ id, value, onChange, min, max, label }: { id: string; value: number; onChange: (v: number) => void; min: number; max: number; label: string }) {
   return (
-    <div className="flex h-11 items-center rounded-md border border-line-2 bg-surface shadow-sm" id={id}>
+    <div className="flex h-11 items-center rounded-md border border-line-control bg-surface lg:h-9" id={id}>
       <button type="button" className="flex h-full w-11 items-center justify-center text-ink-2 disabled:opacity-40" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Fewer ${label}`}><Minus className="h-4 w-4" /></button>
       <span className="tabular flex-1 text-center font-medium" aria-live="polite">{value}</span>
       <button type="button" className="flex h-full w-11 items-center justify-center text-ink-2 disabled:opacity-40" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`More ${label}`}><Plus className="h-4 w-4" /></button>
