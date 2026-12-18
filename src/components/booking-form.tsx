@@ -230,12 +230,12 @@ export function BookingForm({
 
   return (
     <>
-      <form onSubmit={submit} noValidate className="grid gap-5 lg:grid-cols-[1fr_330px] lg:items-start">
+      <form onSubmit={submit} noValidate className="grid gap-5 pb-16 lg:grid-cols-[1fr_340px] lg:items-start lg:pb-0">
         <div className="space-y-5">
           {serverError ? <ErrorNote>{serverError}</ErrorNote> : null}
 
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-card">1. Dates</h2>
+            <h2 className="mb-4 flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">1</span><span className="text-card text-ink">Dates</span></h2>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Check-in" htmlFor="f-checkIn" required error={errors.checkIn}>
                 <Input id="f-checkIn" type="date" value={v.checkIn} disabled={lockCheckIn} onChange={(e) => setCheckIn(e.target.value)} aria-invalid={!!errors.checkIn} />
@@ -254,7 +254,7 @@ export function BookingForm({
 
           <Card className="p-4 sm:p-5" id="f-roomId">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-card">2. Room</h2>
+              <h2 className="flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">2</span><span className="text-card text-ink">Room</span></h2>
               {avail.loading && rooms ? <Spinner className="h-4 w-4" /> : null}
             </div>
             <Field label="AC or Non-AC" className="mb-4">
@@ -311,7 +311,7 @@ export function BookingForm({
           </Card>
 
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-card">3. Guest</h2>
+            <h2 className="mb-4 flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">3</span><span className="text-card text-ink">Guest</span></h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Guest name" htmlFor="f-guestName" required error={errors.guestName} className="sm:col-span-2">
                 <Input id="f-guestName" autoComplete="off" value={v.guestName} onChange={(e) => set("guestName", e.target.value)} maxLength={100} aria-invalid={!!errors.guestName} />
@@ -361,7 +361,7 @@ export function BookingForm({
 
           {mode === "new" ? (
             <Card className="space-y-4 p-4 sm:p-5">
-              <h2 className="text-card">4. Payment and check-in</h2>
+              <h2 className="flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">4</span><span className="text-card text-ink">Payment and check-in</span></h2>
               {canPay ? (
                 <>
                   <Checkbox id="adv-on" checked={adv.on && online} onChange={(on) => setAdv((a) => ({ ...a, on }))} label="Record an advance payment" description={online ? "UPI and bank payments you haven't seen arrive yet are saved as waiting for verification." : "Payments can't be recorded offline. Record the advance after the booking syncs."} />
@@ -389,9 +389,9 @@ export function BookingForm({
           ) : null}
         </div>
 
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-24">
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-card">Charges</h2>
+            <h2 className="mb-4 text-overline uppercase tracking-[0.08em] text-ink-3">Price summary</h2>
             <Field
               label={`Price per ${unitWord}${v.ac ? " (AC)" : " (Non-AC)"}`}
               htmlFor="f-rate"
@@ -421,7 +421,7 @@ export function BookingForm({
               {quote?.guestCharge ? <div className="flex justify-between gap-3"><dt className="text-ink-3">Extra adult × {quote.extraGuests}</dt><dd className="tabular">{formatINR(quote.guestCharge)}</dd></div> : null}
               {quote?.extra ? <div className="flex justify-between"><dt className="text-ink-3">Additional</dt><dd className="tabular">{formatINR(quote.extra)}</dd></div> : null}
               {quote?.discount ? <div className="flex justify-between"><dt className="text-ink-3">Discount</dt><dd className="tabular">− {formatINR(quote.discount)}</dd></div> : null}
-              <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular">{quote ? formatINR(quote.total) : "—"}</dd></div>
+              <div className="flex items-baseline justify-between border-t border-line pt-3"><dt className="text-body font-semibold">Total</dt><dd className="tabular text-figure tracking-[-0.02em]">{quote ? formatINR(quote.total) : "—"}</dd></div>
               {mode === "new" && adv.on && toPaise(adv.amount) ? (
                 <div className="flex justify-between text-ink-2"><dt>Balance after advance</dt><dd className="tabular">{quote ? formatINR(quote.total - (toPaise(adv.amount) ?? 0)) : "—"}</dd></div>
               ) : null}
@@ -442,6 +442,16 @@ export function BookingForm({
             </div>
           </Card>
         </div>
+        {/* Phone: the total and the main button stay in reach above the tab bar */}
+        {online ? (
+          <div className="no-print fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-md lg:hidden">
+            <div className="min-w-0">
+              <p className="text-xs text-ink-3">Total</p>
+              <p className="tabular text-lg font-semibold leading-6 text-ink">{quote ? formatINR(quote.total) : "—"}</p>
+            </div>
+            <Button type="submit" loading={busy}>{mode === "new" ? "Review booking" : submitLabel}</Button>
+          </div>
+        ) : null}
       </form>
 
       {review ? (

@@ -97,7 +97,7 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
       push(secondary, canSeeBookings && { key: "open", label: "Open booking", href: bookingHref });
       break;
     case "due_out":
-      push(primary, canSeeBookings && { key: "out", label: "Check out", href: bookingHref, icon: ICONS.checkOut });
+      push(primary, canSeeBookings && { key: "out", label: "Check out", href: occ ? `${bookingHref}?action=checkout` : bookingHref, icon: ICONS.checkOut });
       push(secondary, canPay && !!detail.data && { key: "pay", label: "Record payment", run: () => setPaying(true) });
       break;
     case "needs_cleaning":
