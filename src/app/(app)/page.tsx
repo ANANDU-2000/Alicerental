@@ -124,7 +124,7 @@ export default function TodayPage() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* 2. Arrivals and departures: on phones these come first */}
-        <div className="order-1 space-y-5 xl:order-2">
+        <div className="order-1 min-w-0 space-y-5 xl:order-2">
           {canSeeBookings ? (
             <>
               <Movement
@@ -239,10 +239,10 @@ type MoveRow = { b: BookingListItem; time: string; warn: string | null; action?:
 
 function Movement({ id, title, icon: Icon, rows, done, empty, loading, showMoney }: { id?: string; title: string; icon: React.ComponentType<{ className?: string }>; rows: MoveRow[]; done: number; empty: string; loading: boolean; showMoney: boolean }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-lg border border-line bg-surface" aria-label={title}>
-      <div className="flex items-center justify-between px-4 pb-1 pt-3">
-        <h2 className="flex items-center gap-2 text-meta font-semibold text-ink"><Icon className="h-4 w-4 text-ink-3" />{title}<span className="tabular text-ink-3">{rows.length + done}</span></h2>
-        <span className="text-xs text-ink-3">{done ? `${done} done · ${rows.length} to go` : rows.length ? `${rows.length} to go` : ""}</span>
+    <section id={id} className="min-w-0 scroll-mt-20 rounded-lg border border-line bg-surface" aria-label={title}>
+      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
+        <h2 className="flex min-w-0 items-center gap-2 text-meta font-semibold text-ink"><Icon className="h-4 w-4 text-ink-3" />{title}<span className="tabular text-ink-3">{rows.length + done}</span></h2>
+        <span className="shrink-0 text-xs text-ink-3">{done ? `${done} done · ${rows.length} to go` : rows.length ? `${rows.length} to go` : ""}</span>
       </div>
       {loading ? <div className="p-4"><Skeleton className="h-16" /></div> : rows.length ? (
         <ul className="divide-y divide-line">
@@ -311,10 +311,10 @@ function RoomRack({ rooms, states, today, stays, loading, floorsConfirmed, showM
                     : r.next_arrival ? `Next: ${r.next_arrival.guest_name}, ${short(r.next_arrival.check_in)}` : st === "out_of_service" ? (r.maintenance_note || "Out of service") : "No booking ahead";
                   return (
                     <li key={r.id}>
-                      <button onClick={() => onOpen(r.id)} aria-label={`Room ${r.number}, ${ROOM_STATE[st].label}${guest ? `, ${guest}` : ""}`} className="group relative flex h-full w-full flex-col overflow-hidden rounded-md border border-line bg-canvas/40 py-2 pl-3.5 pr-2.5 text-left transition-colors hover:border-line-control hover:bg-surface">
+                      <button onClick={() => onOpen(r.id)} className="group relative flex h-full w-full flex-col overflow-hidden rounded-md border border-line bg-canvas/40 py-2 pl-3.5 pr-2.5 text-left transition-colors hover:border-line-control hover:bg-surface">
                         <span className={cn("absolute inset-y-0 left-0 w-1", STRIPE[st])} aria-hidden />
                         <span className="flex items-center justify-between gap-2">
-                          <span className="font-display text-[1.5rem] leading-7 text-ink">{r.number}</span>
+                          <span className="font-display text-[1.5rem] leading-7 text-ink"><span className="sr-only">Room </span>{r.number}</span>
                           <span className={cn("inline-flex h-5 items-center gap-1 rounded-full px-2 text-tiny font-semibold", STATE_BADGE[st])}><Icon className="h-3 w-3" aria-hidden />{ROOM_STATE[st].short}</span>
                         </span>
                         <span className="mt-0.5 truncate text-meta font-semibold text-ink">{guest ?? (st === "ready" ? "Free" : st === "out_of_service" ? "Closed" : "Empty")}</span>
@@ -356,9 +356,9 @@ function NextDays({ today, total }: { today: string; total: number }) {
             const free = Math.max(0, total - taken);
             return (
               <li key={day}>
-                <Link href={`/bookings/new?from=${day}`} className={cn("flex flex-col items-center rounded-md border py-1.5 transition-colors hover:border-line-control", free === 0 ? "border-bad-200 bg-bad-50" : "border-line")} aria-label={`${formatDate(day, { weekday: "long", day: "numeric", month: "short" })}: ${free} of ${total} rooms free`}>
+                <Link href={`/bookings/new?from=${day}`} className={cn("flex flex-col items-center rounded-md border py-1.5 transition-colors hover:border-line-control", free === 0 ? "border-bad-200 bg-bad-50" : "border-line")}>
                   <span className="text-tiny uppercase tracking-[0.06em] text-ink-3">{formatDate(day, { weekday: "short" })} {formatDate(day, { day: "numeric" })}</span>
-                  <span className={cn("tabular text-body font-semibold", free === 0 ? "text-bad-700" : "text-ink")}>{free}</span>
+                  <span className={cn("tabular text-body font-semibold", free === 0 ? "text-bad-700" : "text-ink")}>{free}<span className="sr-only"> of {total} rooms free</span></span>
                 </Link>
               </li>
             );
