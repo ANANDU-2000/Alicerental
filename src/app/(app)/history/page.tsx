@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, ChevronDown, ScrollText } from "lucide-react";
 import { Card, PageHeader, Input, Field, Select, Skeleton, ErrorNote, EmptyState, Button, Segmented, cn } from "@/components/ui";
@@ -9,7 +9,7 @@ import { BookingRow, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
 import { useApi } from "@/lib/client/api";
-import { formatDateTime } from "@/lib/time";
+import { dateIST, formatDate, formatDateTime, todayIST } from "@/lib/time";
 import type { RoomView } from "@/app/api/rooms/route";
 
 function useDebounced(v: string) {
@@ -200,10 +200,18 @@ function ActivityLog() {
           <>
             <p className="border-b border-line px-4 py-2.5 text-xs text-ink-3 sm:px-5">{items.length === 300 ? "Showing the latest 300 entries. Narrow the filters to see older ones." : `${items.length} entr${items.length === 1 ? "y" : "ies"}`} · The log can't be edited or deleted.</p>
             <ul className="divide-y divide-line">
-              {items.map((a) => {
+              {items.map((a, i) => {
                 const hasDiff = !!(a.before || a.after);
+                const day = dateIST(a.at);
+                const newDay = i === 0 || dateIST(items[i - 1].at) !== day;
                 return (
-                  <li key={a.id} className="px-4 py-3 text-sm sm:px-5">
+                  <Fragment key={a.id}>
+                  {newDay ? (
+                    <li className="bg-raised px-4 pb-1.5 pt-3 sm:px-5">
+                      <p className="font-display text-[1.125rem] leading-6 text-ink">{day === todayIST() ? "Today" : formatDate(day, { weekday: "long", day: "numeric", month: "long" })}</p>
+                    </li>
+                  ) : null}
+                  <li className="px-4 py-3 text-sm sm:px-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-ink">{a.booking_id ? <Link href={`/bookings/${a.booking_id}`} className="hover:underline">{a.detail}</Link> : a.detail}</p>
@@ -217,6 +225,7 @@ function ActivityLog() {
                     </div>
                     {open === a.id && hasDiff ? <DiffTable before={a.before} after={a.after} /> : null}
                   </li>
+                  </Fragment>
                 );
               })}
             </ul>

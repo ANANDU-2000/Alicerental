@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Pencil, Wrench, Plus, Sparkles, ImagePlus, Trash2, Archive } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Pencil, Wrench, Plus, Sparkles, ImagePlus, Trash2, Archive, LayoutGrid, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, Card, Badge, Button, Dialog, Field, Input, Select, MoneyInput, Textarea, PageHeader, Skeleton, ErrorNote, Notice, useToast, Segmented, Checkbox } from "@/components/ui";
 import { CleaningBadge, CLEAN_LABEL } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -11,9 +11,29 @@ import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR, rupees, toPaise } from "@/lib/money";
 import { formatDate, formatDateTime } from "@/lib/time";
 import type { RoomView } from "@/app/api/rooms/route";
-import type { Settings } from "@/lib/settings";
+import type { Settings, RoomLayout } from "@/lib/settings";
+import { roomState, needsAction, ROOM_STATE, type RoomStateKey } from "@/lib/room-state";
+import { RoomMap, type MapRoom } from "@/components/room-map/RoomMap";
+import { RoomPanel, RoomStateBadge } from "@/components/room-map/RoomPanel";
+import { effectiveLayout } from "@/components/room-map/geometry";
+import { roomAriaLabel } from "@/components/room-map/use-rooms";
 
 type Cleaning = RoomView["cleaning_status"];
+
+type View = "map" | "list";
+type FloorPick = "both" | "0" | "1";
+
+function useWide() {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1280px)");
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
 
 export default function RoomsPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -22,36 +42,143 @@ export default function RoomsPage() {
   const canEdit = useCan("rooms", "edit");
   const canCreateRoom = useCan("rooms", "create");
   const canPriceRooms = useCan("pricing", "edit");
+  const canLayout = useCan("settings", "edit");
   const canCreate = canCreateRoom && canPriceRooms;
   const [editing, setEditing] = useState<RoomView | null>(null);
   const [adding, setAdding] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const [view, setView] = useState<View>("map");
+  const [floorPick, setFloorPick] = useState<FloorPick>("both");
+  const [filter, setFilter] = useState<RoomStateKey | "all">("all");
+  const [selected, setSelected] = useState<number | null>(null);
+  const wide = useWide();
   const rooms = q.data?.rooms ?? [];
   const active = rooms.filter((r) => !r.archived);
+  const today = q.data?.today ?? "";
+  const states = useMemo(() => new Map(active.map((r) => [r.id, roomState(r, today)])), [active, today]);
+  const counts = useMemo(() => {
+    const c = new Map<RoomStateKey, number>();
+    states.forEach((k) => c.set(k, (c.get(k) ?? 0) + 1));
+    return c;
+  }, [states]);
+  const needYou = [...states.values()].filter(needsAction).length;
+  const layout = useMemo(() => effectiveLayout(active, settings.data?.layout), [active, settings.data?.layout]);
+  const floors = floorPick === "both" ? (wide ? [1, 0] : [0]) : [Number(floorPick)];
+  const effectivePick: FloorPick = floorPick === "both" && !wide ? "0" : floorPick;
+  const dimmed = useMemo(() => new Set(filter === "all" ? [] : active.filter((r) => states.get(r.id) !== filter).map((r) => r.id)), [filter, active, states]);
+  const selectedRoom = active.find((r) => r.id === selected) ?? null;
+
+  // Keys 1 to 9 select that room on the map; Escape closes the panel. Not while typing or in a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      if (e.key === "Escape") setSelected(null);
+      if (/^[1-9]$/.test(e.key)) {
+        const r = active.find((x) => Number(x.number) === Number(e.key));
+        if (r) { setSelected(r.id); setView("map"); if (!wide) setFloorPick(String(r.floor) as FloorPick); }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, wide]);
+
+  const mapRooms: MapRoom[] = active.map((r) => {
+    const k = states.get(r.id)!;
+    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: roomAriaLabel(r, k) };
+  });
+  const shownFloors = floors.filter((f) => active.some((r) => r.floor === f));
+  const floorLine = shownFloors.map((f) => {
+    const list = active.filter((r) => r.floor === f);
+    const n = list.filter((r) => needsAction(states.get(r.id)!)).length;
+    return `${f === 0 ? "Ground" : "First"} floor, ${list.length} room${list.length === 1 ? "" : "s"}${n ? `, ${n} need${n === 1 ? "s" : ""} you` : ""}`;
+  }).join(" · ");
 
   return (
     <div className="animate-rise">
       <PageHeader
         title="Rooms"
-        subtitle={q.data ? (() => { const n = active.filter((r) => r.cleaning_status !== "ready").length; return `${active.length} rooms · ${n} ${n === 1 ? "needs" : "need"} cleaning`; })() : "\u00a0"}
-        actions={canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
+        subtitle={q.data ? `${active.length} rooms · ${needYou ? `${needYou} need${needYou === 1 ? "s" : ""} you today` : "nothing needs you right now"}` : "\u00a0"}
+        actions={
+          <>
+            <Segmented ariaLabel="View" value={view} onChange={setView} options={[{ value: "map", label: "Map" }, { value: "list", label: "List" }]} />
+            {canLayout && view === "map" ? <Button variant="secondary" onClick={() => setLayoutOpen(true)}><LayoutGrid className="h-4 w-4" /> Edit layout</Button> : null}
+            {canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
+          </>
+        }
       />
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
-      {settings.data && !settings.data.stay.floorsConfirmed ? (
-        <Notice tone="warn" className="mb-4">Room numbers, floors and prices are starting values. The owner can confirm them in Admin &amp; settings once they match the building.</Notice>
-      ) : null}
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!q.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-lg" />)}</div>
+        <Skeleton className="h-[420px] rounded-lg" />
+      ) : view === "map" ? (
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="-mx-4 flex min-w-0 basis-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:basis-0 sm:flex-1 sm:px-0 [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Show rooms">
+              <Chip active={filter === "all"} onClick={() => setFilter("all")} label="All" count={active.length} />
+              {(Object.keys(ROOM_STATE) as RoomStateKey[]).filter((k) => counts.get(k)).sort((x, y) => ROOM_STATE[x].order - ROOM_STATE[y].order).map((k) => (
+                <Chip key={k} active={filter === k} onClick={() => setFilter(filter === k ? "all" : k)} label={ROOM_STATE[k].short} count={counts.get(k)!} urgent={k === "needs_you"} />
+              ))}
+            </div>
+            <Segmented ariaLabel="Floor" value={effectivePick} onChange={setFloorPick} options={[...(wide ? [{ value: "both" as FloorPick, label: "Both" }] : []), { value: "0" as FloorPick, label: "Ground" }, { value: "1" as FloorPick, label: "First" }]} />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="rounded-xl border border-line bg-surface p-3 sm:p-5">
+              <RoomMap rooms={mapRooms} layout={layout} floors={floors} selectedId={selected} onSelect={(id) => setSelected(id === selected && wide ? null : id)} dimmed={dimmed} compact={!wide} />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                <p className="text-meta text-ink-3">{floorLine}</p>
+                {!settings.data?.layout.confirmed ? (
+                  <p className="text-meta text-ink-3">Layout not confirmed yet: rooms sit in number order.{canLayout ? <> <button onClick={() => setLayoutOpen(true)} className="font-semibold text-brand-700 underline-offset-2 hover:underline">Edit layout</button></> : null}</p>
+                ) : null}
+              </div>
+              {!wide ? (
+                <ul className="mt-2 divide-y divide-line">
+                  {active.filter((r) => floors.includes(r.floor)).sort((a, b) => ROOM_STATE[states.get(a.id)!].order - ROOM_STATE[states.get(b.id)!].order).map((r) => (
+                    <li key={r.id}>
+                      <button onClick={() => setSelected(r.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                        <span className="font-display w-9 text-[1.375rem] text-ink">{r.number}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body font-medium text-ink">{r.occupant ? r.occupant.guest_name : r.next_arrival ? `Next: ${r.next_arrival.guest_name}` : "No guest"}</span>
+                          <span className="block text-xs text-ink-3">{r.occupant ? `Leaves ${r.occupant.check_out <= today ? "today" : formatDate(r.occupant.check_out, { day: "numeric", month: "short" })}` : r.next_arrival ? formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" }) : CLEAN_LABEL[r.cleaning_status]}</span>
+                        </span>
+                        <RoomStateBadge state={states.get(r.id)!} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            {wide ? (
+              <aside className="xl:sticky xl:top-24 xl:self-start">
+                {selectedRoom ? (
+                  <div key={selectedRoom.id} className="animate-fade-in rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-raise)]">
+                    <RoomPanel room={selectedRoom} state={states.get(selectedRoom.id)!} today={today} onClose={() => setSelected(null)} onEdit={canEdit ? () => setEditing(selectedRoom) : undefined} />
+                  </div>
+                ) : (
+                  <NeedsList rooms={active} states={states} today={today} onPick={setSelected} />
+                )}
+              </aside>
+            ) : null}
+          </div>
+          {!wide && selectedRoom ? (
+            <Dialog open onOpenChange={(v) => !v && setSelected(null)} title={`Room ${selectedRoom.number}`}>
+              <RoomPanel room={selectedRoom} state={states.get(selectedRoom.id)!} today={today} onEdit={canEdit ? () => { setEditing(selectedRoom); setSelected(null); } : undefined} />
+            </Dialog>
+          ) : null}
+        </>
       ) : (
         <div className="space-y-7">
+          {settings.data && !settings.data.stay.floorsConfirmed ? (
+            <Notice tone="warn">Room numbers, floors and prices are starting values. The owner can confirm them in Admin &amp; settings once they match the building.</Notice>
+          ) : null}
           {[0, 1].map((floor) => {
             const list = active.filter((r) => r.floor === floor);
             if (!list.length) return null;
             return (
               <section key={floor} aria-labelledby={`floor-${floor}`}>
-                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-meta font-semibold uppercase tracking-[0.06em] text-ink-2">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
+                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-overline uppercase tracking-[0.08em] text-ink-3">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {list.map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
+                  {list.map((r) => <RoomCard key={r.id} room={r} today={today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
                 </div>
               </section>
             );
@@ -60,7 +187,7 @@ export default function RoomsPage() {
             <section>
               <h2 className="mb-3 text-sm font-semibold text-ink-2">Archived rooms</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {rooms.filter((r) => r.archived).map((r) => <RoomCard key={r.id} room={r} today={q.data!.today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
+                {rooms.filter((r) => r.archived).map((r) => <RoomCard key={r.id} room={r} today={today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
               </div>
             </section>
           ) : null}
@@ -69,7 +196,119 @@ export default function RoomsPage() {
       )}
       {editing ? <RoomDialog room={editing} onClose={() => setEditing(null)} /> : null}
       {adding ? <AddRoom onClose={() => setAdding(false)} /> : null}
+      {layoutOpen && settings.data ? <LayoutDialog rooms={active} layout={layout} confirmed={settings.data.layout.confirmed} onClose={() => setLayoutOpen(false)} onSaved={settings.reload} /> : null}
     </div>
+  );
+}
+
+function Chip({ active, onClick, label, count, urgent }: { active: boolean; onClick: () => void; label: string; count: number; urgent?: boolean }) {
+  return (
+    <button role="radio" aria-checked={active} onClick={onClick} className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-meta font-semibold transition-colors", active ? "border-brand-600 bg-brand-600 text-white" : "border-line-2 bg-surface text-ink-2 hover:bg-raised")}>
+      {label}
+      <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs", active ? "bg-white/20 text-white" : urgent ? "bg-terra-600 text-white" : "bg-sand-200 text-sand-700")}>{count}</span>
+    </button>
+  );
+}
+
+/** Right rail when no room is picked: the rooms that need someone today, most urgent first. */
+function NeedsList({ rooms, states, today, onPick }: { rooms: RoomView[]; states: Map<number, RoomStateKey>; today: string; onPick: (id: number) => void }) {
+  const list = rooms.filter((r) => needsAction(states.get(r.id)!)).sort((a, b) => ROOM_STATE[states.get(a.id)!].order - ROOM_STATE[states.get(b.id)!].order);
+  return (
+    <div className="rounded-xl border border-line bg-surface p-5">
+      <p className="text-overline uppercase tracking-[0.08em] text-ink-3">Rooms that need you</p>
+      {list.length ? (
+        <ul className="mt-3 divide-y divide-line">
+          {list.map((r) => (
+            <li key={r.id}>
+              <button onClick={() => onPick(r.id)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-raised">
+                <span className="font-display w-9 text-[1.5rem] leading-none text-ink">{r.number}</span>
+                <span className="min-w-0 flex-1 text-meta text-ink-2">{r.occupant ? r.occupant.guest_name : CLEAN_LABEL[r.cleaning_status]}{r.occupant && r.occupant.check_out <= today && r.occupant.status === "checked_in" ? " · leaves today" : ""}</span>
+                <RoomStateBadge state={states.get(r.id)!} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-3 text-body text-ink-2">Nothing needs you in the rooms right now.</p>}
+      <p className="mt-4 text-xs text-ink-3">Pick a room on the map to see its guest, money and cleaning. Keys 1 to 7 pick a room; arrow keys move between rooms.</p>
+    </div>
+  );
+}
+
+/** Where each room sits on the map. Saved as one setting; nothing about bookings changes. */
+function LayoutDialog({ rooms, layout, confirmed, onClose, onSaved }: { rooms: RoomView[]; layout: Record<string, RoomLayout>; confirmed: boolean; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [draft, setDraft] = useState<Record<string, RoomLayout>>(() => JSON.parse(JSON.stringify(layout)));
+  const [ok, setOk] = useState(confirmed);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (id: number, patch: Partial<RoomLayout>) => setDraft((d) => ({ ...d, [id]: { ...d[id]!, ...patch } }));
+  const move = (r: RoomView, delta: number) => {
+    const l = draft[r.id]!;
+    const peers = rooms.filter((x) => x.floor === r.floor && draft[x.id]!.side === l.side).sort((a, b) => draft[a.id]!.order - draft[b.id]!.order);
+    const i = peers.findIndex((x) => x.id === r.id);
+    const other = peers.at(i + delta);
+    if (!other || i + delta < 0) return;
+    const next = { ...draft };
+    peers.forEach((x, j) => { next[x.id] = { ...next[x.id]!, order: j }; });
+    next[r.id] = { ...next[r.id]!, order: i + delta };
+    next[other.id] = { ...next[other.id]!, order: i };
+    setDraft(next);
+  };
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/settings", { method: "PUT", body: { layout: { confirmed: ok, rooms: draft } } });
+      toast("Room map layout saved");
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()} title="Edit room map layout" description="Place each room as it is in the building. This only changes the picture; bookings and prices stay the same. To move a room to another floor, use its room details." wide
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save layout</Button></>}>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      {[1, 0].map((floor) => {
+        const list = rooms.filter((r) => r.floor === floor).sort((a, b) => (draft[a.id]!.side === draft[b.id]!.side ? draft[a.id]!.order - draft[b.id]!.order : draft[a.id]!.side === "back" ? -1 : 1));
+        if (!list.length) return null;
+        return (
+          <section key={floor} className="mb-5">
+            <h3 className="mb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{floor === 0 ? "Ground floor" : "First floor"}</h3>
+            <ul className="divide-y divide-line rounded-lg border border-line">
+              {list.map((r) => {
+                const l = draft[r.id]!;
+                return (
+                  <li key={r.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 p-3 sm:grid-cols-[auto_auto_1fr_1fr_1fr]">
+                    <span className="font-display w-10 text-[1.5rem] leading-none text-ink">{r.number}</span>
+                    <span className="flex gap-1">
+                      <Button size="icon" variant="ghost" aria-label={`Move room ${r.number} left`} onClick={() => move(r, -1)}><ChevronLeft className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" aria-label={`Move room ${r.number} right`} onClick={() => move(r, 1)}><ChevronRight className="h-4 w-4" /></Button>
+                    </span>
+                    <Select aria-label={`Room ${r.number} side of corridor`} value={l.side} onChange={(e) => set(r.id, { side: e.target.value as RoomLayout["side"], order: 99 })}>
+                      <option value="back">Back row</option>
+                      <option value="front">Front row, across the corridor</option>
+                    </Select>
+                    <Select aria-label={`Room ${r.number} size`} value={String(l.size)} onChange={(e) => set(r.id, { size: Number(e.target.value) as 1 | 2 })}>
+                      <option value="1">Standard size</option>
+                      <option value="2">Large</option>
+                    </Select>
+                    <Select aria-label={`Room ${r.number} beds`} value={l.bed} onChange={(e) => set(r.id, { bed: e.target.value as RoomLayout["bed"] })}>
+                      <option value="double">Double bed</option>
+                      <option value="twin">Twin beds</option>
+                      <option value="family">Family (double and single)</option>
+                    </Select>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      <Checkbox id="layout-ok" checked={ok} onChange={setOk} label="This matches the building" description="Hides the 'layout not confirmed' note on the map." />
+    </Dialog>
   );
 }
 
@@ -120,21 +359,21 @@ function RoomCard({ room: r, today, canEdit, onEdit }: { room: RoomView; today: 
   return (
     <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-[var(--shadow-raise)]">
       <div className="flex items-start gap-3 p-4 pb-3">
-        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-bold", ROOM_TILE[state.tone])} aria-hidden>
+        <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg font-semibold", ROOM_TILE[state.tone])} aria-hidden>
           <span className="text-tiny font-semibold uppercase tracking-wide opacity-70">Room</span>
           <span className="tabular text-lg leading-5">{r.number}</span>
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="sr-only">Room {r.number}</p>
-            <Badge tone={state.tone}>{state.label}</Badge>
+            <RoomStateBadge state={roomState(r, today)} />
           </div>
           <div className="mt-1.5"><CleaningBadge status={r.cleaning_status} /></div>
         </div>
       </div>
       <dl className="mx-4 grid grid-cols-2 overflow-hidden rounded-md border border-line text-center">
-        <div className="px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
-        <div className="border-l border-line px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-bold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
+        <div className="px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">AC</dt><dd className="tabular text-sm font-semibold text-ink">{formatINR(r.rate_ac_paise)}</dd></div>
+        <div className="border-l border-line px-2 py-2"><dt className="text-tiny font-semibold text-ink-3">Non-AC</dt><dd className="tabular text-sm font-semibold text-ink">{formatINR(r.rate_nonac_paise)}</dd></div>
       </dl>
       <div className="mt-3 min-h-[44px] flex-1 px-4 text-sm">
         {occ ? (
@@ -327,7 +566,7 @@ function Photos({ room }: { room: RoomView }) {
         ))}
       </div>
       {room.photos.length < 4 ? (
-        <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
+        <label className="flex h-11 cursor-pointer items-center lg:h-9 justify-center gap-2 rounded-md border border-dashed border-line-2 text-sm font-medium text-ink-2 hover:bg-canvas">
           <ImagePlus className="h-4 w-4" /> {busy ? "Uploading…" : "Add photo (JPEG, PNG or WebP, up to 2 MB)"}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
         </label>

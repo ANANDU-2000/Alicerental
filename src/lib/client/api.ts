@@ -9,10 +9,6 @@ export class ApiError extends Error {
   }
 }
 
-export function isOfflineError(e: unknown) {
-  return e instanceof ApiError && e.status === 0;
-}
-
 /** JSON request to our API. Throws ApiError (status 0 = network unreachable). */
 export async function api<T = unknown>(url: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response;

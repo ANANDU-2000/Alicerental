@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/manrope";
+import "@fontsource/instrument-serif/400.css";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/service-worker";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d3429",
+  themeColor: "#f7f4ef",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, Card, PageHeader, Skeleton, ErrorNote, EmptyState, Segmented, cn } from "@/components/ui";
 import { BookingRow, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -11,6 +11,7 @@ import { useCan } from "@/components/shell";
 import { useApi } from "@/lib/client/api";
 import { addDays, daysBetween, formatDate, todayIST } from "@/lib/time";
 import type { RoomView } from "@/app/api/rooms/route";
+import { useWide } from "@/components/room-map/use-rooms";
 
 type View = "today" | "inhouse" | "upcoming" | "all" | "calendar";
 const VIEWS: { value: View; label: string; empty: string }[] = [
@@ -25,20 +26,15 @@ function BookingsInner() {
   const params = useSearchParams();
   const router = useRouter();
   const canCreate = useCan("bookings", "create");
-  const view = (VIEWS.find((v) => v.value === params.get("view"))?.value ?? "today") as View;
+  // Desktop opens on the calendar, phones on today's list; a chosen view in the address always wins
+  const wide = useWide();
+  const view = (VIEWS.find((v) => v.value === params.get("view"))?.value ?? (wide ? "calendar" : "today")) as View;
 
   return (
     <div className="animate-rise">
       <PageHeader
         title="Bookings"
         subtitle="Open bookings. Closed and cancelled ones are in History."
-        actions={
-          canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
-              <Plus className="h-4 w-4" /> New booking
-            </Link>
-          ) : null
-        }
       />
       <div className="mb-4 overflow-x-auto">
         <Segmented ariaLabel="Which bookings" className="min-w-full sm:min-w-0" value={view} onChange={(v) => router.replace(`/bookings?view=${v}`, { scroll: false })} options={VIEWS.map(({ value, label }) => ({ value, label }))} />
@@ -74,9 +70,9 @@ function BookingList({ view, canCreate }: { view: View; canCreate: boolean }) {
 
 const DAYS = 14;
 const BAR: Record<string, string> = {
-  confirmed: "bg-info-100 text-info-800 border-info-200",
-  checked_in: "bg-brand-100 text-brand-800 border-brand-200",
-  checked_out: "bg-canvas text-ink-3 border-line",
+  confirmed: "bg-terra-50 text-terra-700 border-terra-100 border-l-terra-500",
+  checked_in: "bg-brand-100 text-brand-800 border-brand-200 border-l-brand-600",
+  checked_out: "bg-sunken text-ink-3 border-line border-l-line-2",
 };
 
 /** Rooms down the side, days across. Tap a booking to open it, or an empty day to book it. */
@@ -92,7 +88,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">
+        <p className="font-display text-[1.375rem] leading-7 text-ink">
           {formatDate(from, { day: "numeric", month: "short" })} to {formatDate(addDays(to, -1), { day: "numeric", month: "short", year: "numeric" })}
         </p>
         <div className="flex gap-2">
@@ -109,12 +105,12 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
         ) : (
           <div className="min-w-[760px]">
             <div className="flex border-b border-line">
-              <div className="sticky left-0 z-20 w-14 shrink-0 bg-surface" />
+              <div className="sticky left-0 z-20 w-14 shrink-0 border-r border-line bg-surface" />
               <div className="grid flex-1" style={{ gridTemplateColumns: cols }}>
                 {days.map((d) => (
-                  <div key={d} className={cn("px-1 py-2 text-center text-tiny leading-tight", d === today ? "font-semibold text-brand-700" : "text-ink-3")}>
+                  <div key={d} aria-current={d === today ? "date" : undefined} className={cn("px-1 py-2 text-center text-tiny uppercase leading-tight tracking-[0.06em]", d === today ? "text-terra-700" : "text-ink-3")}>
                     {formatDate(d, { weekday: "short" })}
-                    <span className="block text-sm text-ink">{formatDate(d, { day: "numeric" })}</span>
+                    <span className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm normal-case tracking-normal tabular", d === today ? "bg-terra-600 font-semibold text-white" : "text-ink")}>{formatDate(d, { day: "numeric" })}</span>
                   </div>
                 ))}
               </div>
@@ -123,14 +119,14 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
               const mine = q.data!.bookings.filter((b) => b.room_id === r.id);
               return (
                 <div key={r.id} className="flex border-b border-line last:border-0">
-                  <div className="sticky left-0 z-20 flex w-14 shrink-0 flex-col justify-center bg-surface px-2 text-sm font-semibold">
-                    {r.number}
+                  <div className="sticky left-0 z-20 flex w-14 shrink-0 flex-col justify-center border-r border-line bg-surface px-2">
+                    <span className="font-display text-[1.375rem] leading-none text-ink">{r.number}</span>
                     {r.status === "maintenance" ? <span className="text-tiny font-normal text-bad-700">Maint.</span> : null}
                   </div>
-                  <div className="grid h-12 flex-1" style={{ gridTemplateColumns: cols }}>
+                  <div className="grid h-14 flex-1" style={{ gridTemplateColumns: cols }}>
                     {days.map((d, i) =>
                       canCreate && d >= today && r.status === "active" ? (
-                        <Link key={d} href={`/bookings/new?from=${d}&room=${r.id}`} aria-label={`Book room ${r.number} from ${formatDate(d)}`} className={cn("border-l border-line hover:bg-brand-50", d === today && "bg-brand-50/40")} style={{ gridColumn: i + 1, gridRow: 1 }} />
+                        <Link key={d} href={`/bookings/new?from=${d}&room=${r.id}`} aria-label={`Book room ${r.number} from ${formatDate(d)}`} className={cn("border-l border-line transition-colors hover:bg-brand-50", d === today && "bg-terra-50/50")} style={{ gridColumn: i + 1, gridRow: 1 }} />
                       ) : (
                         <div key={d} className={cn("border-l border-line", d < today && "bg-canvas/60")} style={{ gridColumn: i + 1, gridRow: 1 }} />
                       ),
@@ -144,7 +140,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                           key={b.id}
                           href={`/bookings/${b.id}`}
                           title={`${b.guest_name} · ${b.code}`}
-                          className={cn("z-10 m-1 flex min-w-0 items-center truncate rounded-sm border px-2 text-xs font-semibold shadow-[0_1px_2px_rgba(16,20,26,0.06)]", BAR[b.status])}
+                          className={cn("z-10 m-1.5 flex min-w-0 items-center truncate rounded-md border border-l-[3px] px-2 text-xs font-medium transition-shadow hover:shadow-[0_2px_6px_rgba(36,41,35,0.12)]", BAR[b.status])}
                           style={{ gridColumn: `${start + 1} / ${end + 1}`, gridRow: 1 }}
                         >
                           <span className="truncate">{b.guest_name}</span>
@@ -159,9 +155,9 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
         )}
       </Card>
       <div className="flex flex-wrap gap-4 text-xs text-ink-3">
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-info-200 bg-info-100" />Confirmed</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-brand-200 bg-brand-100" />Checked in</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-line bg-canvas" />Checked out</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-l-[3px] border-terra-100 border-l-terra-500 bg-terra-50" />Booked</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-l-[3px] border-brand-200 border-l-brand-600 bg-brand-100" />Checked in</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-l-[3px] border-line border-l-line-2 bg-sunken" />Checked out</span>
         {canCreate ? <span>Tap an empty day to book it.</span> : null}
       </div>
     </div>

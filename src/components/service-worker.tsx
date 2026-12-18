@@ -108,12 +108,12 @@ export async function installApp() {
   return outcome === "accepted";
 }
 
-export function InstallButton({ className }: { className?: string }) {
+export function InstallButton({ className, label = "Install app on this computer" }: { className?: string; label?: string }) {
   const can = useInstallable();
   if (!can) return null;
   return (
     <button onClick={installApp} className={className}>
-      <MonitorDown className="h-[18px] w-[18px]" /> Install app on this computer
+      <MonitorDown className="h-[18px] w-[18px]" /> {label}
     </button>
   );
 }

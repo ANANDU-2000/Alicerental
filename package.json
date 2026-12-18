@@ -18,10 +18,13 @@
     "test:api": "node scripts/api-test.mjs",
     "test:multi": "node scripts/multi-staff-test.mjs",
     "test:backup": "node scripts/backup-roundtrip-test.mjs",
-    "test:closing": "node scripts/closing-reconcile-test.mjs"
+    "test:closing": "node scripts/closing-reconcile-test.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:workflows": "playwright test --project=workflows --project=permissions"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@radix-ui/react-dialog": "1.1.15",
     "lucide-react": "0.555.0",
     "motion": "12.43.0",
@@ -33,6 +36,8 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.1",
     "@types/react": "19.2.7",

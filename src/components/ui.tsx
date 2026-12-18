@@ -15,17 +15,17 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "subtle";
 type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const variantCls: Record<ButtonVariant, string> = {
-  primary: "bg-brand-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] hover:bg-brand-700 active:bg-brand-800",
-  secondary: "bg-surface text-ink border border-line-2 shadow-[0_1px_2px_rgba(16,20,26,0.05)] hover:border-ink-3/40 hover:bg-canvas active:bg-sunken",
-  subtle: "bg-brand-50 text-brand-700 hover:bg-brand-100 active:bg-brand-200/70",
-  ghost: "text-ink-2 hover:bg-sunken hover:text-ink",
-  danger: "bg-surface text-bad-700 border border-bad-600/30 hover:border-bad-600/50 hover:bg-bad-50",
+  primary: "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
+  secondary: "bg-surface text-ink border border-line-2 hover:border-line-control hover:bg-raised active:bg-sunken",
+  subtle: "bg-brand-100 text-brand-600 hover:bg-brand-200 active:bg-brand-200",
+  ghost: "text-ink-2 hover:bg-sand-100 hover:text-ink",
+  danger: "bg-surface text-bad-700 border border-bad-600/40 hover:border-bad-600/70 hover:bg-bad-50",
 };
 const sizeCls: Record<ButtonSize, string> = {
-  sm: "h-9 px-3 text-meta gap-1.5 rounded-sm",
-  md: "h-11 px-4 text-button gap-2 rounded-md",
-  lg: "h-12 px-5 text-button gap-2 rounded-md",
-  icon: "h-10 w-10 justify-center rounded-md",
+  sm: "h-10 lg:h-[30px] px-3 text-meta gap-1.5 rounded-sm",
+  md: "h-11 lg:h-9 px-4 text-button gap-2 rounded-md",
+  lg: "h-12 lg:h-10 px-5 text-button gap-2 rounded-md",
+  icon: "h-10 w-10 lg:h-9 lg:w-9 justify-center rounded-md",
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -44,6 +44,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-primary={variant === "primary" || undefined}
       className={cn(
         "inline-flex select-none items-center justify-center whitespace-nowrap font-semibold tracking-[-0.005em] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0",
         variantCls[variant],
@@ -61,7 +62,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 /* ---------- Form fields ---------- */
 
 const fieldBase =
-  "block w-full rounded-md border border-line-2 bg-surface px-3.5 text-base text-ink placeholder:text-ink-3/80 shadow-[0_1px_2px_rgba(16,20,26,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-ink-3/45 focus:border-brand-500 focus:outline-none focus:ring-[3px] focus:ring-brand-500/15 disabled:bg-sunken disabled:text-ink-3 sm:text-body aria-[invalid=true]:border-bad-600 aria-[invalid=true]:ring-bad-500/15";
+  "block w-full rounded-md border border-line-control bg-surface px-3 text-base font-medium text-ink placeholder:font-normal placeholder:text-ink-3/80 transition-[border-color,box-shadow] duration-150 hover:border-line-control focus:border-brand-500 focus:outline-none focus:ring-[3px] focus:ring-brand-500/15 disabled:bg-sunken disabled:text-ink-3 sm:text-body aria-[invalid=true]:border-bad-600 aria-[invalid=true]:ring-bad-500/15";
 
 /** Field classes, dropping the default full width when the caller sets its own width (e.g. w-44). */
 function fieldClass(className: string | undefined) {
@@ -69,7 +70,7 @@ function fieldClass(className: string | undefined) {
 }
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={cn(fieldClass(className), "h-11", className)} {...rest} />;
+  return <input ref={ref} className={cn(fieldClass(className), "h-11 lg:h-9", className)} {...rest} />;
 });
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
@@ -78,7 +79,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
   return (
-    <select ref={ref} className={cn(fieldClass(className), "h-11 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a808a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
+    <select ref={ref} className={cn(fieldClass(className), "h-11 lg:h-9 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6a63' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
       {children}
     </select>
   );
@@ -144,7 +145,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("rounded-lg border border-line bg-surface shadow-[var(--shadow-card)]", className)} {...rest}>
+    <div className={cn("rounded-lg border border-line bg-surface", className)} {...rest}>
       {children}
     </div>
   );
@@ -154,7 +155,7 @@ export function CardHeader({ title, action, subtitle, icon }: { title: React.Rea
   return (
     <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
-        {icon ? <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-brand-50 text-brand-700 [&_svg]:h-4 [&_svg]:w-4">{icon}</span> : null}
+        {icon ? <span className="mt-[3px] flex shrink-0 text-ink-3 [&_svg]:h-4 [&_svg]:w-4" aria-hidden>{icon}</span> : null}
         <div className="min-w-0">
         <h2 className="text-card text-ink">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-meta text-ink-3">{subtitle}</p> : null}
@@ -167,8 +168,8 @@ export function CardHeader({ title, action, subtitle, icon }: { title: React.Rea
 
 type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 const toneCls: Record<Tone, string> = {
-  neutral: "bg-sunken text-ink-2",
-  brand: "bg-brand-50 text-brand-700",
+  neutral: "bg-sand-200 text-sand-700",
+  brand: "bg-brand-100 text-brand-600",
   ok: "bg-ok-50 text-ok-700",
   warn: "bg-warn-50 text-warn-700",
   bad: "bg-bad-50 text-bad-700",
@@ -211,19 +212,15 @@ export function EmptyState({ icon, title, children, action }: { icon?: React.Rea
   );
 }
 
-/** Small open-source style empty-state mark: a soft card stack with the section icon on top. */
+/** Quiet empty-state mark: the section icon inside a hairline arch, echoing the logo. */
 function EmptyArt({ icon }: { icon?: React.ReactNode }) {
   return (
-    <div className="relative h-16 w-20" aria-hidden>
-      <svg viewBox="0 0 80 64" className="absolute inset-0 h-full w-full">
-        <rect x="14" y="10" width="52" height="40" rx="9" className="fill-sunken" />
-        <rect x="8" y="16" width="64" height="40" rx="10" className="fill-surface stroke-line-2" strokeWidth="1" />
-        <rect x="18" y="40" width="26" height="4" rx="2" className="fill-line" />
-        <rect x="18" y="47" width="16" height="3" rx="1.5" className="fill-line" />
-        <circle cx="62" cy="12" r="3" className="fill-gold-400" opacity="0.8" />
-        <circle cx="70" cy="20" r="1.8" className="fill-brand-300" />
+    <div className="relative h-14 w-12" aria-hidden>
+      <svg viewBox="0 0 48 56" className="absolute inset-0 h-full w-full" fill="none">
+        <path d="M6 54V24a18 18 0 0 1 36 0v30" className="stroke-line-2" strokeWidth="1.5" />
+        <path d="M2 54h44" className="stroke-line-2" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
-      <span className="absolute left-1/2 top-[22px] flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-sm bg-brand-50 text-brand-700 [&_svg]:h-4 [&_svg]:w-4">
+      <span className="absolute inset-x-0 top-[22px] flex justify-center text-ink-3 [&_svg]:h-5 [&_svg]:w-5">
         {icon ?? <Info />}
       </span>
     </div>
@@ -255,9 +252,9 @@ export function Notice({ tone = "info", children, className }: { tone?: Tone; ch
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="text-page tracking-[-0.02em] text-ink sm:text-page-lg">{title}</h1>
-        {subtitle ? <p className="mt-1 text-sm text-ink-3">{subtitle}</p> : null}
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <h1 className="font-display text-page text-ink sm:text-page-lg">{title}</h1>
+        {subtitle ? <p className="mt-1.5 text-sm text-ink-3">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -270,11 +267,11 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-brand-950/40 backdrop-blur-[2px]" />
+        <RD.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-brand-950/35" />
         <RD.Content
           className={cn(
             "animate-sheet-in fixed z-50 flex max-h-[92dvh] w-full flex-col bg-surface shadow-[var(--shadow-pop)] focus:outline-none",
-            "inset-x-0 bottom-0 rounded-t-lg sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg",
+            "inset-x-0 bottom-0 rounded-t-xl sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
             wide ? "sm:max-w-2xl" : "sm:max-w-md",
           )}
         >
@@ -352,12 +349,12 @@ export function useToast() {
 
 export function Stat({ label, value, sub, tone, icon }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "bad" | "ok"; icon?: React.ReactNode }) {
   return (
-    <div className="relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface px-4 py-3.5 shadow-[var(--shadow-card)]">
+    <div className="relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-xs font-semibold text-ink-3">{label}</p>
-        {icon ? <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-sm [&_svg]:h-3.5 [&_svg]:w-3.5", tone === "bad" ? "bg-bad-50 text-bad-700" : tone === "ok" ? "bg-ok-50 text-ok-700" : "bg-sunken text-ink-2")} aria-hidden>{icon}</span> : null}
+        <p className="truncate text-overline uppercase tracking-[0.08em] text-ink-3">{label}</p>
+        {icon ? <span className="flex shrink-0 text-ink-3 [&_svg]:h-3.5 [&_svg]:w-3.5" aria-hidden>{icon}</span> : null}
       </div>
-      <p className={cn("tabular mt-1.5 truncate text-figure tracking-[-0.02em]", tone === "bad" ? "text-bad-700" : tone === "ok" ? "text-ok-700" : "text-ink")}>{value}</p>
+      <p className={cn("tabular mt-2 truncate text-figure tracking-[-0.02em]", tone === "bad" ? "text-bad-700" : tone === "ok" ? "text-ok-700" : "text-ink")}>{value}</p>
       {sub ? <p className="mt-0.5 truncate text-xs text-ink-3">{sub}</p> : null}
     </div>
   );

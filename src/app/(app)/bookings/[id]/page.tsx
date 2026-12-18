@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X, Wallet, BedDouble, History } from "lucide-react";
 import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
 import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL, MethodIcon } from "@/components/booking-bits";
@@ -41,6 +42,17 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
   const [voidTarget, setVoidTarget] = useState<PaymentRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Links from the room panel (?action=checkout or ?action=pay) open the dialog once the booking has loaded
+  const search = useSearchParams();
+  const actionDone = useRef(false);
+  useEffect(() => {
+    if (actionDone.current || !q.data) return;
+    actionDone.current = true;
+    const a = search.get("action");
+    const st = q.data.booking.status;
+    if (a === "checkout" && st === "checked_in" && canCheck) setDialog("checkout");
+    else if (a === "pay" && canPay && st !== "cancelled") setDialog("pay");
+  }, [q.data, search, canCheck, canPay]);
 
   if (q.error && !q.data) {
     return (
@@ -111,7 +123,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{b.guest_name}</h1>
+            <h1 className="font-display truncate text-page lg:text-page-lg">{b.guest_name}</h1>
             <StatusBadge status={b.status} />
             {b.cancel_type === "no_show" ? <Badge tone="bad">No-show</Badge> : null}
             {b.source === "walk_in" ? <Badge>Walk-in</Badge> : null}
@@ -123,12 +135,14 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
         </div>
         <div className="text-right">
           <p className="text-xs text-ink-3">{summary.balance > 0 ? "Balance due" : summary.balance < 0 ? "Refund due" : "Balance"}</p>
-          <p className={`tabular text-2xl font-semibold tracking-tight ${summary.balance > 0 ? "text-bad-700" : summary.balance < 0 ? "text-warn-700" : "text-ok-700"}`}>
+          <p className={`tabular text-figure tracking-[-0.02em] ${summary.balance > 0 ? "text-bad-700" : summary.balance < 0 ? "text-warn-700" : "text-ok-700"}`}>
             {summary.balance === 0 ? "Paid" : formatINR(Math.abs(summary.balance))}
           </p>
           {summary.pending ? <p className="text-xs text-warn-700">{formatINR(summary.pending)} waiting for verification</p> : null}
         </div>
       </div>
+
+      <StayTimeline b={b} paid={summary.balance <= 0 && due > 0} />
 
       <div className="no-print flex flex-wrap gap-2">
         {b.status === "confirmed" && canCheck ? (
@@ -154,7 +168,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <LinkButton href={`/print/${b.id}?type=invoice`}><Building2 className="h-4 w-4" /> Invoice</LinkButton>
         ) : null}
         {waConfirm && b.status !== "cancelled" ? (
-          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </a>
         ) : null}
@@ -317,7 +331,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
       </div>
 
       {dialog === "pay" ? <PaymentDialog b={b} balance={summary.balance} paid={summary.paid} pending={summary.pending ?? 0} onClose={() => setDialog(null)} /> : null}
-      {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} /> : null}
+      {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} onPay={canPay && online ? () => setDialog("pay") : undefined} /> : null}
       {dialog === "cancel" || dialog === "noshow" ? <CancelDialog b={b} paid={summary.paid} type={dialog === "noshow" ? "no_show" : "cancelled"} onClose={() => setDialog(null)} /> : null}
       {dialog === "void" && voidTarget ? <VoidDialog p={voidTarget} onClose={() => { setDialog(null); setVoidTarget(null); }} /> : null}
     </div>
@@ -326,7 +340,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
 function LinkButton({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+    <Link href={href} className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
       {children}
     </Link>
   );
@@ -349,7 +363,7 @@ function Row({ label, value, strong }: { label: React.ReactNode; value: React.Re
   );
 }
 
-function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () => void; onStale: () => void }) {
+function CheckoutDialog({ b, onClose, onStale, onPay }: { b: BookingRow; onClose: () => void; onStale: () => void; onPay?: () => void }) {
   const toast = useToast();
   const canBill = useCan("bills", "view");
   const [done, setDone] = useState(false);
@@ -388,7 +402,7 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>Done</Button>
-            <Link href={`/print/${b.id}?type=bill`} className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+            <Link href={`/print/${b.id}?type=bill`} className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
               <Printer className="h-4 w-4" /> Print final bill
             </Link>
           </>
@@ -408,7 +422,15 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
-          <Button onClick={go} loading={busy} disabled={!qd || (qd.balance > 0 && !allow)}>Check out</Button>
+          {qd && qd.balance > 0 && onPay && !allow ? (
+            // Money is still due: collecting it is the main step, so it takes the primary place.
+            <>
+              <Button variant="secondary" disabled>Check out</Button>
+              <Button onClick={onPay}>Record payment</Button>
+            </>
+          ) : (
+            <Button onClick={go} loading={busy} disabled={!qd || (qd.balance > 0 && !allow)}>Check out</Button>
+          )}
         </>
       }
     >
@@ -430,8 +452,8 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
           </dl>
           {qd.balance > 0 ? (
             <>
-              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out, using Record payment.{qd.pending ? " Payments waiting for verification don't count yet." : ""}</Notice>
-              <Checkbox id="allow-bal" checked={allow} onChange={setAllow} label="Check out anyway, with the balance still owed" description="The amount stays in Pending payments." />
+              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out{onPay ? " with Record payment" : ""}.{qd.pending ? " Payments waiting for verification don't count yet." : ""}</Notice>
+              <Checkbox id="allow-bal" checked={allow} onChange={setAllow} label="Check out anyway, with the balance still owed" description="The amount stays under Balances owed on the Payments page." />
             </>
           ) : qd.balance < 0 ? (
             <Notice tone="warn">The guest has paid {formatINR(-qd.balance)} more than the bill. Record a refund after check-out.</Notice>
@@ -542,3 +564,33 @@ function VoidDialog({ p, onClose }: { p: PaymentRow; onClose: () => void }) {
   );
 }
 
+
+/** Booked → Checked in → Paid → Checked out, from the booking's own fields. Display only. */
+function StayTimeline({ b, paid }: { b: BookingRow; paid: boolean }) {
+  if (b.status === "cancelled") return null;
+  const steps: { label: string; done: boolean; when?: string }[] = [
+    { label: "Booked", done: true, when: formatDateTime(b.created_at) },
+    { label: "Checked in", done: !!b.actual_check_in_at, when: b.actual_check_in_at ? formatDateTime(b.actual_check_in_at) : undefined },
+    { label: "Paid", done: paid },
+    { label: "Checked out", done: !!b.actual_check_out_at, when: b.actual_check_out_at ? formatDateTime(b.actual_check_out_at) : formatDate(b.check_out, { day: "numeric", month: "short" }) + " due" },
+  ];
+  const current = steps.findIndex((x) => !x.done);
+  return (
+    <ol aria-label="Stay progress" className="no-print grid grid-cols-4 gap-1 rounded-lg border border-line bg-surface px-3 py-3 sm:px-4">
+      {steps.map((st, i) => (
+        <li key={st.label} className="relative min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${st.done ? "border-brand-600 bg-brand-600 text-white" : i === current ? "border-terra-500 bg-terra-50 text-terra-700" : "border-line-2 bg-raised text-ink-3"}`}>
+              {st.done ? <Check className="h-3 w-3" /> : i + 1}
+            </span>
+            {i < steps.length - 1 ? <span aria-hidden className={`h-px flex-1 ${st.done ? "bg-brand-500" : "bg-line-2"}`} /> : null}
+          </div>
+          <p className={`mt-1.5 truncate text-xs font-medium ${st.done || i === current ? "text-ink" : "text-ink-3"}`}>
+            {st.label}<span className="sr-only">{st.done ? ", done" : i === current ? ", next" : ", not yet"}</span>
+          </p>
+          {st.when ? <p className="hidden truncate text-[11px] text-ink-3 sm:block">{st.when}</p> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
