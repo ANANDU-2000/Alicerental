@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
+import { Commands, Kbd } from "./command";
 import { useApi, useOnline } from "@/lib/client/api";
 import { useDrafts, syncDrafts, removeDraft, isExpenseDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
 import { formatDate, formatDateTime } from "@/lib/time";
@@ -147,11 +148,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Desktop top bar */}
         <header className={cn("no-print sticky z-20 hidden h-14 items-center justify-between border-b border-line bg-canvas/90 px-10 backdrop-blur-md lg:flex", demo ? "top-7" : "top-0")}>
-          <p className="text-meta text-ink-3">{today}</p>
-          <div className="flex items-center gap-2">
+          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-md border border-line-2 bg-surface px-3 text-meta text-ink-3 transition-colors hover:border-line-control" aria-label="Search guests, bookings and actions (Ctrl K)">
+            <Search className="h-4 w-4" /> Search guests, rooms, actions <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
+          </button>
+          <div className="flex items-center gap-3">
+            <span className="text-meta text-ink-3">{today}</span>
             {canBook && !path.startsWith("/bookings/new") ? (
-              <Link href="/bookings/new" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3.5 text-button text-white transition-colors hover:bg-brand-700">
-                <Plus className="h-4 w-4 stroke-[2.25]" /> New booking
+              <Link href="/bookings/new" title="New booking (N)" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3.5 text-button text-white transition-colors hover:bg-brand-700">
+                <Plus className="h-4 w-4 stroke-[2.25]" /> New booking <Kbd className="ml-0.5 h-5 min-w-5 border-white/25 bg-white/10 text-white/80">N</Kbd>
               </Link>
             ) : null}
           </div>
@@ -165,6 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
+            {user ? <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-sand-100"><Search className="h-5 w-5" /></button> : null}
             {canBook && !path.startsWith("/bookings/new") ? (
               <Link href="/bookings/new" aria-label="New booking" className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white transition-transform active:scale-95">
                 <Plus className="h-5 w-5 stroke-[2.25]" />
@@ -200,6 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : null}
           </div>
         </nav>
+        <Commands user={user} />
         <Dialog open={more} onOpenChange={setMore} title="More">
           <ul className="-mx-2 divide-y divide-line">
             {moreItems.map(({ href, label, icon: Icon }) => (

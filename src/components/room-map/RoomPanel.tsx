@@ -120,11 +120,11 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
 
   const actBtn = (a: Act, main: boolean) => {
     const Icon = a.icon;
-    const cls = cn("inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-md px-4 text-button transition-colors lg:h-9", main ? (state === "needs_you" ? "bg-terra-600 text-white hover:bg-terra-700" : "bg-brand-600 text-white hover:bg-brand-700") : "border border-line-2 bg-surface text-ink hover:bg-raised");
+    const cls = cn("inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-button transition-colors lg:h-9", main ? (state === "needs_you" ? "bg-terra-600 text-white hover:bg-terra-700" : "bg-brand-600 text-white hover:bg-brand-700") : "border border-line-2 bg-surface text-ink hover:bg-raised");
     return a.href ? (
       <Link key={a.key} href={a.href} className={cls}>{Icon ? <Icon className="h-4 w-4" /> : null}{a.label}</Link>
     ) : (
-      <Button key={a.key} variant={main ? "primary" : "secondary"} onClick={a.run} loading={busy === a.key} disabled={!online || !!busy} className={cn("flex-1", main && state === "needs_you" && "bg-terra-600 hover:bg-terra-700")}>
+      <Button key={a.key} variant={main ? "primary" : "secondary"} onClick={a.run} loading={busy === a.key} disabled={!online || !!busy} className={cn("w-full", main && state === "needs_you" && "bg-terra-600 hover:bg-terra-700")}>
         {Icon ? <Icon className="h-4 w-4" /> : null}{a.label}
       </Button>
     );
@@ -208,9 +208,9 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
       </div>
 
       {primary.length || secondary.length ? (
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
+        <div className="mt-5 grid gap-2">
           {primary.map((a) => actBtn(a, true))}
-          {secondary.slice(0, 2).map((a) => actBtn(a, false))}
+          {secondary.length ? <div className={cn("grid gap-2", secondary.length > 1 && "grid-cols-2")}>{secondary.slice(0, 2).map((a) => actBtn(a, false))}</div> : null}
         </div>
       ) : null}
 

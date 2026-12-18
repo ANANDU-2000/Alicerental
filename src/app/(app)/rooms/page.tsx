@@ -113,7 +113,7 @@ export default function RoomsPage() {
       ) : view === "map" ? (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <div className="-mx-4 flex flex-1 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Show rooms">
+            <div className="-mx-4 flex flex-1 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Show rooms">
               <Chip active={filter === "all"} onClick={() => setFilter("all")} label="All" count={active.length} />
               {(Object.keys(ROOM_STATE) as RoomStateKey[]).filter((k) => counts.get(k)).sort((x, y) => ROOM_STATE[x].order - ROOM_STATE[y].order).map((k) => (
                 <Chip key={k} active={filter === k} onClick={() => setFilter(filter === k ? "all" : k)} label={ROOM_STATE[k].short} count={counts.get(k)!} urgent={k === "needs_you"} />

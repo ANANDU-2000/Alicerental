@@ -79,7 +79,7 @@ export function RoomMap({ rooms, layout, floors, selectedId, onSelect, dimmed, c
   if (!plans.length) return <p className="py-10 text-center text-meta text-ink-3">No rooms on this floor yet.</p>;
 
   return (
-    <svg viewBox={`0 0 ${width.toFixed(0)} ${height.toFixed(0)}`} className="mx-auto block h-auto w-full select-none" style={{ maxWidth: `${Math.round(width * (compact ? 1.25 : 1.1))}px` }} role="group" aria-label="Room map">
+    <svg viewBox={`0 0 ${width.toFixed(0)} ${height.toFixed(0)}`} className="mx-auto block h-auto w-full select-none" style={{ maxWidth: `${Math.round(width * (compact ? 1.25 : 1.35))}px` }} role="group" aria-label="Room map">
       <defs>
         <pattern id="ah-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" className="stroke-line-2" strokeWidth="2" />
