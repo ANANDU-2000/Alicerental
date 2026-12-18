@@ -98,7 +98,7 @@ export default function TodayPage() {
       <section aria-label="At a glance" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-4 xl:grid-cols-8 [&>*]:border-line [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
         {!d || !map.q.data ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="p-3"><Skeleton className="h-11" /></div>) : (
           <>
-            <Cell label="Free to sell" value={count("ready")} sub={`of ${map.rooms.length} rooms`} tone={count("ready") ? "ok" : undefined} href="/rooms" />
+            <Cell label="Ready to sell" value={count("ready")} sub={`Free and clean, of ${map.rooms.length}`} tone={count("ready") ? "ok" : undefined} href="/rooms" />
             <Cell label="Occupied" value={count("occupied", "due_out")} sub={count("due_out") ? `${count("due_out")} leaving today` : "In house"} />
             <Cell label="Arriving" value={d.arrivals.length + arrivedToday.length} sub={arrivedToday.length ? `${arrivedToday.length} checked in` : d.arrivals.length ? "None in yet" : "No arrivals"} tone={count("needs_you") ? "bad" : undefined} />
             <Cell label="Departing" value={d.departures.length + leftToday} sub={leftToday ? `${leftToday} checked out` : d.departures.length ? "None out yet" : "No departures"} />
@@ -181,7 +181,7 @@ export default function TodayPage() {
         ) : null}
 
         {d?.pending ? (
-          <Panel title="Unpaid" link={{ href: "/payments", label: "Payments" }}>
+          <Panel title="Outstanding" link={{ href: "/payments", label: "Payments" }}>
             {d.pending.items.length || d.money?.pendingVerify.length ? (
               <ul className="divide-y divide-line text-meta">
                 {d.money?.pendingVerify.map((p) => (

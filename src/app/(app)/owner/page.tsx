@@ -62,6 +62,8 @@ export default function OwnerPage() {
   const verifyTotal = verify.reduce((s, p) => s + p.amount_paise, 0);
   const noPrice = map.rooms.filter((r) => !r.rate_ac_paise && !r.rate_nonac_paise);
   const sellable = d ? d.rooms.total - d.rooms.maintenance : 0;
+  // Same room states as Today's rack, so "ready" means the same thing on both pages.
+  const readyNow = [...map.states.values()].filter((k) => k === "ready").length;
 
   const attention: AttentionItem[] = [];
   if (verify.length) attention.push({ key: "verify", text: <>{verify.length} UPI or bank payment{verify.length === 1 ? "" : "s"} ({formatINR(verifyTotal)}) entered but not yet confirmed</>, action: <Link href="/payments" className="hover:underline">Verify</Link> });
@@ -95,10 +97,10 @@ export default function OwnerPage() {
       <section aria-label="Money today" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-4 xl:grid-cols-7 [&>*]:border-line [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
         {!d ? Array.from({ length: 7 }).map((_, i) => <div key={i} className="p-3"><Skeleton className="h-11" /></div>) : (
           <>
-            <Cell label="Collected today" value={formatINR(d.money?.net ?? 0)} sub="Confirmed, after refunds" tone="ok" href="/payments" />
+            <Cell label="Collected today" value={formatINR(d.money?.net ?? 0)} sub="Confirmed, net of refunds" tone="ok" href="/payments" />
             <Cell label="Cash received" value={formatINR(d.money?.byMethod.cash ?? 0)} sub="Confirmed cash" />
             <Cell label="UPI received" value={formatINR(d.money?.byMethod.upi ?? 0)} sub="Confirmed UPI" />
-            <Cell label="Bank transfers" value={formatINR((d.money?.byMethod.bank ?? 0) + (d.money?.byMethod.other ?? 0))} sub="Confirmed bank and other" />
+            <Cell label="Bank transfers" value={formatINR((d.money?.byMethod.bank ?? 0) + (d.money?.byMethod.other ?? 0))} sub="Confirmed bank" />
             <Cell label="Awaiting verification" value={formatINR(verifyTotal)} sub={verify.length ? `${verify.length} not counted yet` : "Nothing waiting"} tone={verify.length ? "warn" : undefined} href="/payments" />
             <Cell label="Outstanding balance" value={formatINR(d.pending?.total ?? 0)} sub={d.pending?.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"} still owe` : "All settled"} href="/payments" />
             <Cell label="Expenses today" value={formatINR(d.expenses?.total ?? 0)} sub={`${d.expenses?.count ?? 0} recorded`} href="/expenses" />
@@ -115,7 +117,7 @@ export default function OwnerPage() {
               <dl className="divide-y divide-line text-meta">
                 <Row label="Occupied now" value={`${d.rooms.occupied} of ${sellable} rooms`} />
                 <Row label="Reserved for tonight" value={String(d.rooms.reserved)} />
-                <Row label="Free to sell" value={String(d.rooms.available)} />
+                <Row label="Free now" value={`${d.rooms.available} · ${readyNow} clean and ready`} />
                 <Row label="Out of service" value={String(d.rooms.maintenance)} />
                 <Row label="Arrivals · departures left" value={`${d.arrivals.length} · ${d.departures.length}`} />
                 {mo ? <Row label={`Occupancy ${short(mo.occupancyToDate.from)} to ${short(mo.occupancyToDate.through)}`} value={`${mo.occupancyToDate.percent}%`} strong /> : null}
@@ -139,7 +141,7 @@ export default function OwnerPage() {
                 <Row label="− Cash refunds" value={formatINR(day.data.cash.refunds)} />
                 <Row label="− Cash expenses" value={formatINR(day.data.cash.expenses)} />
                 {day.data.cash.adjustments ? <Row label="± Adjustments" value={formatINR(day.data.cash.adjustments)} /> : null}
-                <Row label="Expected in drawer" value={day.data.cash.expectedClosing === null ? "Count opening cash first" : formatINR(day.data.cash.expectedClosing)} strong />
+                <Row label="Expected in drawer" value={day.data.cash.expectedClosing === null ? "Count opening cash first" : formatINR(day.data.cash.expectedClosing)} strong={day.data.cash.expectedClosing !== null} />
               </dl>
               <p className="pb-1 pt-2 text-xs text-ink-3">{day.data.closed ? `Day closed ${formatDateTime(day.data.closed.at)}.` : "Day not closed yet."} Opening cash is not part of today&apos;s collections.</p>
             </>
