@@ -25,7 +25,7 @@ type FloorPick = "both" | "0" | "1";
 function useWide() {
   const [wide, setWide] = useState(true);
   useEffect(() => {
-    const m = window.matchMedia("(min-width: 1024px)");
+    const m = window.matchMedia("(min-width: 1280px)");
     const on = () => setWide(m.matches);
     on();
     m.addEventListener("change", on);
@@ -121,7 +121,7 @@ export default function RoomsPage() {
             </div>
             <Segmented ariaLabel="Floor" value={effectivePick} onChange={setFloorPick} options={[...(wide ? [{ value: "both" as FloorPick, label: "Both" }] : []), { value: "0" as FloorPick, label: "Ground" }, { value: "1" as FloorPick, label: "First" }]} />
           </div>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="rounded-xl border border-line bg-surface p-3 sm:p-5">
               <RoomMap rooms={mapRooms} layout={layout} floors={floors} selectedId={selected} onSelect={(id) => setSelected(id === selected && wide ? null : id)} dimmed={dimmed} compact={!wide} />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
@@ -148,7 +148,7 @@ export default function RoomsPage() {
               ) : null}
             </div>
             {wide ? (
-              <aside className="lg:sticky lg:top-24 lg:self-start">
+              <aside className="xl:sticky xl:top-24 xl:self-start">
                 {selectedRoom ? (
                   <div key={selectedRoom.id} className="animate-fade-in rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-raise)]">
                     <RoomPanel room={selectedRoom} state={states.get(selectedRoom.id)!} today={today} onClose={() => setSelected(null)} onEdit={canEdit ? () => setEditing(selectedRoom) : undefined} />

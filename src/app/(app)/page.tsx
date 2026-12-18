@@ -41,7 +41,7 @@ export default function TodayPage() {
   const canSeeBookings = useCan("bookings", "view");
   const canEditRoom = useCan("rooms", "edit");
   const map = useRoomMap(canSeeRooms);
-  const wide = useWide();
+  const wide = useWide("(min-width: 1280px)");
   const [selected, setSelected] = useState<number | null>(null);
   const [floor, setFloor] = useState<"both" | "0" | "1">("both");
   const selectedRoom = map.rooms.find((r) => r.id === selected) ?? null;
@@ -92,8 +92,8 @@ export default function TodayPage() {
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="order-2 min-w-0 space-y-6 lg:order-1">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="order-2 min-w-0 space-y-6 xl:order-1">
           {canSeeRooms ? (
             <section className="rounded-xl border border-line bg-surface p-3 sm:p-5" aria-labelledby="map-h">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
@@ -170,7 +170,7 @@ export default function TodayPage() {
           ) : null}
         </div>
 
-        <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:self-start">
+        <aside className="order-1 xl:sticky xl:top-24 xl:order-2 xl:self-start">
           {wide && selectedRoom ? (
             <div key={selectedRoom.id} className="animate-fade-in rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-raise)]">
               <RoomPanel room={selectedRoom} state={map.states.get(selectedRoom.id)!} today={map.today} onClose={() => setSelected(null)} onEdit={canEditRoom ? () => { window.location.href = "/rooms"; } : undefined} />
