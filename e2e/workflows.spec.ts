@@ -40,7 +40,7 @@ test("today: walk-in from a free room, then check in with an ID photo", async ({
   const room = page.getByRole("dialog", { name: /^Room / });
   await room.getByRole("button", { name: "New booking" }).click();
   const sheet = page.getByRole("dialog", { name: "New booking" });
-  await expect(sheet.getByRole("radio", { checked: true })).toBeVisible();
+  await expect(sheet.getByRole("radio", { name: /^Room /, checked: true })).toBeVisible();
   await sheet.getByLabel("Guest name").fill(`${GUEST} Walk-in`);
   await sheet.getByLabel("Phone").fill("98470 00002");
   await sheet.getByRole("button", { name: "Save booking" }).dblclick();

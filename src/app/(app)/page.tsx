@@ -110,18 +110,18 @@ export default function TodayPage() {
           ))}
         </dl>
         {d?.money ? (
-          <dl className="flex gap-7 text-right">
+          <div className="flex gap-7 text-right">
             {d.pending ? (
               <Link href="/payments" className="group">
-                <dt className="text-meta text-ink-3">Due from guests</dt>
-                <dd className={cn("tabular text-xl font-semibold", d.pending.total ? "text-bad-700" : "text-ink")}>{formatINR(d.pending.total)}</dd>
+                <p className="text-meta text-ink-3">Due from guests</p>
+                <p className={cn("tabular text-xl font-semibold", d.pending.total ? "text-bad-700" : "text-ink")}>{formatINR(d.pending.total)}</p>
               </Link>
             ) : null}
             <Link href="/payments" className="group">
-              <dt className="text-meta text-ink-3">Collected today</dt>
-              <dd className="tabular text-xl font-semibold text-ink">{formatINR(d.money.net)}</dd>
+              <p className="text-meta text-ink-3">Collected today</p>
+              <p className="tabular text-xl font-semibold text-ink">{formatINR(d.money.net)}</p>
             </Link>
-          </dl>
+          </div>
         ) : null}
       </section>
 

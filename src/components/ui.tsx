@@ -17,7 +17,7 @@ type ButtonSize = "sm" | "md" | "lg" | "icon";
 const variantCls: Record<ButtonVariant, string> = {
   primary: "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
   secondary: "bg-surface text-ink border border-line-2 hover:border-line-control hover:bg-raised active:bg-sunken",
-  subtle: "bg-brand-100 text-brand-600 hover:bg-brand-200 active:bg-brand-200",
+  subtle: "bg-brand-100 text-brand-700 hover:bg-brand-200 active:bg-brand-200",
   ghost: "text-ink-2 hover:bg-sand-100 hover:text-ink",
   danger: "bg-surface text-bad-700 border border-bad-600/40 hover:border-bad-600/70 hover:bg-bad-50",
 };
@@ -169,7 +169,7 @@ export function CardHeader({ title, action, subtitle, icon }: { title: React.Rea
 type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 const toneCls: Record<Tone, string> = {
   neutral: "bg-sand-200 text-sand-700",
-  brand: "bg-brand-100 text-brand-600",
+  brand: "bg-brand-100 text-brand-700",
   ok: "bg-ok-50 text-ok-700",
   warn: "bg-warn-50 text-warn-700",
   bad: "bg-bad-50 text-bad-700",

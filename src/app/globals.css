@@ -38,7 +38,7 @@
   --color-sunken: #efeff2;        /* wells, segmented controls */
   --color-ink: #1d1d1f;           /* 16.1 on white */
   --color-ink-2: #48484d;         /* secondary text, 9.0 */
-  --color-ink-3: #6e6e73;         /* captions, 5.0 on white */
+  --color-ink-3: #636366;         /* captions, 5.0 on white */
   --color-line: #e8e8ec;          /* dividers */
   --color-line-2: #dadade;        /* stronger dividers */
   --color-line-control: #8e8e93;  /* input and checkbox borders, 3.3 on white */
@@ -59,7 +59,7 @@
   --color-terra-50: #fdf0ec;
   --color-terra-100: #fbe3dc;
   --color-terra-500: #e0694a;
-  --color-terra-600: #c9553a;
+  --color-terra-600: #b04a30;
   --color-terra-700: #a8432c;
   --color-sand-100: #f2f2f4;
   --color-sand-200: #e6e6ea;      /* neutral chips */

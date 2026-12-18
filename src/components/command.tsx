@@ -196,7 +196,7 @@ function Palette({ user, open, onOpenChange, onHelp }: { user: SessionUser; open
                     aria-selected={n === active}
                     onMouseMove={() => setActive(n)}
                     onClick={() => run(i)}
-                    className={cn("flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-body", n === active ? "bg-brand-100 text-brand-600" : "text-ink")}
+                    className={cn("flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-body", n === active ? "bg-brand-100 text-brand-700" : "text-ink")}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0 opacity-80" />
                     <span className="min-w-0 flex-1 truncate font-medium">{i.label}{i.hint ? <span className="font-normal text-ink-3"> · {i.hint}</span> : null}</span>

@@ -87,11 +87,11 @@ export default function OwnerPage() {
 
       {/* Three numbers, big */}
       <section aria-label="Money today" className="border-b border-line pb-6">
-        <dl className="grid gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
+        <div className="grid gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
           <Big label="Collected today" value={d?.money ? formatINR(d.money.net) : null} sub={d?.money ? `Cash ${formatINR(d.money.byMethod.cash)} · UPI ${formatINR(d.money.byMethod.upi)} · Bank ${formatINR(d.money.byMethod.bank)}` : ""} href="/payments" />
           <Big label="Due from guests" value={d?.pending ? formatINR(d.pending.total) : null} tone={d?.pending?.total ? "bad" : undefined} sub={d?.pending ? (d.pending.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"}: ${d.pending.items.slice(0, 3).map((b) => b.guest_name.split(" ")[0]).join(", ")}` : "Everyone has paid") : ""} href="/payments" />
           <Big label="Expenses today" value={d?.expenses ? formatINR(d.expenses.total) : null} sub={d?.expenses ? `${d.expenses.count} entr${d.expenses.count === 1 ? "y" : "ies"}` : ""} href="/expenses" />
-        </dl>
+        </div>
         {verifyTotal ? <p className="mt-4 text-meta font-medium text-warn-700">{formatINR(verifyTotal)} by UPI or bank is waiting for someone to confirm it arrived. It isn&apos;t counted in Collected yet.</p> : null}
       </section>
 
@@ -164,9 +164,9 @@ export default function OwnerPage() {
 function Big({ label, value, sub, tone, href }: { label: string; value: string | null; sub: string; tone?: "bad"; href: string }) {
   return (
     <Link href={href} className="group block sm:px-8 sm:first:pl-0">
-      <dt className="text-body text-ink-3">{label}</dt>
-      <dd className={cn("mt-1 text-[2.5rem] font-semibold leading-[2.75rem] tracking-[-0.03em] tabular", tone === "bad" ? "text-bad-700" : "text-ink")}>{value ?? <Skeleton className="h-11 w-32" />}</dd>
-      <dd className="mt-1 truncate text-meta text-ink-3 group-hover:text-ink-2">{sub}</dd>
+      <p className="text-body text-ink-3">{label}</p>
+      <p className={cn("mt-1 text-[2.5rem] font-semibold leading-[2.75rem] tracking-[-0.03em] tabular", tone === "bad" ? "text-bad-700" : "text-ink")}>{value ?? <Skeleton className="h-11 w-32" />}</p>
+      <p className="mt-1 truncate text-meta text-ink-3 group-hover:text-ink-2">{sub}</p>
     </Link>
   );
 }
