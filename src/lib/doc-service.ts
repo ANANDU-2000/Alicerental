@@ -7,13 +7,13 @@ import { guestBill, paymentReceipt, companyInvoice, type DocType } from "./docum
 /** Builds a bill, receipt or invoice for a booking from its stored records. */
 export async function buildDocument(bookingId: number, type: DocType, paymentId?: number) {
   const data = await getBooking(bookingId);
-  const { property, stay } = await getSettings();
+  const { property, stay, payments: upi } = await getSettings();
   const kind = type === "invoice" ? "invoice" : "guest";
   const [bill] = await db()<{ number: string; issued_at: Date; company: Record<string, string | null> | null; issued_by_name: string | null; issued_by_staff: string | null; issued_by_role: "owner" | "staff" | null }[]>`
     select bl.number, bl.issued_at, bl.company, u.name as issued_by_name, u.staff_id as issued_by_staff, u.role as issued_by_role
     from bills bl left join users u on u.id = bl.issued_by
     where bl.booking_id = ${bookingId} and bl.kind = ${kind} and bl.superseded_at is null`;
-  const input = { property, stay, booking: data.booking, payments: data.payments, due: data.due, bill: bill ?? null };
+  const input = { property, stay, booking: data.booking, payments: data.payments, due: data.due, bill: bill ?? null, upi };
   if (type === "receipt") {
     if (!paymentId || !data.payments.some((p) => p.id === paymentId)) throw new HttpError(404, "Payment not found for this booking");
     return paymentReceipt(input, paymentId);

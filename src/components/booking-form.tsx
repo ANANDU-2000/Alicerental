@@ -130,7 +130,7 @@ export function BookingForm({
   const [rateTouched, setRateTouched] = useState(false);
   const initialKey = `${initial.roomId}-${initial.ac}`;
   const [adv, setAdv] = useState({ on: false, amount: "", method: "cash" as "cash" | "upi" | "bank" | "other", reference: "", verified: false });
-  const [checkInNow, setCheckInNow] = useState(!!walkIn);
+  const checkInNow = false; void walkIn;
   const [review, setReview] = useState<BookingPayload | null>(null);
   const settings = useApi<Settings>("/api/settings");
   const stay = settings.data?.stay;
@@ -385,9 +385,7 @@ export function BookingForm({
                   ) : null}
                 </>
               ) : null}
-              {isToday && canCheckIn && online ? (
-                <Checkbox id="cin" checked={checkInNow} onChange={setCheckInNow} label="Walk-in: check the guest in now" description={room && room.cleaning_status !== "ready" ? `Room ${room.number} is not marked ready (${CLEAN_LABEL[room.cleaning_status]}).` : "The room must be marked clean and ready."} />
-              ) : null}
+              {isToday && canCheckIn && online ? <p className="text-meta text-ink-3">Check-in, with the guest&apos;s ID photo, comes next on the booking page.</p> : null}
             </Card>
           ) : null}
         </div>

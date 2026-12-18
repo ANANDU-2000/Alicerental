@@ -109,7 +109,7 @@ await test("check-in and cancel pressed at the same moment: only one happens", a
   const b = await owner("POST", "/api/bookings", { roomId: rooms[6].id, ac: true, adults: 2, checkIn: today, checkOut: add(today, 1), guestName: "Checkin vs cancel" });
   ok(b);
   const v = (await owner("GET", `/api/bookings/${b.data.id}`)).data.booking.version;
-  const rs = await Promise.all([staff[0]("POST", `/api/bookings/${b.data.id}/checkin`, { version: v }), staff[1]("POST", `/api/bookings/${b.data.id}/cancel`, { version: v, reason: "Guest called" })]);
+  const rs = await Promise.all([staff[0]("POST", `/api/bookings/${b.data.id}/checkin`, { version: v, idSkipReason: "Test" }), staff[1]("POST", `/api/bookings/${b.data.id}/cancel`, { version: v, reason: "Guest called" })]);
   assert.equal(count(rs, 200), 1, JSON.stringify(rs.map((r) => [r.status, r.data])));
   const [{ status }] = await sql`select status from bookings where id = ${b.data.id}`;
   assert.ok(["checked_in", "cancelled"].includes(status));

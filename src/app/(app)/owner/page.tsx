@@ -1,205 +1,197 @@
 "use client";
 
 import Link from "next/link";
-import { Info } from "lucide-react";
 import { Skeleton, ErrorNote, EmptyState, cn } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
-import { Cell, Panel, Row, KIND, kindOf, NeedsAttention, type AttentionItem } from "@/components/workspace";
+import { useSheets } from "@/components/front-desk/context";
+import { IChevron } from "@/components/icons";
 import { useRoomMap } from "@/components/room-map/use-rooms";
 import { useApi } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
-import { formatDate, formatDateTime } from "@/lib/time";
+import { formatDate } from "@/lib/time";
 
 interface Dash {
   today: string;
-  rooms: { total: number; available: number; reserved: number; occupied: number; maintenance: number };
-  money: { net: number; count: number; byMethod: { cash: number; upi: number; bank: number; other: number }; pendingVerify: { id: number; booking_id: number; code: string; guest_name: string; amount_paise: number; method: string }[] } | null;
+  rooms: { total: number; maintenance: number };
+  money: { net: number; byMethod: { cash: number; upi: number; bank: number; other: number }; pendingVerify: { id: number; booking_id: number; guest_name: string; amount_paise: number; method: string }[] } | null;
   expenses: { total: number; count: number } | null;
   arrivals: unknown[];
   departures: unknown[];
-  pending: { total: number; count: number; items: { id: number; code: string; guest_name: string; room_number: string; balance: number }[] } | null;
-  activity: { id: number; at: string; detail: string; booking_id: number | null; user_name: string | null; staff_id: string | null; action: string }[];
+  inHouse: { id: number; check_out: string }[];
+  pending: { total: number; count: number; items: { id: number; guest_name: string; room_number: string; balance: number }[] } | null;
+  idMissing: { id: number; guest_name: string; room_number: string; reason: string | null }[];
+  formC: { id: number; guest_name: string; room_number: string }[];
+  week: { day: string; net: number }[] | null;
 }
-interface Month {
-  month: string;
-  revenue: { total: number; stays: { count: number } };
-  collections: { net: number; received: number; refunded: number };
-  expenses: { total: number; count: number };
-  net: number;
-  occupancyToDate: { from: string; through: string; days: number; rooms: number; nightsStayed: number; nightsAvailable: number; percent: number };
-  counts: { bookings: number; checkins: number };
-}
-interface Day {
-  opening: number | null;
-  cash: { received: number; refunds: number; expenses: number; adjustments: number; expectedClosing: number | null };
-  pendingVerification: number;
-  closed: { at: string } | null;
-}
+interface Month { occupancyToDate: { from: string; through: string; nightsStayed: number; nightsAvailable: number; percent: number } }
+interface Day { opening: number | null; cash: { received: number; refunds: number; expenses: number; adjustments: number; expectedClosing: number | null }; closed: { at: string } | null }
 
-const short = (d: string) => formatDate(d, { day: "numeric", month: "short" });
-const istDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+type Attn = { key: string; text: string; href?: string; run?: () => void; label: string; high?: boolean };
 
 /**
- * The owner's workspace: confirmed money today, what waits on a decision, occupancy with its formula,
- * the cash drawer, the month so far and what staff have done. Read only; each figure links to where it is managed.
- * Every figure comes from the server's own report logic: payments waiting for verification are never counted as received.
+ * The owner's one screen: money in today, money owed, spending, what needs a decision,
+ * tonight's rooms, the cash drawer and the last 7 days. UPI or bank money that nobody
+ * has confirmed is never counted as collected.
  */
 export default function OwnerPage() {
   const canReports = useCan("reports", "view");
   const canClosing = useCan("closing", "view");
-  const canHistory = useCan("history", "view");
   const q = useApi<Dash>(canReports ? "/api/dashboard" : null);
   const m = useApi<Month>(canReports ? "/api/reports/monthly" : null);
   const day = useApi<Day>(canReports && canClosing && q.data ? `/api/closing?day=${q.data.today}` : null);
   const map = useRoomMap(canReports);
+  const sheets = useSheets();
 
   if (!canReports) return <EmptyState title="The overview isn't available for your account">Ask the owner if you need to see the figures.</EmptyState>;
 
   const d = q.data;
-  const mo = m.data;
   const verify = d?.money?.pendingVerify ?? [];
   const verifyTotal = verify.reduce((s, p) => s + p.amount_paise, 0);
+  const states = [...map.states.values()];
+  const inHouse = states.filter((k) => k === "occupied" || k === "due_out").length;
+  const staying = d ? d.inHouse.filter((b) => b.check_out > d.today).length : 0;
+  const bookedTonight = staying + (d?.arrivals.length ?? 0);
+  const closed = states.filter((k) => k === "out_of_service").length;
+  const sellable = map.rooms.length - closed;
+  const freeTonight = Math.max(0, sellable - bookedTonight);
   const noPrice = map.rooms.filter((r) => !r.rate_ac_paise && !r.rate_nonac_paise);
-  const sellable = d ? d.rooms.total - d.rooms.maintenance : 0;
-  // Same room states as Today's rack, so "ready" means the same thing on both pages.
-  const readyNow = [...map.states.values()].filter((k) => k === "ready").length;
 
-  const attention: AttentionItem[] = [];
-  if (verify.length) attention.push({ key: "verify", text: <>{verify.length} UPI or bank payment{verify.length === 1 ? "" : "s"} ({formatINR(verifyTotal)}) entered but not yet confirmed</>, action: <Link href="/payments" className="hover:underline">Verify</Link> });
-  if (noPrice.length) attention.push({ key: "price", high: true, text: noPrice.length === map.rooms.length ? "No room has a price yet, so new bills start at zero" : `${noPrice.length} room${noPrice.length === 1 ? " has" : "s have"} no price yet`, action: <Link href="/settings" className="hover:underline">Set prices</Link> });
-  if (day.data && !day.data.closed && day.data.opening === null) attention.push({ key: "opening", text: "Opening cash for today hasn't been counted", action: <Link href="/reports" className="hover:underline">Count</Link> });
-  if (map.settings.data && !map.settings.data.stay.floorsConfirmed) attention.push({ key: "floors", text: "Which rooms are on which floor isn't confirmed yet", action: <Link href="/settings" className="hover:underline">Confirm</Link> });
+  const attention: Attn[] = [];
+  for (const p of verify) attention.push({ key: `v${p.id}`, text: `Confirm ${formatINR(p.amount_paise)} ${p.method === "upi" ? "UPI" : "bank transfer"} from ${p.guest_name}`, href: "/payments", label: "Confirm" });
+  for (const b of d?.idMissing ?? []) attention.push({ key: `i${b.id}`, text: `${b.guest_name}, room ${b.room_number}, checked in without ID${b.reason ? `: ${b.reason}` : ""}`, href: `/bookings/${b.id}`, label: "Add ID" });
+  for (const b of d?.formC ?? []) attention.push({ key: `c${b.id}`, high: true, text: `File Form C for ${b.guest_name}, room ${b.room_number}, within 24 hours of check-in`, href: `/bookings/${b.id}`, label: "Open" });
+  if (noPrice.length) attention.push({ key: "price", high: true, text: noPrice.length === map.rooms.length ? "No room has a price yet" : `${noPrice.length} room${noPrice.length === 1 ? " has" : "s have"} no price yet`, href: "/settings", label: "Set prices" });
+  if (day.data && !day.data.closed && day.data.opening === null) attention.push({ key: "opening", text: "Opening cash for today hasn't been counted", href: "/reports", label: "Count" });
+  if (map.settings.data && !map.settings.data.stay.floorsConfirmed) attention.push({ key: "floors", text: "Which rooms are on which floor isn't confirmed yet", href: "/settings", label: "Confirm" });
 
-  const byStaff = new Map<string, number>();
-  for (const a of d?.activity ?? []) {
-    if (istDay(a.at) !== d!.today) continue;
-    const who = a.user_name ?? "System";
-    byStaff.set(who, (byStaff.get(who) ?? 0) + 1);
-  }
-  const todayActivity = (d?.activity ?? []).filter((a) => istDay(a.at) <= d!.today);
+  const cash = day.data?.cash;
+  const week = d?.week ?? [];
+  const max = Math.max(1, ...week.map((w) => w.net));
+  const occ = m.data?.occupancyToDate;
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="animate-rise space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <div>
-          <h1 className="font-display text-[2rem] leading-9 tracking-[-0.01em] text-ink">Overview</h1>
+          <h1 className="font-display text-[2rem] leading-9 text-ink">Overview</h1>
           <p className="text-meta text-ink-3">{d ? formatDate(d.today, { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}</p>
         </div>
-        <nav className="flex gap-1 text-meta font-semibold" aria-label="Owner links">
-          {canClosing ? <Link href="/reports" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-sand-100">Daily closing</Link> : null}
-          <Link href="/reports?tab=monthly" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-sand-100">Monthly report</Link>
+        <nav className="flex gap-1 text-meta font-semibold" aria-label="Reports">
+          <Link href="/reports" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Daily closing</Link>
+          <Link href="/reports?tab=monthly" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Monthly report</Link>
         </nav>
       </header>
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
-      <section aria-label="Money today" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-4 xl:grid-cols-7 [&>*]:border-line [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
-        {!d ? Array.from({ length: 7 }).map((_, i) => <div key={i} className="p-3"><Skeleton className="h-11" /></div>) : (
-          <>
-            <Cell label="Collected today" value={formatINR(d.money?.net ?? 0)} sub="Confirmed, net of refunds" tone="ok" href="/payments" />
-            <Cell label="Cash received" value={formatINR(d.money?.byMethod.cash ?? 0)} sub="Confirmed cash" />
-            <Cell label="UPI received" value={formatINR(d.money?.byMethod.upi ?? 0)} sub="Confirmed UPI" />
-            <Cell label="Bank transfers" value={formatINR((d.money?.byMethod.bank ?? 0) + (d.money?.byMethod.other ?? 0))} sub="Confirmed bank" />
-            <Cell label="Awaiting verification" value={formatINR(verifyTotal)} sub={verify.length ? `${verify.length} not counted yet` : "Nothing waiting"} tone={verify.length ? "warn" : undefined} href="/payments" />
-            <Cell label="Outstanding balance" value={formatINR(d.pending?.total ?? 0)} sub={d.pending?.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"} still owe` : "All settled"} href="/payments" />
-            <Cell label="Expenses today" value={formatINR(d.expenses?.total ?? 0)} sub={`${d.expenses?.count ?? 0} recorded`} href="/expenses" />
-          </>
-        )}
+      {/* Three numbers, big */}
+      <section aria-label="Money today" className="border-b border-line pb-6">
+        <dl className="grid gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
+          <Big label="Collected today" value={d?.money ? formatINR(d.money.net) : null} sub={d?.money ? `Cash ${formatINR(d.money.byMethod.cash)} · UPI ${formatINR(d.money.byMethod.upi)} · Bank ${formatINR(d.money.byMethod.bank)}` : ""} href="/payments" />
+          <Big label="Due from guests" value={d?.pending ? formatINR(d.pending.total) : null} tone={d?.pending?.total ? "bad" : undefined} sub={d?.pending ? (d.pending.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"}: ${d.pending.items.slice(0, 3).map((b) => b.guest_name.split(" ")[0]).join(", ")}` : "Everyone has paid") : ""} href="/payments" />
+          <Big label="Expenses today" value={d?.expenses ? formatINR(d.expenses.total) : null} sub={d?.expenses ? `${d.expenses.count} entr${d.expenses.count === 1 ? "y" : "ies"}` : ""} href="/expenses" />
+        </dl>
+        {verifyTotal ? <p className="mt-4 text-meta font-medium text-warn-700">{formatINR(verifyTotal)} by UPI or bank is waiting for someone to confirm it arrived. It isn&apos;t counted in Collected yet.</p> : null}
       </section>
 
-      <NeedsAttention items={attention} />
+      {/* Needs attention: one line each, one button each */}
+      {attention.length ? (
+        <section aria-label="Needs attention">
+          <h2 className="mb-1 text-section text-ink">Needs attention <span className="ml-1 text-meta font-medium text-ink-3">{attention.length}</span></h2>
+          <ul className="divide-y divide-line">
+            {attention.map((a) => (
+              <li key={a.key} className="flex items-center justify-between gap-4 py-2.5">
+                <span className="flex min-w-0 items-center gap-3 text-body text-ink"><span className={cn("h-2 w-2 shrink-0 rounded-full", a.high ? "bg-bad-500" : "bg-warn-500")} aria-hidden /><span className="min-w-0">{a.text}</span></span>
+                {a.href ? <Link href={a.href} className="press inline-flex h-9 shrink-0 items-center rounded-[10px] border border-line-2 bg-surface px-3.5 text-meta font-semibold text-ink hover:bg-raised">{a.label}</Link> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Panel title="Rooms and occupancy" link={{ href: "/rooms", label: "Rooms" }}>
-          {!d ? <Skeleton className="h-40" /> : (
-            <>
-              <dl className="divide-y divide-line text-meta">
-                <Row label="Occupied now" value={`${d.rooms.occupied} of ${sellable} rooms`} />
-                <Row label="Reserved for tonight" value={String(d.rooms.reserved)} />
-                <Row label="Free now" value={`${d.rooms.available} · ${readyNow} clean and ready`} />
-                <Row label="Out of service" value={String(d.rooms.maintenance)} />
-                <Row label="Arrivals · departures left" value={`${d.arrivals.length} · ${d.departures.length}`} />
-                {mo ? <Row label={`Occupancy ${short(mo.occupancyToDate.from)} to ${short(mo.occupancyToDate.through)}`} value={`${mo.occupancyToDate.percent}%`} strong /> : null}
-              </dl>
-              {mo ? (
-                <p className="flex gap-1.5 pb-1 pt-2 text-xs text-ink-3">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{mo.occupancyToDate.nightsStayed} room-nights stayed ÷ {mo.occupancyToDate.nightsAvailable} available ({mo.occupancyToDate.rooms} rooms × {mo.occupancyToDate.days} nights). Rooms out of service are still counted as available, because closures aren&apos;t dated yet.</span>
-                </p>
-              ) : null}
-            </>
+      <div className="grid gap-8 lg:grid-cols-3 lg:gap-6">
+        <Block title="Rooms tonight" link={{ href: "/rooms", label: "Rooms" }}>
+          {!map.q.data || !d ? <Skeleton className="h-40" /> : (
+            <Rows rows={[
+              ["In house now", `${inHouse} of ${map.rooms.length}`],
+              ["Arriving today", String(d.arrivals.length)],
+              ["Free to sell tonight", String(freeTonight)],
+              ["Out of service", String(closed)],
+              ["Booked tonight", `${bookedTonight} of ${sellable}${sellable ? ` · ${Math.round((bookedTonight / sellable) * 100)}%` : ""}`, true],
+            ]} />
           )}
-        </Panel>
+          <button onClick={() => sheets.openBooking()} className="press mt-3 inline-flex h-9 items-center rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Quick booking</button>
+        </Block>
 
-        <Panel title="Cash drawer today" link={canClosing ? { href: "/reports", label: "Daily closing" } : undefined}>
-          {!canClosing ? <p className="py-2 text-meta text-ink-3">Your account can&apos;t see the daily closing.</p> : !day.data ? <Skeleton className="h-40" /> : (
-            <>
-              <dl className="divide-y divide-line text-meta">
-                <Row label="Opening cash" value={day.data.opening === null ? "Not counted" : formatINR(day.data.opening)} />
-                <Row label="+ Cash received" value={formatINR(day.data.cash.received)} />
-                <Row label="− Cash refunds" value={formatINR(day.data.cash.refunds)} />
-                <Row label="− Cash expenses" value={formatINR(day.data.cash.expenses)} />
-                {day.data.cash.adjustments ? <Row label="± Adjustments" value={formatINR(day.data.cash.adjustments)} /> : null}
-                <Row label="Expected in drawer" value={day.data.cash.expectedClosing === null ? "Count opening cash first" : formatINR(day.data.cash.expectedClosing)} strong={day.data.cash.expectedClosing !== null} />
-              </dl>
-              <p className="pb-1 pt-2 text-xs text-ink-3">{day.data.closed ? `Day closed ${formatDateTime(day.data.closed.at)}.` : "Day not closed yet."} Opening cash is not part of today&apos;s collections.</p>
-            </>
+        <Block title="Cash drawer" link={canClosing ? { href: "/reports", label: "Close day" } : undefined}>
+          {!canClosing ? <p className="text-meta text-ink-3">Daily closing isn&apos;t turned on for your account.</p> : !cash ? <Skeleton className="h-40" /> : (
+            <Rows rows={[
+              ["Opening cash", day.data?.opening === null || day.data?.opening === undefined ? "Not counted" : formatINR(day.data.opening)],
+              ["+ Cash received", formatINR(cash.received)],
+              ["− Cash refunds", formatINR(cash.refunds)],
+              ["− Cash expenses", formatINR(cash.expenses)],
+              ...(cash.adjustments ? [["± Adjustments", formatINR(cash.adjustments)] as [string, string]] : []),
+              ["Should be in drawer", cash.expectedClosing === null ? "Count opening cash first" : formatINR(cash.expectedClosing), true],
+            ]} />
           )}
-        </Panel>
+        </Block>
 
-        <Panel title={mo ? `${formatDate(`${mo.month}-01`, { month: "long" })} so far` : "This month"} link={{ href: "/reports?tab=monthly", label: "Full report" }}>
-          {m.error && !mo ? <ErrorNote onRetry={m.reload}>{m.error}</ErrorNote> : !mo ? <Skeleton className="h-40" /> : (
-            <dl className="divide-y divide-line text-meta">
-              <Row label="Billed for finished stays" value={formatINR(mo.revenue.total)} />
-              <Row label="Confirmed money in" value={formatINR(mo.collections.received)} />
-              <Row label="− Refunds paid" value={formatINR(mo.collections.refunded)} />
-              <Row label="− Expenses" value={formatINR(mo.expenses.total)} />
-              <Row label="Net cash flow" value={formatINR(mo.net)} strong />
-              <Row label="Bookings made · check-ins" value={`${mo.counts.bookings} · ${mo.counts.checkins}`} />
-            </dl>
+        <Block title="Last 7 days" link={{ href: "/reports?tab=monthly", label: "Reports" }}>
+          {!d ? <Skeleton className="h-40" /> : !week.length ? <p className="text-meta text-ink-3">No figures yet.</p> : (
+            <figure>
+              <div className="flex h-32 items-end gap-2" role="img" aria-label={`Money in over the last 7 days: ${week.map((w) => `${formatDate(w.day, { weekday: "short" })} ${formatINR(w.net)}`).join(", ")}`}>
+                {week.map((w, i) => (
+                  <div key={w.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                    <div className={cn("w-full max-w-9 rounded-[6px] transition-[height] duration-500 ease-out", i === week.length - 1 ? "bg-brand-600" : "bg-brand-200")} style={{ height: `${Math.max(3, (Math.max(0, w.net) / max) * 100)}%` }} title={formatINR(w.net)} />
+                    <span className="text-[11px] text-ink-3">{formatDate(w.day, { weekday: "short" })}</span>
+                  </div>
+                ))}
+              </div>
+              <figcaption className="mt-3 space-y-0.5 text-xs text-ink-3">
+                <p>Confirmed money in each day. Today {formatINR(week.at(-1)!.net)}.</p>
+                {occ ? <p className="font-semibold text-ink-2">Rooms booked this month so far: {occ.percent}%</p> : null}
+                {occ ? <p>{occ.nightsStayed} room-nights stayed ÷ {occ.nightsAvailable} available, {formatDate(occ.from, { day: "numeric", month: "short" })} to {formatDate(occ.through, { day: "numeric", month: "short" })}.</p> : null}
+              </figcaption>
+            </figure>
           )}
-        </Panel>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Staff activity today" link={canHistory ? { href: "/history?tab=activity", label: "All activity" } : undefined}>
-          {!d ? <Skeleton className="h-40" /> : (
-            <>
-              {byStaff.size ? (
-                <ul className="flex flex-wrap gap-1.5 py-1.5" aria-label="Actions by staff today">
-                  {[...byStaff].map(([who, n]) => <li key={who} className="rounded-full bg-sand-100 px-2.5 py-0.5 text-xs text-ink-2"><span className="font-semibold text-ink">{who}</span> · {n}</li>)}
-                </ul>
-              ) : null}
-              {todayActivity.length ? (
-                <ul className="divide-y divide-line text-meta">
-                  {todayActivity.slice(0, 6).map((a) => (
-                    <li key={a.id} className="flex items-baseline gap-2 py-2">
-                      <span className={cn("w-16 shrink-0 text-tiny font-semibold uppercase tracking-[0.06em]", KIND[kindOf(a.action)].cls)}>{KIND[kindOf(a.action)].label}</span>
-                      <span className="min-w-0 flex-1 truncate text-ink-2">{a.detail}{a.user_name ? <span className="text-ink-3"> · {a.user_name}</span> : null}</span>
-                      <span className="shrink-0 text-xs text-ink-3">{formatDateTime(a.at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="py-2 text-meta text-ink-3">Nothing recorded yet.</p>}
-            </>
-          )}
-        </Panel>
-
-        <Panel title="Outstanding balances" link={{ href: "/payments", label: "Payments" }}>
-          {!d ? <Skeleton className="h-40" /> : d.pending?.items.length ? (
-            <ul className="divide-y divide-line text-meta">
-              {[...d.pending.items].sort((a, b) => b.balance - a.balance).map((b) => (
-                <li key={b.id} className="flex items-center gap-3 py-2">
-                  <span className="tabular w-8 shrink-0 font-semibold text-ink">{b.room_number}</span>
-                  <Link href={`/bill?booking=${b.id}`} className="min-w-0 flex-1 truncate text-ink-2 hover:underline">{b.guest_name} <span className="text-ink-3">· {b.code}</span></Link>
-                  <span className="tabular shrink-0 font-semibold text-ink">{formatINR(b.balance)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="py-2 text-meta text-ink-3">No guest owes money.</p>}
-        </Panel>
+        </Block>
       </div>
     </div>
+  );
+}
+
+function Big({ label, value, sub, tone, href }: { label: string; value: string | null; sub: string; tone?: "bad"; href: string }) {
+  return (
+    <Link href={href} className="group block sm:px-8 sm:first:pl-0">
+      <dt className="text-body text-ink-3">{label}</dt>
+      <dd className={cn("mt-1 text-[2.5rem] font-semibold leading-[2.75rem] tracking-[-0.03em] tabular", tone === "bad" ? "text-bad-700" : "text-ink")}>{value ?? <Skeleton className="h-11 w-32" />}</dd>
+      <dd className="mt-1 truncate text-meta text-ink-3 group-hover:text-ink-2">{sub}</dd>
+    </Link>
+  );
+}
+
+function Block({ title, link, children }: { title: string; link?: { href: string; label: string }; children: React.ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-section text-ink">{title}</h2>
+        {link ? <Link href={link.href} className="inline-flex items-center text-meta font-semibold text-brand-700 hover:underline">{link.label}<IChevron className="h-4 w-4" /></Link> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Rows({ rows }: { rows: [string, string, boolean?][] }) {
+  return (
+    <dl className="divide-y divide-line border-t border-line">
+      {rows.map(([l, v, strong]) => (
+        <div key={l} className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className={cn("text-body", strong ? "font-semibold text-ink" : "text-ink-2")}>{l}</dt>
+          <dd className={cn("tabular text-body", strong ? "font-semibold text-ink" : "font-medium text-ink")}>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

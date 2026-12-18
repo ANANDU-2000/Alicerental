@@ -70,11 +70,11 @@ export function Commands({ user }: { user: SessionUser | null }) {
       if (k === "g" || k === "G") { pendingG.current = Date.now(); return; }
       if (k === "/") { e.preventDefault(); setOpen(true); }
       else if (k === "?") { e.preventDefault(); setHelp(true); }
-      else if ((k === "n" || k === "N") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new"); }
+      else if ((k === "n" || k === "N") && can(user, "bookings", "create")) { e.preventDefault(); window.dispatchEvent(new CustomEvent("ah:new-booking")); }
       else if ((k === "p" || k === "P") && can(user, "payments", "create")) { e.preventDefault(); go("/payments?record=1"); }
       else if ((k === "e" || k === "E") && can(user, "expenses", "create")) { e.preventDefault(); go("/expenses?new=1"); }
       else if ((k === "b" || k === "B") && can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create"))) { e.preventDefault(); go("/bill"); }
-      else if ((k === "w" || k === "W") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new?walkin=1"); }
+      else if ((k === "w" || k === "W") && can(user, "bookings", "create")) { e.preventDefault(); window.dispatchEvent(new CustomEvent("ah:new-booking")); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

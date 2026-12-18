@@ -12,10 +12,11 @@ const origin = new URL(BASE).origin;
 function client() {
   let cookie = "";
   return async function call(method, path, body, extra = {}) {
+    const { __form, ...headers } = extra;
     const res = await fetch(BASE + path, {
       method,
-      headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), origin, cookie, ...extra },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), origin, cookie, ...headers },
+      body: __form ?? (body !== undefined ? JSON.stringify(body) : undefined),
       redirect: "manual",
     });
     const set = res.headers.get("set-cookie");
@@ -24,6 +25,17 @@ function client() {
     const data = type.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer());
     return { status: res.status, data, type };
   };
+}
+// A 1x1 PNG, used as a stand-in guest ID photo.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+/** Uploads a file with the same signed-in client (multipart form). */
+async function upload(call, kind, refId, buf = PNG, mime = "image/png") {
+  // The client keeps its cookie inside; borrow it through a harmless request's headers.
+  const fd = new FormData();
+  fd.set("kind", kind);
+  if (refId) fd.set("refId", String(refId));
+  fd.set("file", new Blob([buf], { type: mime }), "id.png");
+  return call("POST", "/api/files", undefined, { __form: fd });
 }
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -201,8 +213,19 @@ await test("check-in needs a clean room; check-out marks it for cleaning", async
   room = (await owner("GET", "/api/rooms")).data.rooms.find((r) => r.id === ids.r01.id);
   assert.equal((await owner("POST", `/api/rooms/${ids.r01.id}/cleaning`, { version: room.version, to: "ready" })).status, 200);
   d = (await owner("GET", `/api/bookings/${ids.b1}`)).data.booking;
-  const ci = await owner("POST", `/api/bookings/${ids.b1}/checkin`, { version: d.version });
+  // The guest ID is asked for: no photo and no reason means no check-in.
+  const noId = await owner("POST", `/api/bookings/${ids.b1}/checkin`, { version: d.version });
+  assert.equal(noId.status, 409);
+  assert.equal(noId.data.code, "id_required");
+  const up = await upload(owner, "guest_id", ids.b1);
+  assert.equal(up.status, 200, JSON.stringify(up.data));
+  ids.idFile = up.data.id;
+  const ci = await owner("POST", `/api/bookings/${ids.b1}/checkin`, { version: d.version, idType: "aadhaar", idLast4: "4821" });
   assert.equal(ci.status, 200, JSON.stringify(ci.data));
+  const after = (await owner("GET", `/api/bookings/${ids.b1}`)).data;
+  assert.equal(after.idFiles.length, 1);
+  assert.equal(after.booking.id_type, "aadhaar");
+  assert.match(after.booking.id_proof, /xx4821/);
   const p = await owner("POST", `/api/bookings/${ids.b1}/payments`, { clientRef: uuid(), kind: "partial", method: "cash", amountPaise: 50000, verified: true });
   assert.equal(p.status, 200, JSON.stringify(p.data));
   const s = (await owner("GET", `/api/bookings/${ids.b1}`)).data;
@@ -378,6 +401,55 @@ await test("reception staff: bookings yes; prices, voids, backups, settings, sta
   assert.equal((await staff("POST", "/api/bookings", B({ roomId: ids.r02.id, checkIn: add(today, 32), checkOut: add(today, 33), guestName: "Special", ratePaise: 100000 }))).status, 403);
   const s = (await owner("GET", "/api/audit?q=Staff Made")).data.items[0];
   assert.match(s.staff_id, /^S\d{3}$/);
+});
+
+await test("guest ID photos: reception can see them, cleaning staff can't, and each view is logged", async () => {
+  const seen = await staff("GET", `/api/files/${ids.idFile}`);
+  assert.equal(seen.status, 200);
+  assert.match(seen.type, /image\/png/);
+  const cl = client();
+  assert.equal((await owner("POST", "/api/users", { name: "Mini", username: "mini", password: "clean-pass-2", role: "staff", permissions: { dashboard: ["view"], rooms: ["view"], cleaning: ["view", "edit"] } })).status, 200);
+  assert.equal((await cl("POST", "/api/auth/login", { username: "mini", password: "clean-pass-2" })).status, 200);
+  assert.equal((await cl("GET", `/api/files/${ids.idFile}`)).status, 403);
+  assert.equal((await upload(cl, "guest_id", ids.b1)).status, 403);
+  const [{ n }] = await sql`select count(*)::int as n from activity where action = 'guest_id.viewed'`;
+  assert.ok(n >= 1);
+});
+
+await test("check-in can skip the ID only with a reason, and the reason is saved", async () => {
+  const b = await owner("POST", "/api/bookings", B({ roomId: ids.r03.id, checkIn: today, checkOut: add(today, 1), guestName: "Skip Guest" }));
+  assert.equal(b.status, 200, JSON.stringify(b.data));
+  let v = (await owner("GET", `/api/bookings/${b.data.id}`)).data.booking.version;
+  const room = (await owner("GET", "/api/rooms")).data.rooms.find((r) => r.id === ids.r03.id);
+  if (room.cleaning_status !== "ready") await owner("POST", `/api/rooms/${room.id}/cleaning`, { version: room.version, to: "ready" });
+  assert.equal((await staff("POST", `/api/bookings/${b.data.id}/checkin`, { version: v, foreignGuest: true })).status, 409);
+  v = (await owner("GET", `/api/bookings/${b.data.id}`)).data.booking.version;
+  const ok = await staff("POST", `/api/bookings/${b.data.id}/checkin`, { version: v, idSkipReason: "Will send later" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  const bk = (await owner("GET", `/api/bookings/${b.data.id}`)).data.booking;
+  assert.equal(bk.id_skip_reason, "Will send later");
+  const dash = (await owner("GET", "/api/dashboard")).data;
+  assert.ok(dash.idMissing.some((x) => x.id === b.data.id));
+  const log = (await owner("GET", "/api/audit?q=Skip Guest")).data.items.find((x) => x.action === "booking.checked_in");
+  assert.match(log.detail, /without ID \(Will send later\)/);
+});
+
+await test("staff expenses: own entries only, no totals, edit only their own on the same day", async () => {
+  const mine = await staff("POST", "/api/expenses", { clientRef: uuid(), title: "Milk", category: "supplies", amountPaise: 6000, spentOn: today, method: "cash", notes: null });
+  assert.equal(mine.status, 200, JSON.stringify(mine.data));
+  const list = (await staff("GET", `/api/expenses?from=${today}&to=${today}`)).data;
+  assert.equal(list.total, null);
+  assert.equal(list.byCategory, null);
+  assert.ok(list.items.every((x) => x.title === "Milk"));
+  const item = list.items.find((x) => x.title === "Milk");
+  assert.equal((await staff("PATCH", `/api/expenses/${item.id}`, { version: item.version, title: "Milk and sugar", category: "supplies", amountPaise: 8000, spentOn: today, method: "cash" })).status, 200);
+  assert.equal((await staff("PATCH", `/api/expenses/${item.id}`, { version: item.version + 1, title: "Milk", category: "supplies", amountPaise: 8000, spentOn: add(today, -1), method: "cash" })).status, 403);
+  const ownerItem = (await owner("GET", `/api/expenses?from=${today}&to=${today}`)).data.items.find((x) => x.title !== "Milk and sugar");
+  assert.equal((await staff("PATCH", `/api/expenses/${ownerItem.id}`, { version: ownerItem.version, title: "Hacked", category: "other", amountPaise: 1, spentOn: today, method: "cash" })).status, 403);
+  const full = (await owner("GET", `/api/expenses?from=${today}&to=${today}`)).data;
+  assert.ok(full.total > 0);
+  const log = (await owner("GET", "/api/audit?q=Milk")).data.items.find((x) => x.action === "expense.updated");
+  assert.ok(log, "the staff edit shows in history");
 });
 
 await test("cleaning staff can change cleaning status but not make bookings", async () => {
