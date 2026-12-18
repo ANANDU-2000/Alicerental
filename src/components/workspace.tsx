@@ -42,6 +42,7 @@ export function Row({ label, value, strong, href }: { label: string; value: stri
 export const KIND = {
   booking: { label: "Booking", cls: "text-info-700" },
   payment: { label: "Payment", cls: "text-ok-700" },
+  bill: { label: "Bill", cls: "text-info-700" },
   cancel: { label: "Cancel", cls: "text-bad-700" },
   stay: { label: "Stay", cls: "text-brand-700" },
   room: { label: "Room", cls: "text-plum-700" },
@@ -54,6 +55,7 @@ export function kindOf(action: string): keyof typeof KIND {
   if (action === "booking.checked_in" || action === "booking.checked_out") return "stay";
   if (action.startsWith("booking.")) return "booking";
   if (action.startsWith("payment.")) return "payment";
+  if (action.startsWith("bill.")) return "bill";
   if (action.startsWith("room.")) return "room";
   if (action.startsWith("expense.") || action.startsWith("closing.")) return "money";
   return "staff";

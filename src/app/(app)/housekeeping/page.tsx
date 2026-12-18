@@ -21,7 +21,7 @@ const COLUMNS: { key: Clean; title: string; next?: { to: Clean; label: string };
 /** What matters to whoever is cleaning: is someone arriving, is someone still inside. */
 function situation(r: RoomView, today: string) {
   const o = r.occupant;
-  if (r.status === "maintenance") return { text: r.maintenance_note ? `Out of service · ${r.maintenance_note}` : "Out of service", urgent: false, icon: Wrench, rank: 3 };
+  if (r.status === "maintenance") return { text: r.maintenance_note ? `Out of service · ${r.maintenance_note}` : "Out of service", urgent: false, icon: Wrench, rank: 5 };
   if (o && o.status === "confirmed" && o.check_in <= today) return { text: `Guest arriving today${o.arrival_time ? ` at ${o.arrival_time}` : ""}`, urgent: true, icon: CalendarClock, rank: 0 };
   if (o && o.status === "checked_in" && o.check_out <= today) return { text: "Guest leaving today", urgent: false, icon: UserRound, rank: 1 };
   if (o && o.status === "checked_in") return { text: `Guest in room until ${formatDate(o.check_out, { day: "numeric", month: "short" })}`, urgent: false, icon: UserRound, rank: 2 };
@@ -47,11 +47,11 @@ export default function HousekeepingPage() {
 
   if (!canView) return <EmptyState title="Housekeeping isn't available for your account">Ask the owner to give you cleaning access.</EmptyState>;
 
-  const move = async (r: RoomView, to: Clean, label: string) => {
+  const move = async (r: RoomView, to: Clean) => {
     setBusy(r.id);
     try {
       await api(`/api/rooms/${r.id}/cleaning`, { method: "POST", body: { version: r.version, to } });
-      toast(`Room ${r.number}: ${label}`);
+      toast(`Room ${r.number} moved to ${COLUMNS.find((c) => c.key === to)!.title}`);
       refreshAll();
     } catch (err) {
       toast(err instanceof ApiError ? err.message : "Couldn't update the room. Try again.", "bad");
@@ -99,7 +99,7 @@ export default function HousekeepingPage() {
                     <li key={r.id} className={cn("rounded-md border bg-raised p-3", s.urgent ? "border-bad-500" : "border-line")}>
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="tabular text-lg font-semibold text-ink">Room {r.number}</p>
-                        <p className="text-xs text-ink-3">{r.floor === 0 ? "Ground" : `Floor ${r.floor}`}</p>
+                        <p className="text-xs text-ink-3">{r.floor === 0 ? "Ground floor" : r.floor === 1 ? "First floor" : `Floor ${r.floor}`}</p>
                       </div>
                       <p className={cn("mt-0.5 flex items-center gap-1.5 text-meta", s.urgent ? "font-semibold text-bad-700" : "text-ink-2")}>
                         {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}{s.text}
@@ -107,8 +107,8 @@ export default function HousekeepingPage() {
                       {r.cleaning_at ? <p className="mt-0.5 text-xs text-ink-3">Updated {formatDateTime(r.cleaning_at)}{r.cleaning_by_name ? ` by ${r.cleaning_by_name}` : ""}</p> : null}
                       {canEdit ? (
                         <div className="mt-2.5 flex flex-wrap gap-2">
-                          {c.next ? <Button size="sm" className="min-h-11 flex-1 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.next!.to, c.next!.label)}>{c.next.label}<ArrowRight className="h-4 w-4" aria-hidden /></Button> : null}
-                          {c.back ? <Button size="sm" variant="secondary" className="min-h-11 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.back!.to, c.back!.label)}><Undo2 className="h-4 w-4" aria-hidden />{c.back.label}</Button> : null}
+                          {c.next ? <Button size="sm" className="min-h-11 flex-1 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.next!.to)}>{c.next.label}<ArrowRight className="h-4 w-4" aria-hidden /></Button> : null}
+                          {c.back ? <Button size="sm" variant="secondary" className="min-h-11 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.back!.to)}><Undo2 className="h-4 w-4" aria-hidden />{c.back.label}</Button> : null}
                         </div>
                       ) : null}
                     </li>

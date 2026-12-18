@@ -163,7 +163,7 @@ export default function OwnerPage() {
       {d?.pending?.items.length ? (
         <Panel title="Largest balances" link={{ href: "/payments", label: "Payments" }}>
           <ul className="divide-y divide-line text-meta">
-            {d.pending.items.map((b) => (
+            {[...d.pending.items].sort((a, b) => b.balance - a.balance).map((b) => (
               <li key={b.id} className="flex items-center gap-3 py-2">
                 <span className="tabular w-10 shrink-0 font-semibold text-ink">{b.room_number}</span>
                 <Link href={`/bill?booking=${b.id}`} className="min-w-0 flex-1 truncate text-ink-2 hover:underline">{b.guest_name} <span className="text-ink-3">· {b.code}</span></Link>

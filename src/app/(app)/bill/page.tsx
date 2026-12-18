@@ -239,7 +239,7 @@ function BillWorkspace({ id }: { id: number }) {
           <section className="rounded-lg border border-line bg-surface px-4 py-3" aria-label="Take a payment">
             <h2 className="mb-3 text-meta font-semibold text-ink">Take a payment</h2>
             {d.summary.balance === 0 && !d.summary.pending ? <Notice tone="ok">Nothing is due on this bill.</Notice> : (
-              <PayBox key={`${formatKey(id, formKey)}`} d={d} online={online} onSaved={(r) => { setLastReceipt(r); setFormKey((k) => k + 1); q.reload(); }} />
+              <PayBox key={`${formatKey(id, formKey)}-${d.summary.balance}-${d.summary.pending ?? 0}`} d={d} online={online} onSaved={(r) => { setLastReceipt(r); setFormKey((k) => k + 1); q.reload(); }} />
             )}
             {lastReceipt ? <p className="mt-2 text-xs text-ok-700">Saved as {lastReceipt}.</p> : null}
           </section>
