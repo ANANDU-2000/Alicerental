@@ -138,13 +138,21 @@ function ExpensesInner() {
             <Card>
               <CardHeader icon={<Tags />} title="By category" />
               {d.byCategory.length ? (
-                <ul className="space-y-2 border-t border-line px-4 py-4 text-sm sm:px-5">
-                  {d.byCategory.map((c) => (
-                    <li key={c.category} className="flex justify-between gap-3">
-                      <span className="text-ink-2">{CATEGORY_LABEL[c.category] ?? c.category}</span>
-                      <span className="tabular font-medium">{formatINR(c.total)}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
+                  {d.byCategory.map((c) => {
+                    const max = Math.max(...d.byCategory.map((x) => x.total), 1);
+                    return (
+                      <li key={c.category}>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-ink-2">{CATEGORY_LABEL[c.category] ?? c.category}</span>
+                          <span className="tabular font-medium">{formatINR(c.total)}</span>
+                        </div>
+                        <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken">
+                          <div className="h-full rounded-full bg-terra-500/80" style={{ width: `${(c.total / max) * 100}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">Nothing yet.</p>}
             </Card>

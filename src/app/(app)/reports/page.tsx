@@ -68,7 +68,7 @@ function DailyClosing() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{formatDate(d.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+            <h2 className="font-display text-[1.75rem] leading-9 text-ink">{formatDate(d.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
             {d.closed ? <Badge tone="ok"><Lock className="mr-1 inline h-3 w-3" />Closed</Badge> : <Badge tone="warn">Open</Badge>}
           </div>
           {d.closed ? (
@@ -287,7 +287,7 @@ function Monthly() {
         q.error ? null : <Skeleton className="h-80 rounded-lg" />
       ) : (
         <>
-          <h2 className="text-lg font-semibold">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>
+          <h2 className="font-display text-[1.75rem] leading-9 text-ink">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat icon={<Wallet />} label="Money in (net of refunds)" value={formatINR(d.collections.net)} tone="ok" />
             <Stat icon={<Receipt />} label="Expenses" value={formatINR(d.expenses.total)} sub={`${d.expenses.count} entries`} />
