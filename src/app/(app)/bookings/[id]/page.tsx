@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, MessageCircle, Receipt, Building2, UserX, Check, X, Wallet, BedDouble, History } from "lucide-react";
+import { ArrowLeft, LogIn, LogOut, IndianRupee, Pencil, Ban, Phone, Printer, ReceiptIndianRupee, MessageCircle, Receipt, Building2, UserX, Check, X, Wallet, BedDouble, History } from "lucide-react";
 import { Button, Card, CardHeader, Badge, Dialog, Field, Input, MoneyInput, Checkbox, ErrorNote, Skeleton, KV, Notice, Textarea, useToast } from "@/components/ui";
 import { StatusBadge, unitLabel, KIND_LABEL, METHOD_LABEL, CLEAN_LABEL, MethodIcon } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -160,6 +160,9 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
         ) : null}
         {open && canEdit ? (
           <LinkButton href={`/bookings/${b.id}/edit`}><Pencil className="h-4 w-4" /> Edit</LinkButton>
+        ) : null}
+        {canBill || canPay ? (
+          <LinkButton href={`/bill?booking=${b.id}`}><ReceiptIndianRupee className="h-4 w-4" /> Quick bill</LinkButton>
         ) : null}
         {canBill ? (
           <LinkButton href={`/print/${b.id}?type=bill`}><Printer className="h-4 w-4" /> Bill</LinkButton>

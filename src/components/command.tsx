@@ -24,6 +24,8 @@ export const SHORTCUTS: { keys: string; what: string; whileTyping?: boolean }[] 
   { keys: "N", what: "New booking" },
   { keys: "P", what: "Record a payment" },
   { keys: "E", what: "Add an expense" },
+  { keys: "B", what: "Quick bill" },
+  { keys: "W", what: "Walk-in (book and check in now)" },
   { keys: "G then T", what: "Go to Today" },
   { keys: "G then R", what: "Go to Rooms" },
   { keys: "G then B", what: "Go to Bookings" },
@@ -71,6 +73,8 @@ export function Commands({ user }: { user: SessionUser | null }) {
       else if ((k === "n" || k === "N") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new"); }
       else if ((k === "p" || k === "P") && can(user, "payments", "create")) { e.preventDefault(); go("/payments?record=1"); }
       else if ((k === "e" || k === "E") && can(user, "expenses", "create")) { e.preventDefault(); go("/expenses?new=1"); }
+      else if ((k === "b" || k === "B") && can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create"))) { e.preventDefault(); go("/bill"); }
+      else if ((k === "w" || k === "W") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new?walkin=1"); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -114,17 +118,23 @@ function Palette({ user, open, onOpenChange, onHelp }: { user: SessionUser; open
     const out: Item[] = [];
     const add = (i: Item) => out.push(i);
     if (can(user, "bookings", "create")) add({ id: "a-book", group: "Actions", label: "New booking", keys: "N", href: "/bookings/new", icon: ICONS.newBooking, words: "new booking book walk in reservation" });
+    if (can(user, "bookings", "create")) add({ id: "a-walk", group: "Actions", label: "Walk-in: book and check in now", keys: "W", href: "/bookings/new?walkin=1", icon: ICONS.checkIn, words: "walk in walkin guest now check in" });
+    if (can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create"))) add({ id: "a-bill", group: "Actions", label: "Quick bill", keys: "B", href: "/bill", icon: ICONS.print, words: "quick bill pos invoice print receipt checkout pay" });
     if (can(user, "payments", "create")) add({ id: "a-pay", group: "Actions", label: "Record a payment", keys: "P", href: "/payments?record=1", icon: ICONS.recordPayment, words: "record payment money cash upi advance" });
     if (can(user, "expenses", "create")) add({ id: "a-exp", group: "Actions", label: "Add an expense", keys: "E", href: "/expenses?new=1", icon: ICONS.expenses, words: "add expense spend bill electricity" });
     const nav: [string, string, Item["icon"], boolean, string][] = [
       ["Today", "/", ICONS.today, can(user, "dashboard", "view"), "today dashboard home"],
       ["Rooms", "/rooms", ICONS.rooms, can(user, "rooms", "view"), "rooms map cleaning"],
       ["Bookings", "/bookings", ICONS.bookings, can(user, "bookings", "view"), "bookings calendar"],
+      ["Quick bill", "/bill", ICONS.print, can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create")), "quick bill pos billing"],
+      ["Housekeeping", "/housekeeping", ICONS.rooms, can(user, "cleaning", "view"), "housekeeping cleaning board rooms to clean"],
+      ["Overview (owner)", "/owner", ICONS.closing, can(user, "reports", "view"), "owner overview revenue month profit"],
       ["Payments and bills", "/payments", ICONS.payments, can(user, "payments", "view"), "payments bills receipts verify upi"],
       ["Expenses", "/expenses", ICONS.expenses, can(user, "expenses", "view"), "expenses"],
       ["Closing and reports", "/reports", ICONS.closing, can(user, "reports", "view") || can(user, "closing", "view"), "daily closing reports cash"],
       ["History", "/history", ICONS.history, can(user, "bookings", "view"), "history activity audit"],
-      ["Admin and settings", "/settings", ICONS.settings, true, "settings staff admin prices upi"],
+      ["Settings", "/settings", ICONS.settings, true, "settings admin prices upi account password"],
+      ["Staff and permissions", "/staff", ICONS.settings, can(user, "staff", "manage"), "staff users permissions access"],
     ];
     for (const [label, href, icon, ok, words] of nav) if (ok) add({ id: `g-${href}`, group: "Go to", label, href, icon, words });
     for (const r of rooms.data?.rooms ?? []) add({ id: `r-${r.id}`, group: "Rooms", label: `Room ${r.number}`, hint: r.floor === 0 ? "Ground floor" : "First floor", href: `/rooms`, icon: ICONS.rooms, words: `room ${r.number}` });
