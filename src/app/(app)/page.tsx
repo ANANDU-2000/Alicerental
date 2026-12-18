@@ -183,17 +183,17 @@ function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: Ro
     : k === "needs_cleaning" ? "Needs cleaning" : k === "cleaning" ? "Cleaning now" : k === "inspection" ? "To check"
     : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean · ready";
   return (
-    <button onClick={() => onOpen(r.id)} aria-label={`Room ${r.number}, ${tone.word}${occ ? `, ${occ.guest_name}` : ""}`}
+    <button onClick={() => onOpen(r.id)}
       className={cn("press group flex h-full min-h-[136px] w-full flex-col rounded-[16px] p-3.5 text-left transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]", tone.tile)}>
       <span className="flex items-start justify-between gap-2">
-        <span className={cn("text-[1.625rem] font-semibold leading-7 tracking-[-0.03em] tabular", tone.text)}>{r.number}</span>
+        <span className={cn("text-[1.625rem] font-semibold leading-7 tracking-[-0.03em] tabular", tone.text)}><span className="sr-only">Room </span>{r.number}</span>
         <span className={cn("mt-1 text-[11px] font-semibold", tone.text)}>{tone.word}</span>
       </span>
       <span className="mt-auto pt-3">
         <span className="block truncate text-body font-semibold text-ink">{name}</span>
         <span className="block truncate text-xs text-ink-2">{line}</span>
         <span className="mt-1.5 flex items-center justify-between text-xs">
-          <span className={cn("tabular font-semibold", due ? "text-bad-700" : "text-transparent")}>{due ? formatINR(due) : "·"}</span>
+          {due ? <span className="tabular font-semibold text-bad-700">{formatINR(due)}<span className="sr-only"> due</span></span> : <span aria-hidden />}
           {occ ? <span className={cn("text-[11px] font-semibold", tone.text)}>{occ.ac ? "AC" : "Non-AC"}</span> : null}
         </span>
       </span>

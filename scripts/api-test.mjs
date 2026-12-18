@@ -222,10 +222,10 @@ await test("check-in needs a clean room; check-out marks it for cleaning", async
   ids.idFile = up.data.id;
   const ci = await owner("POST", `/api/bookings/${ids.b1}/checkin`, { version: d.version, idType: "aadhaar", idLast4: "4821" });
   assert.equal(ci.status, 200, JSON.stringify(ci.data));
-  const after = (await owner("GET", `/api/bookings/${ids.b1}`)).data;
-  assert.equal(after.idFiles.length, 1);
-  assert.equal(after.booking.id_type, "aadhaar");
-  assert.match(after.booking.id_proof, /xx4821/);
+  const withId = (await owner("GET", `/api/bookings/${ids.b1}`)).data;
+  assert.equal(withId.idFiles.length, 1);
+  assert.equal(withId.booking.id_type, "aadhaar");
+  assert.match(withId.booking.id_proof, /xx4821/);
   const p = await owner("POST", `/api/bookings/${ids.b1}/payments`, { clientRef: uuid(), kind: "partial", method: "cash", amountPaise: 50000, verified: true });
   assert.equal(p.status, 200, JSON.stringify(p.data));
   const s = (await owner("GET", `/api/bookings/${ids.b1}`)).data;

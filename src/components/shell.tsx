@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { WifiOff, CloudUpload, RefreshCw, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { IToday, IOverview, IRooms, IBookings, IBill, IPayments, IClean, IExpenses, IReports, IStaff, IHistory, ISettings, IAccount, IPlus, ISearch, IMore } from "./icons";
 import { SheetsProvider } from "./front-desk/sheets";
+import { StaffAlerts, SoundToggle } from "./front-desk/alerts";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
@@ -172,6 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <div className="flex items-center gap-2.5">
             <span className="mr-1 text-meta text-ink-3">{today}</span>
+            {user ? <SoundToggle /> : null}
             {canBill && path !== "/bill" ? (
               <Link href="/bill" title="Quick bill (B)" className="press inline-flex h-9 items-center gap-2 rounded-[10px] border border-line-2 bg-surface px-3.5 text-button text-ink transition-colors hover:bg-raised">
                 <IBill className="h-4 w-4 text-ink-3" /> Quick bill
@@ -193,6 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
+            {user ? <SoundToggle className="h-10 w-10" /> : null}
             {user ? <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} aria-label="Search" className="press flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.045] text-ink-2"><ISearch className="h-5 w-5" /></button> : null}
           </div>
         </header>
@@ -229,6 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
         <Commands user={user} />
+        {user ? <StaffAlerts /> : null}
         <Dialog open={more} onOpenChange={setMore} title="More">
           <ul className="-mx-2 divide-y divide-line">
             {moreItems.map(({ href, label, icon: Icon }) => (
