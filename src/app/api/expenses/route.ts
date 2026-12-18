@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, lockClientRef } from "@/lib/db";
 import { route, readJson, HttpError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { expenseSchema, EXPENSE_CATEGORIES, METHODS } from "@/lib/schemas";
@@ -42,6 +42,7 @@ export const POST = route(async (req, { user }) => {
   const sql = db();
   return sql.begin(async (tx) => {
     if (input.clientRef) {
+      await lockClientRef(tx, input.clientRef);
       const [dup] = await tx<{ id: number }[]>`select id from expenses where client_ref = ${input.clientRef}`;
       if (dup) return { id: dup.id, duplicate: true };
     }

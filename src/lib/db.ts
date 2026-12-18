@@ -36,3 +36,12 @@ export function db(): postgres.Sql {
 }
 
 export type Tx = postgres.TransactionSql;
+
+/**
+ * Serialises requests that carry the same client reference (a double-tapped button, a retry after
+ * a dropped connection, two devices syncing the same draft). The second request waits for the first
+ * to commit, then finds its row and returns it instead of failing on the unique index.
+ */
+export async function lockClientRef(tx: Tx, ref: string) {
+  await tx`select pg_advisory_xact_lock(hashtextextended(${ref}, 0))`;
+}

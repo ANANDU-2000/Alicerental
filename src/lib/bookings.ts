@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { db, type Tx } from "./db";
+import { db, lockClientRef, type Tx } from "./db";
 import { HttpError, requirePerm } from "./api";
 import type { SessionUser } from "./auth";
 import { audit } from "./audit";
@@ -217,6 +217,7 @@ export async function createBooking(user: SessionUser, input: NewBooking) {
   if (input.checkInNow) requirePerm(user, "checkin", "edit");
   return sql.begin(async (tx) => {
     if (input.clientRef) {
+      await lockClientRef(tx, input.clientRef);
       const [existing] = await tx<{ id: number; code: string }[]>`select id, code from bookings where client_ref = ${input.clientRef}`;
       if (existing) return { id: existing.id, code: existing.code, duplicate: true };
     }
@@ -445,6 +446,7 @@ export async function addPayment(user: SessionUser, bookingId: number, p: NewPay
   if (p.kind === "refund" && !p.verified) throw new HttpError(400, "Record a refund only once it has been paid to the guest", "invalid");
   return db().begin(async (tx) => {
     if (p.clientRef) {
+      await lockClientRef(tx, p.clientRef);
       const [dup] = await tx<{ id: number; receipt_no: string }[]>`select id, receipt_no from payments where client_ref = ${p.clientRef}`;
       if (dup) return { id: dup.id, receiptNo: dup.receipt_no, duplicate: true };
     }
