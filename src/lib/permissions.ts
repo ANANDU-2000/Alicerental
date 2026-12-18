@@ -98,3 +98,22 @@ export function cleanPermissions(input: unknown): Permissions {
   }
   return out;
 }
+
+type PermUser = { role: string; permissions?: Permissions | null };
+
+/** Pages a signed-in user may open. Hiding a nav link does not stop someone typing the address. The server still checks every request. */
+const PAGE_RULES: { prefix: string; allowed: (u: PermUser) => boolean; what: string }[] = [
+  { prefix: "/bookings/new", allowed: (u) => can(u, "bookings", "create"), what: "make bookings" },
+  { prefix: "/bookings", allowed: (u) => can(u, "bookings", "view"), what: "bookings" },
+  { prefix: "/payments", allowed: (u) => can(u, "payments", "view"), what: "payments and bills" },
+  { prefix: "/expenses", allowed: (u) => can(u, "expenses", "view"), what: "expenses" },
+  { prefix: "/history", allowed: (u) => can(u, "bookings", "view"), what: "the activity history" },
+  { prefix: "/reports", allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view"), what: "reports" },
+];
+
+export function pageBlockedFor(user: PermUser | null, path: string): string | null {
+  if (!user) return null;
+  const rule = PAGE_RULES.find((r) => path === r.prefix || path.startsWith(r.prefix + "/"));
+  return rule && !rule.allowed(user) ? rule.what : null;
+}
+

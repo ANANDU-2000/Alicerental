@@ -5,14 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt } from "lucide-react";
-import { cn, Button, Dialog, Badge, useToast } from "./ui";
+import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { useApi, useOnline } from "@/lib/client/api";
 import { useDrafts, syncDrafts, removeDraft, isExpenseDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import type { SessionUser } from "@/lib/auth";
-import { can, type Module, type Action } from "@/lib/permissions";
+import { can, pageBlockedFor, type Module, type Action } from "@/lib/permissions";
 
 const ALL_NAV: { href: string; label: string; short: string; icon: typeof LayoutDashboard; module: Module }[] = [
   { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard, module: "dashboard" },
@@ -56,6 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const NAV = user ? ALL_NAV.filter((n) => can(user, n.module, "view")) : [];
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.hrefs.includes(n.href)) })).filter((g) => g.items.length);
   const canBook = !!user && can(user, "bookings", "create");
+  const blocked = pageBlockedFor(user, path);
 
   return (
     <UserCtx.Provider value={user}>
@@ -143,7 +144,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-9 lg:pb-14">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-9 lg:pb-14">
+          {blocked ? (
+            <div className="mx-auto mt-8 max-w-md space-y-3">
+              <Notice tone="warn">You don&apos;t have access to {blocked}. Ask the owner if you need it.</Notice>
+              <Link href="/" className="inline-block text-sm font-medium text-brand-700 underline">Back to dashboard</Link>
+            </div>
+          ) : children}
+        </main>
 
         {/* Mobile bottom navigation */}
         <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
