@@ -32,10 +32,10 @@ function LoginForm() {
     setError(null);
     setBusy(true);
     try {
-      await api("/api/auth/login", { method: "POST", body: { username: u, password: p } });
+      const r = await api<{ home?: string }>("/api/auth/login", { method: "POST", body: { username: u, password: p } });
       // Start every sign-in from live data: a copy saved under an earlier session can be out of date.
       await idb.clear("cache");
-      router.replace(safeNext(next));
+      router.replace(next ? safeNext(next) : safeNext(r.home ?? "/"));
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -82,6 +82,7 @@ function LoginForm() {
         <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </Field>
       <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password}>Sign in</Button>
+      <p className="text-center text-xs text-ink-3">Forgot your password? Ask the owner to reset it.</p>
     </form>
   );
 }

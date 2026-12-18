@@ -76,6 +76,8 @@ export async function seedDemo(sql: postgres.Sql) {
       const rate = o.ac ? (["03", "06"].includes(o.room) ? 220000 : 200000) : 150000;
       const c = priceBooking({ ...snap, rate_paise: rate }, { checkIn, checkOut, adults: o.adults ?? 2, extraBeds: o.beds ?? 0, extraPaise: 0, discountPaise: 0 });
       const by = o.g % 2 ? reception.id : owner.id;
+      // Bookings are made two days before arrival, but never in the future: a demo booking for next week was made earlier today.
+      const made = new Date(Math.min(Date.parse(`${addDays(checkIn, -2)}T10:00:00+05:30`), Date.now() - 3_600_000));
       const [b] = await tx<{ id: number; code: string }[]>`
         insert into bookings (room_id, ac, guest_name, guest_phone, adults, children, extra_beds, company_name, check_in, check_out, status,
           billing_mode, grace_minutes, base_occupancy, rate_paise, bed_rate_paise, guest_rate_paise, units, room_charge_paise, bed_charge_paise,
@@ -84,10 +86,10 @@ export async function seedDemo(sql: postgres.Sql) {
           ${checkIn}, ${checkOut}, ${o.status}, 'nights', 60, 2, ${rate}, 30000, 20000, ${c.units}, ${c.roomCharge}, ${c.bedCharge}, ${c.guestCharge}, ${c.total},
           ${o.status === "checked_in" || o.status === "checked_out" ? new Date(`${checkIn}T14:00:00+05:30`) : null},
           ${o.status === "checked_out" ? new Date(`${checkOut}T10:30:00+05:30`) : null}, ${by}, ${by},
-          ${new Date(`${addDays(checkIn, -2)}T10:00:00+05:30`)}, ${o.in === 0 ? "walk_in" : "reservation"}, 'DEMO')
+          ${made}, ${o.in === 0 ? "walk_in" : "reservation"}, 'DEMO')
         returning id, code`;
       await tx`insert into activity (at, user_id, staff_id, user_name, action, entity, entity_id, booking_id, detail)
-               values (${new Date(`${addDays(checkIn, -2)}T10:00:00+05:30`)}, ${by}, ${users.find((u) => u.id === by)!.staff_id}, ${users.find((u) => u.id === by)!.name},
+               values (${made}, ${by}, ${users.find((u) => u.id === by)!.staff_id}, ${users.find((u) => u.id === by)!.name},
                        'booking.created', 'booking', ${String(b.id)}, ${b.id}, ${`${b.code} · Room ${o.room} · ${GUESTS[o.g][0]} (demo)`})`;
       for (const [kind, method, amount] of o.pay ?? []) {
         const at = new Date(`${kind === "advance" ? addDays(checkIn, -1) : kind === "final" ? checkOut : checkIn}T11:00:00+05:30`);

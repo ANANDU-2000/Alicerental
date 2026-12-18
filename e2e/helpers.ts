@@ -22,6 +22,9 @@ export function day(offset: number) {
 /** Pages a signed-in owner can open, for the layout and accessibility checks. */
 export const PAGES = [
   { path: "/", name: "today" },
+  { path: "/owner", name: "owner" },
+  { path: "/bill", name: "quick-bill" },
+  { path: "/housekeeping", name: "housekeeping" },
   { path: "/rooms", name: "rooms" },
   { path: "/bookings", name: "bookings" },
   { path: "/bookings/new", name: "new-booking" },

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search, ReceiptIndianRupee, BrushCleaning, ChartNoAxesCombined, UsersRound, UserRound } from "lucide-react";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
@@ -17,13 +17,18 @@ import { can, pageBlockedFor, type Module, type Action } from "@/lib/permissions
 
 type NavItem = { href: string; label: string; short: string; icon: typeof LayoutDashboard; allowed: (u: SessionUser) => boolean; also?: string[] };
 const ALL_NAV: NavItem[] = [
+  { href: "/owner", label: "Overview", short: "Overview", icon: ChartNoAxesCombined, allowed: (u) => can(u, "reports", "view") },
   { href: "/", label: "Today", short: "Today", icon: LayoutDashboard, allowed: (u) => can(u, "dashboard", "view") },
   { href: "/rooms", label: "Rooms", short: "Rooms", icon: BedDouble, allowed: (u) => can(u, "rooms", "view") },
   { href: "/bookings", label: "Bookings", short: "Bookings", icon: CalendarDays, allowed: (u) => can(u, "bookings", "view") },
+  { href: "/bill", label: "Quick bill", short: "Bill", icon: ReceiptIndianRupee, allowed: (u) => can(u, "bookings", "view") && (can(u, "bills", "view") || can(u, "payments", "create")) },
   { href: "/payments", label: "Payments & bills", short: "Money", icon: Wallet, allowed: (u) => can(u, "payments", "view"), also: ["/expenses", "/reports"] },
+  { href: "/housekeeping", label: "Housekeeping", short: "Cleaning", icon: BrushCleaning, allowed: (u) => can(u, "cleaning", "view") },
   { href: "/expenses", label: "Expenses", short: "Expenses", icon: Receipt, allowed: (u) => can(u, "expenses", "view") },
   { href: "/reports", label: "Closing & reports", short: "Closing", icon: Landmark, allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view") },
+  { href: "/staff", label: "Staff & permissions", short: "Staff", icon: UsersRound, allowed: (u) => can(u, "staff", "manage") },
   { href: "/history", label: "History", short: "History", icon: History, allowed: (u) => can(u, "bookings", "view") },
+  { href: "/settings", label: "Business settings", short: "Settings", icon: Settings, allowed: (u) => can(u, "settings", "edit") },
 ];
 const UserCtx = createContext<SessionUser | null>(null);
 const DemoCtx = createContext(false);
@@ -34,13 +39,15 @@ export function useCan(module: Module, action: Action = "view") {
   return can(useContext(UserCtx), module, action);
 }
 
+/** Operations first, in the order reception works; money, management and settings after. Each person sees only what they may open. */
 const NAV_GROUPS: { label: string | null; hrefs: string[] }[] = [
-  { label: null, hrefs: ["/", "/rooms", "/bookings"] },
-  { label: "Money", hrefs: ["/payments", "/expenses", "/reports"] },
-  { label: "Records", hrefs: ["/history"] },
+  { label: "Operations", hrefs: ["/owner", "/", "/rooms", "/bookings", "/bill", "/payments", "/housekeeping"] },
+  { label: "Finance", hrefs: ["/expenses", "/reports"] },
+  { label: "Management", hrefs: ["/staff", "/history"] },
+  { label: "Settings", hrefs: ["/settings"] },
 ];
 /** Phone tab bar: the four working areas plus More. Money opens whichever money page this person may see. */
-const TAB_HREFS = ["/", "/rooms", "/bookings"];
+const TAB_HREFS = ["/", "/rooms", "/bookings", "/bill"];
 const MONEY_HREFS = ["/payments", "/expenses", "/reports"];
 
 function isAdmin(path: string) {
@@ -59,17 +66,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion();
   const [rail, setRail] = useState(false);
   const [more, setMore] = useState(false);
+  const [actions, setActions] = useState(false);
   useEffect(() => { setRail(localStorage.getItem("ah.rail") === "1"); }, []);
-  useEffect(() => { setMore(false); }, [path]);
+  useEffect(() => { setMore(false); setActions(false); }, [path]);
   const toggleRail = () => setRail((r) => { localStorage.setItem("ah.rail", r ? "0" : "1"); return !r; });
   // Until we know who is signed in, show no tabs, so staff never see a tab they can't open.
   const NAV = user ? ALL_NAV.filter((n) => n.allowed(user)) : [];
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.hrefs.includes(n.href)) })).filter((g) => g.items.length);
   const canBook = !!user && can(user, "bookings", "create");
+  const canBill = !!user && can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create"));
+  const canPay = !!user && can(user, "payments", "create");
+  const canCheck = !!user && can(user, "checkin", "edit") && can(user, "dashboard", "view");
   const blocked = pageBlockedFor(user, path);
-  const tabs = NAV.filter((n) => TAB_HREFS.includes(n.href));
+  // Cleaning staff (no bookings) get Housekeeping as a tab; everyone else finds it under More.
+  const tabHrefs = user && !can(user, "bookings", "view") ? [...TAB_HREFS, "/housekeeping"] : TAB_HREFS;
+  const tabs = NAV.filter((n) => tabHrefs.includes(n.href));
   const money = NAV.find((n) => MONEY_HREFS.includes(n.href));
-  const moreItems = NAV.filter((n) => !TAB_HREFS.includes(n.href) && n !== money);
+  const moreItems = NAV.filter((n) => !tabHrefs.includes(n.href) && n !== money);
   const moneyActive = MONEY_HREFS.some((h) => isActive(path, h));
   // Expenses and Reports live under the Money tab when it is shown, so only one tab lights up.
   const moreActive = isAdmin(path) || moreItems.some((n) => isActive(path, n.href) && !(money && MONEY_HREFS.includes(n.href)));
@@ -98,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className={cn("flex-1 space-y-6 overflow-y-auto pt-3", rail ? "px-2" : "px-3")} aria-label="Main">
             {groups.map((g) => (
               <div key={g.label ?? "main"}>
-                {g.label && !rail ? <p className="px-3 pb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{g.label}</p> : g.label ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
+                {g.label && groups.length > 1 && !rail ? <p className="px-3 pb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{g.label}</p> : g.label && groups.length > 1 ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
                 <div className="space-y-0.5">
                   {g.items.map(({ href, label, icon: Icon }) => {
                     const active = isActive(path, href);
@@ -123,14 +136,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className={cn("space-y-1 border-t border-line py-3", rail ? "px-2" : "px-3")}>
             {rail ? null : <SyncStatus />}
             {rail ? null : <InstallButton className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-sand-100 hover:text-ink" />}
-            <Link
-              href="/settings"
-              title={rail ? "Admin & settings" : undefined}
-              aria-current={isAdmin(path) ? "page" : undefined}
-              className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-brand-100 text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
-            >
-              <Settings className="h-[18px] w-[18px]" />{rail ? <span className="sr-only">Admin &amp; settings</span> : "Admin & settings"}
-            </Link>
+            {user && !can(user, "settings", "edit") ? (
+              <Link
+                href="/settings"
+                title={rail ? "My account" : undefined}
+                aria-current={isAdmin(path) ? "page" : undefined}
+                className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-brand-100 text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
+              >
+                <UserRound className="h-[18px] w-[18px]" />{rail ? <span className="sr-only">My account</span> : "My account"}
+              </Link>
+            ) : null}
             {user ? (
               <div className={cn("flex items-center gap-3 rounded-md py-2", rail ? "justify-center" : "px-3")} title={rail ? `${user.name} · ${user.staff_id}` : undefined}>
                 <Avatar name={user.name} />
@@ -155,6 +170,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <div className="flex items-center gap-3">
             <span className="text-meta text-ink-3">{today}</span>
+            {canBill && path !== "/bill" ? (
+              <Link href="/bill" title="Quick bill (B)" className="inline-flex h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-3 text-button text-ink transition-colors hover:bg-raised">
+                <ReceiptIndianRupee className="h-4 w-4" /> Quick bill <Kbd className="ml-0.5 h-5 min-w-5">B</Kbd>
+              </Link>
+            ) : null}
+            {canBook && !path.startsWith("/bookings/new") ? (
+              <Link href="/bookings/new?walkin=1" title="Walk-in: book and check in now (W)" className="inline-flex h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-3 text-button text-ink transition-colors hover:bg-raised">
+                Walk-in <Kbd className="ml-0.5 h-5 min-w-5">W</Kbd>
+              </Link>
+            ) : null}
             {canBook && !path.startsWith("/bookings/new") ? (
               <Link href="/bookings/new" title="New booking (N)" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3.5 text-button text-white transition-colors hover:bg-brand-700">
                 <Plus className="h-4 w-4 stroke-[2.25]" /> New booking <Kbd className="ml-0.5 h-5 min-w-5 border-white/25 bg-white/10 text-white/80">N</Kbd>
@@ -172,10 +197,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1">
             <SyncStatus compact />
             {user ? <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-sand-100"><Search className="h-5 w-5" /></button> : null}
-            {canBook && !path.startsWith("/bookings/new") ? (
-              <Link href="/bookings/new" aria-label="New booking" className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white transition-transform active:scale-95">
+            {(canBook || canBill || canPay) && !path.startsWith("/bookings/new") ? (
+              <button onClick={() => setActions(true)} aria-label="Quick actions" aria-haspopup="dialog" className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white transition-transform active:scale-95">
                 <Plus className="h-5 w-5 stroke-[2.25]" />
-              </Link>
+              </button>
             ) : null}
           </div>
         </header>
@@ -208,12 +233,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
         <Commands user={user} />
+        <Dialog open={actions} onOpenChange={setActions} title="Quick actions">
+          <ul className="-mx-2 grid grid-cols-2 gap-2">
+            {[
+              canBook && { href: "/bookings/new", label: "New booking", icon: Plus },
+              canBook && { href: "/bookings/new?walkin=1", label: "Walk-in", icon: Plus },
+              canCheck && { href: "/#arrivals", label: "Check in", icon: CalendarDays },
+              canCheck && { href: "/#departures", label: "Check out", icon: CalendarDays },
+              canBill && { href: "/bill", label: "Quick bill", icon: ReceiptIndianRupee },
+              canPay && { href: "/payments?record=1", label: "Record payment", icon: Wallet },
+            ].filter((a): a is { href: string; label: string; icon: typeof Plus } => !!a).map(({ href, label, icon: Icon }) => (
+              <li key={label}><Link href={href} onClick={() => setActions(false)} className="flex h-14 items-center gap-3 rounded-md border border-line px-3 text-body font-semibold text-ink hover:bg-raised"><Icon className="h-5 w-5 text-brand-700" />{label}</Link></li>
+            ))}
+          </ul>
+        </Dialog>
         <Dialog open={more} onOpenChange={setMore} title="More">
           <ul className="-mx-2 divide-y divide-line">
             {moreItems.map(({ href, label, icon: Icon }) => (
               <li key={href}><Link href={href} className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Icon className="h-5 w-5 text-ink-3" />{label}</Link></li>
             ))}
-            <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Settings className="h-5 w-5 text-ink-3" />Admin &amp; settings</Link></li>
+            {user && !can(user, "settings", "edit") ? <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><UserRound className="h-5 w-5 text-ink-3" />My account</Link></li> : null}
           </ul>
           <InstallButton label="Install app on this phone" className="mt-2 flex h-12 w-full items-center gap-3 rounded-md px-2 text-body font-medium text-brand-700 hover:bg-sand-100 [&>svg]:h-5 [&>svg]:w-5" />
           {user ? (

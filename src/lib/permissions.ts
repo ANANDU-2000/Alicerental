@@ -108,6 +108,9 @@ const PAGE_RULES: { prefix: string; allowed: (u: PermUser) => boolean; what: str
   { prefix: "/payments", allowed: (u) => can(u, "payments", "view"), what: "payments and bills" },
   { prefix: "/expenses", allowed: (u) => can(u, "expenses", "view"), what: "expenses" },
   { prefix: "/history", allowed: (u) => can(u, "bookings", "view"), what: "the activity history" },
+  { prefix: "/bill", allowed: (u) => can(u, "bookings", "view") && (can(u, "bills", "view") || can(u, "payments", "create")), what: "quick billing" },
+  { prefix: "/owner", allowed: (u) => can(u, "reports", "view"), what: "the owner overview" },
+  { prefix: "/housekeeping", allowed: (u) => can(u, "cleaning", "view"), what: "housekeeping" },
   { prefix: "/reports", allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view"), what: "reports" },
 ];
 
