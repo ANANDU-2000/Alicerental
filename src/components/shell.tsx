@@ -44,7 +44,7 @@ const TAB_HREFS = ["/", "/rooms", "/bookings"];
 const MONEY_HREFS = ["/payments", "/expenses", "/reports"];
 
 function isAdmin(path: string) {
-  return ["/settings", "/reports", "/staff"].some((p) => path === p || path.startsWith(p + "/"));
+  return ["/settings", "/staff"].some((p) => path === p || path.startsWith(p + "/"));
 }
 
 function isActive(path: string, href: string) {
