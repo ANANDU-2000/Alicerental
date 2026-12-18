@@ -292,7 +292,7 @@ function RoomRack({ rooms, states, today, stays, loading, floorsConfirmed, showM
           {shown.map((f) => (
             <div key={f}>
               {shown.length > 1 ? <p className="mb-1.5 text-tiny font-semibold uppercase tracking-[0.08em] text-ink-3">{f === 0 ? "Ground floor" : f === 1 ? "First floor" : `Floor ${f}`}</p> : null}
-              <ul className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-4">
+              <ul className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-4 xl:grid-cols-3 min-[1600px]:grid-cols-4">
                 {rooms.filter((r) => r.floor === f).map((r) => {
                   const st = states.get(r.id)!;
                   const stay = stays.get(r.id);
