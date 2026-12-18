@@ -193,9 +193,12 @@ function Tag({ p, ox, oy, room, compact, selected, dim, refCb, onSelect, onMove 
         <rect x={c.x - w / 2} y={c.y - h / 2} width={w} height={h} rx={h / 2} strokeWidth={selected ? 0 : 1} className="transition-[filter] group-hover:brightness-[0.97]" />
         {selected ? <rect x={c.x - w / 2 - 2} y={c.y - h / 2 - 2} width={w + 4} height={h + 4} rx={h / 2 + 2} fill="none" className="stroke-brand-600" strokeWidth="2" /> : null}
         <rect x={c.x - w / 2 - 3} y={c.y - h / 2 - 3} width={w + 6} height={h + 6} rx={h / 2 + 3} fill="none" className="stroke-brand-500 opacity-0 group-focus-visible:opacity-100" strokeWidth="2" />
-        <text x={c.x - w / 2 + 10} y={c.y + 4.5} stroke="none" className="fill-current text-[12.5px] font-semibold tabular-nums">{room.number}</text>
-        <Icon x={c.x - w / 2 + 30} y={c.y - 7} width={14} height={14} strokeWidth={2} fill="none" stroke="currentColor" />
-        {compact ? null : <text x={c.x - w / 2 + 48} y={c.y + 4} stroke="none" className="fill-current text-[11.5px] font-medium">{word}</text>}
+        {/* One text element, so assistive tech reads the marker as "06 Ready" (with the space) */}
+        <text x={c.x - w / 2 + 10} y={c.y + 4.5} stroke="none" className="fill-current text-[12.5px] font-semibold tabular-nums">
+          {room.number}
+          {compact ? null : <tspan x={c.x - w / 2 + 45} y={c.y + 4} className="text-[11.5px] font-medium">{" " + word}</tspan>}
+        </text>
+        <Icon x={c.x - w / 2 + 30} y={c.y - 7} width={14} height={14} strokeWidth={2} fill="none" stroke="currentColor" aria-hidden />
       </g>
     </g>
   );

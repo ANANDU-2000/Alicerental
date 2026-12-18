@@ -168,7 +168,7 @@ function PaymentsInner() {
             ]}
           />
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-5">
+          <div className="mt-5 grid gap-5 *:min-w-0 lg:grid-cols-5">
             <Card className="lg:col-span-3">
               <CardHeader icon={<Wallet />} title="Payments" subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.payments.length ? (

@@ -16,6 +16,7 @@ import { roomState, needsAction, ROOM_STATE, type RoomStateKey } from "@/lib/roo
 import { RoomMap, type MapRoom } from "@/components/room-map/RoomMap";
 import { RoomPanel, RoomStateBadge } from "@/components/room-map/RoomPanel";
 import { effectiveLayout } from "@/components/room-map/geometry";
+import { roomAriaLabel } from "@/components/room-map/use-rooms";
 
 type Cleaning = RoomView["cleaning_status"];
 
@@ -84,7 +85,7 @@ export default function RoomsPage() {
 
   const mapRooms: MapRoom[] = active.map((r) => {
     const k = states.get(r.id)!;
-    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: `Room ${r.number}, ${r.floor === 0 ? "ground" : "first"} floor, ${ROOM_STATE[k].label}${r.occupant ? `, ${r.occupant.guest_name}` : ""}` };
+    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: roomAriaLabel(r, k) };
   });
   const shownFloors = floors.filter((f) => active.some((r) => r.floor === f));
   const floorLine = shownFloors.map((f) => {

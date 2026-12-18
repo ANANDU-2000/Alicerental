@@ -331,7 +331,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
       </div>
 
       {dialog === "pay" ? <PaymentDialog b={b} balance={summary.balance} paid={summary.paid} pending={summary.pending ?? 0} onClose={() => setDialog(null)} /> : null}
-      {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} /> : null}
+      {dialog === "checkout" ? <CheckoutDialog b={b} onClose={() => setDialog(null)} onStale={q.reload} onPay={canPay && online ? () => setDialog("pay") : undefined} /> : null}
       {dialog === "cancel" || dialog === "noshow" ? <CancelDialog b={b} paid={summary.paid} type={dialog === "noshow" ? "no_show" : "cancelled"} onClose={() => setDialog(null)} /> : null}
       {dialog === "void" && voidTarget ? <VoidDialog p={voidTarget} onClose={() => { setDialog(null); setVoidTarget(null); }} /> : null}
     </div>
@@ -363,7 +363,7 @@ function Row({ label, value, strong }: { label: React.ReactNode; value: React.Re
   );
 }
 
-function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () => void; onStale: () => void }) {
+function CheckoutDialog({ b, onClose, onStale, onPay }: { b: BookingRow; onClose: () => void; onStale: () => void; onPay?: () => void }) {
   const toast = useToast();
   const canBill = useCan("bills", "view");
   const [done, setDone] = useState(false);
@@ -422,6 +422,7 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
+          {qd && qd.balance > 0 && onPay && !allow ? <Button variant="secondary" onClick={onPay}>Record payment</Button> : null}
           <Button onClick={go} loading={busy} disabled={!qd || (qd.balance > 0 && !allow)}>Check out</Button>
         </>
       }
@@ -444,8 +445,8 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
           </dl>
           {qd.balance > 0 ? (
             <>
-              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out, using Record payment.{qd.pending ? " Payments waiting for verification don't count yet." : ""}</Notice>
-              <Checkbox id="allow-bal" checked={allow} onChange={setAllow} label="Check out anyway, with the balance still owed" description="The amount stays in Pending payments." />
+              <Notice tone="warn">Collect {formatINR(qd.balance)} before check-out{onPay ? " with Record payment" : ""}.{qd.pending ? " Payments waiting for verification don't count yet." : ""}</Notice>
+              <Checkbox id="allow-bal" checked={allow} onChange={setAllow} label="Check out anyway, with the balance still owed" description="The amount stays under Balances owed on the Payments page." />
             </>
           ) : qd.balance < 0 ? (
             <Notice tone="warn">The guest has paid {formatINR(-qd.balance)} more than the bill. Record a refund after check-out.</Notice>
