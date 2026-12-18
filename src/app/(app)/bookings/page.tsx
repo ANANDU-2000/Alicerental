@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, Card, PageHeader, Skeleton, ErrorNote, EmptyState, Segmented, cn } from "@/components/ui";
 import { BookingRow, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
@@ -35,13 +35,6 @@ function BookingsInner() {
       <PageHeader
         title="Bookings"
         subtitle="Open bookings. Closed and cancelled ones are in History."
-        actions={
-          canCreate ? (
-            <Link href="/bookings/new" className="inline-flex h-11 lg:hidden items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(13,52,41,0.3)] transition-colors hover:bg-brand-700">
-              <Plus className="h-4 w-4" /> New booking
-            </Link>
-          ) : null
-        }
       />
       <div className="mb-4 overflow-x-auto">
         <Segmented ariaLabel="Which bookings" className="min-w-full sm:min-w-0" value={view} onChange={(v) => router.replace(`/bookings?view=${v}`, { scroll: false })} options={VIEWS.map(({ value, label }) => ({ value, label }))} />

@@ -18,7 +18,7 @@ export function useRoomMap(enabled = true) {
   const layout = useMemo(() => effectiveLayout(rooms, settings.data?.layout), [rooms, settings.data?.layout]);
   const mapRooms: MapRoom[] = useMemo(() => rooms.map((r) => {
     const k = states.get(r.id)!;
-    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: `Room ${r.number}, ${r.floor === 0 ? "ground" : "first"} floor, ${ROOM_STATE[k].label}${r.occupant ? `, ${r.occupant.guest_name}` : ""}` };
+    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: `Room ${r.number}, ${ROOM_STATE[k].short}, ${r.floor === 0 ? "ground" : "first"} floor${ROOM_STATE[k].label !== ROOM_STATE[k].short ? `, ${ROOM_STATE[k].label}` : ""}${r.occupant ? `, ${r.occupant.guest_name}` : ""}` };
   }), [rooms, states]);
   return { q, settings, today, rooms, states, layout, mapRooms };
 }

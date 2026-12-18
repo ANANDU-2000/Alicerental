@@ -71,7 +71,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const money = NAV.find((n) => MONEY_HREFS.includes(n.href));
   const moreItems = NAV.filter((n) => !TAB_HREFS.includes(n.href) && n !== money);
   const moneyActive = MONEY_HREFS.some((h) => isActive(path, h));
-  const moreActive = isAdmin(path) || moreItems.some((n) => isActive(path, n.href));
+  // Expenses and Reports live under the Money tab when it is shown, so only one tab lights up.
+  const moreActive = isAdmin(path) || moreItems.some((n) => isActive(path, n.href) && !(money && MONEY_HREFS.includes(n.href)));
   const spring = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 520, damping: 40 };
   const today = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
@@ -149,7 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Desktop top bar */}
         <header className={cn("no-print sticky z-20 hidden h-14 items-center justify-between border-b border-line bg-canvas/90 px-10 backdrop-blur-md lg:flex", demo ? "top-7" : "top-0")}>
-          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-md border border-line-2 bg-surface px-3 text-meta text-ink-3 transition-colors hover:border-line-control" aria-label="Search guests, bookings and actions (Ctrl K)">
+          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-md border border-line-2 bg-surface px-3 text-meta text-ink-3 transition-colors hover:border-line-control" aria-keyshortcuts="Control+K">
             <Search className="h-4 w-4" /> Search guests, rooms, actions <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
           </button>
           <div className="flex items-center gap-3">
