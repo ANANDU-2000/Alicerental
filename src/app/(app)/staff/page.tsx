@@ -5,7 +5,7 @@ import { UserPlus, KeyRound, ShieldCheck, Pencil } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Segmented, ErrorNote, Notice, Badge, Dialog, Skeleton, PageHeader, EmptyState, useToast, cn } from "@/components/ui";
 import { useCan, useUser, Avatar } from "@/components/shell";
 import { api, useApi, refreshAll, ApiError, useOnline } from "@/lib/client/api";
-import { MODULES, ACTION_LABEL, ACTION_HINT, RECEPTION_PRESET, CLEANING_PRESET, type Module, type Action, type Permissions } from "@/lib/permissions";
+import { MODULES, ACTION_LABEL, ACTION_HINT, RECEPTION_PRESET, CLEANING_PRESET, ACCOUNTS_PRESET, type Module, type Action, type Permissions } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/time";
 
 interface UserRow { id: number; staff_id: string; username: string; name: string; phone: string | null; role: "owner" | "staff"; permissions: Permissions; active: boolean; version: number; created_at: string; last_active: string | null }
@@ -165,6 +165,7 @@ function UserDialog({ u, onClose }: { u: UserRow | null; onClose: () => void }) 
                   <span className="text-ink-3">Start from:</span>
                   <Button size="sm" variant="secondary" onClick={() => setPerms(RECEPTION_PRESET)}>Reception</Button>
                   <Button size="sm" variant="secondary" onClick={() => setPerms(CLEANING_PRESET)}>Cleaning</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setPerms(ACCOUNTS_PRESET)}>Accounts</Button>
                   <Button size="sm" variant="ghost" onClick={() => setPerms({})}>Clear all</Button>
                 </div>
                 <div className="overflow-hidden rounded-md border border-line">
