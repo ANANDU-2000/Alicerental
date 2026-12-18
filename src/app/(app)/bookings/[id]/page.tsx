@@ -422,8 +422,15 @@ function CheckoutDialog({ b, onClose, onStale, onPay }: { b: BookingRow; onClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Not now</Button>
-          {qd && qd.balance > 0 && onPay && !allow ? <Button variant="secondary" onClick={onPay}>Record payment</Button> : null}
-          <Button onClick={go} loading={busy} disabled={!qd || (qd.balance > 0 && !allow)}>Check out</Button>
+          {qd && qd.balance > 0 && onPay && !allow ? (
+            // Money is still due: collecting it is the main step, so it takes the primary place.
+            <>
+              <Button variant="secondary" disabled>Check out</Button>
+              <Button onClick={onPay}>Record payment</Button>
+            </>
+          ) : (
+            <Button onClick={go} loading={busy} disabled={!qd || (qd.balance > 0 && !allow)}>Check out</Button>
+          )}
         </>
       }
     >

@@ -215,6 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
             <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Settings className="h-5 w-5 text-ink-3" />Admin &amp; settings</Link></li>
           </ul>
+          <InstallButton label="Install app on this phone" className="mt-2 flex h-12 w-full items-center gap-3 rounded-md px-2 text-body font-medium text-brand-700 hover:bg-sand-100 [&>svg]:h-5 [&>svg]:w-5" />
           {user ? (
             <div className="mt-4 flex items-center gap-3 rounded-md bg-sunken px-3 py-2.5">
               <Avatar name={user.name} />
