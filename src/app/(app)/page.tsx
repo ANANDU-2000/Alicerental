@@ -2,357 +2,229 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { Skeleton, ErrorNote, Segmented, Dialog, Button, Notice, useToast, cn } from "@/components/ui";
+import { Skeleton, ErrorNote, useToast, cn } from "@/components/ui";
 import { dueOf, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
-import { PaymentDialog } from "@/components/payment-dialog";
-import { useCan } from "@/components/shell";
-import { Cell, Panel, Row, KIND, kindOf, NeedsAttention } from "@/components/workspace";
+import { useCan, useUser } from "@/components/shell";
+import { useSheets } from "@/components/front-desk/context";
+import { ROOM_TONE, LEGEND } from "@/components/front-desk/tones";
+import { ICheckIn, ICheckOut, IClean, IChevron } from "@/components/icons";
 import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
-import { formatINR } from "@/lib/money";
-import { formatDate, formatDateTime, addDays } from "@/lib/time";
-import { ICONS } from "@/lib/icons";
-import { ROOM_STATE, type RoomStateKey } from "@/lib/room-state";
-import { STATE_ICON } from "@/components/room-map/RoomMap";
-import { RoomPanel, STATE_BADGE } from "@/components/room-map/RoomPanel";
 import { useRoomMap } from "@/components/room-map/use-rooms";
+import { formatINR } from "@/lib/money";
+import { formatDate, addDays, daysBetween } from "@/lib/time";
+import type { RoomStateKey } from "@/lib/room-state";
 import type { RoomView } from "@/app/api/rooms/route";
+import type { Settings } from "@/lib/settings";
+import { reminderText, waLink, waNumber } from "@/lib/whatsapp";
 
 interface Dashboard {
   today: string;
-  rooms: { total: number; available: number; reserved: number; occupied: number; maintenance: number; needsCleaning: number; readyForGuests: number };
-  money: { collected: number; refunded: number; net: number; count: number; byMethod: { cash: number; upi: number; bank: number; other: number }; pendingVerify: { id: number; booking_id: number; code: string; guest_name: string; amount_paise: number; method: string }[] } | null;
-  expenses: { total: number; count: number } | null;
+  money: { net: number; byMethod: { cash: number; upi: number; bank: number; other: number }; pendingVerify: { id: number; amount_paise: number }[] } | null;
   arrivals: BookingListItem[];
   departures: BookingListItem[];
   inHouse: BookingListItem[];
-  upcoming: BookingListItem[];
-  pending: { total: number; count: number; items: { id: number; code: string; guest_name: string; room_number: string; balance: number }[] } | null;
-  activity: { id: number; at: string; detail: string; booking_id: number | null; user_name: string | null; staff_id: string | null; action: string }[];
+  pending: { total: number; count: number } | null;
 }
+interface Payments { payments: { id: number; booking_id: number; guest_name: string; room_number: string; kind: string; method: string; amount_paise: number; status: string; voided: boolean }[] }
 
 const owing = (b: BookingListItem) => Math.max(0, dueOf(b) - b.paid_paise);
-const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "");
-const short = (d: string) => formatDate(d, { day: "numeric", month: "short" });
+const hm12 = (t: string | null | undefined) => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+};
+const shortName = (n: string) => { const p = n.trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : n; };
+const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank: "Bank", other: "Other" };
+const CLEANING: RoomStateKey[] = ["needs_cleaning", "cleaning", "inspection"];
 
 /**
- * Today is built around the five things reception asks first: which rooms are free, who arrives,
- * who leaves, who owes money and which rooms need cleaning. The room rack supports those answers;
- * the full floor map lives on Rooms.
+ * Today: the front desk on one screen. The room board is the main thing; next to it, the day's
+ * check-ins, check-outs and rooms to clean, each with one button. Every action opens a side sheet,
+ * so the board stays in view.
  */
 export default function TodayPage() {
   const q = useApi<Dashboard>("/api/dashboard");
   const d = q.data;
-  const canSeeRooms = useCan("rooms", "view");
-  const canSeeBookings = useCan("bookings", "view");
-  const canCheck = useCan("checkin", "edit");
-  const canEditRoom = useCan("rooms", "edit");
-  const map = useRoomMap(canSeeRooms);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [checkingIn, setCheckingIn] = useState<BookingListItem | null>(null);
-  const selectedRoom = map.rooms.find((r) => r.id === selected) ?? null;
+  const map = useRoomMap(useCan("rooms", "view"));
+  const canSeeMoney = useCan("payments", "view");
+  const pays = useApi<Payments>(canSeeMoney ? "/api/payments" : null);
+  const sheets = useSheets();
+  const today = d?.today ?? map.today;
 
+  // Keys 1 to 9 open a room.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      if (/^[1-9]$/.test(e.key)) { const r = map.rooms.find((x) => Number(x.number) === Number(e.key)); if (r) setSelected(r.id); }
+      if (/^[1-9]$/.test(e.key)) { const r = map.rooms.find((x) => Number(x.number) === Number(e.key)); if (r) sheets.openRoom(r.id); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [map.rooms]);
+  }, [map.rooms, sheets]);
 
-  // Counts from the same room states the rack shows, so the numbers and the tiles always agree.
-  const count = (...keys: RoomStateKey[]) => [...map.states.values()].filter((k) => keys.includes(k)).length;
-  const today = d?.today ?? map.today;
-  const arrivedToday = d ? d.inHouse.filter((b) => b.check_in === d.today) : [];
-  const leftToday = useLeftToday(d?.today);
+  // Who owes what, by room, from the same booking lists the moves come from.
+  const stayByRoom = useMemo(() => {
+    const m = new Map<number, BookingListItem>();
+    for (const b of [...(d?.inHouse ?? []), ...(d?.arrivals ?? [])]) m.set(b.room_id, b);
+    return m;
+  }, [d]);
 
-  // Things that block a guest or the money, beyond the arrival and departure lists themselves.
-  const attention: { key: string; urgent: boolean; text: string; href?: string; roomId?: number }[] = [];
-  if (d) {
-    for (const b of d.arrivals) if (map.states.get(b.room_id) === "needs_you") attention.push({ key: `r${b.id}`, urgent: true, text: `Room ${b.room_number} isn't clean and ${b.guest_name} arrives today`, roomId: b.room_id });
-    for (const b of d.departures) if (b.check_out < d.today) attention.push({ key: `o${b.id}`, urgent: true, text: `${b.guest_name} was due out on ${short(b.check_out)}`, href: `/bookings/${b.id}?action=checkout` });
-    if (d.money?.pendingVerify.length) attention.push({ key: "v", urgent: false, text: `${d.money.pendingVerify.length} UPI or bank payment${d.money.pendingVerify.length === 1 ? "" : "s"} awaiting verification`, href: "/payments" });
-  }
+  const states = [...map.states.entries()];
+  const freeTonight = states.filter(([id, k]) => k === "due_out" || (!map.rooms.find((r) => r.id === id)?.occupant && k !== "out_of_service")).length;
+  const inHouse = states.filter(([, k]) => k === "occupied" || k === "due_out").length;
+  const toClean = map.rooms.filter((r) => CLEANING.includes(map.states.get(r.id)!) && !r.occupant);
+  const loading = !d || !map.q.data;
+  const pendingTotal = d?.money?.pendingVerify.reduce((s, p) => s + p.amount_paise, 0) ?? 0;
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="animate-rise space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <div>
-          <h1 className="font-display text-[2rem] leading-9 tracking-[-0.01em] text-ink">Today</h1>
-          <p className="text-meta text-ink-3">{today ? formatDate(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "\u00a0"}</p>
+          <h1 className="font-display text-[2rem] leading-9 text-ink">Today</h1>
+          <p className="text-meta text-ink-3">{today ? formatDate(today, { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}</p>
         </div>
-        {canSeeBookings ? (
-          <nav className="flex gap-1 text-meta font-semibold" aria-label="Booking views">
-            <Link href="/bookings?view=calendar" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-sand-100">Calendar</Link>
-            <Link href="/rooms" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-sand-100">Floor map</Link>
-          </nav>
-        ) : null}
+        <nav className="flex gap-1 text-meta font-semibold" aria-label="Other views">
+          <Link href="/bookings?view=calendar" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Calendar</Link>
+          <Link href="/rooms" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Floor map</Link>
+        </nav>
       </header>
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
 
-      {/* 1. The whole house in one line */}
-      <section aria-label="At a glance" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-4 xl:grid-cols-8 [&>*]:border-line [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
-        {!d || !map.q.data ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="p-3"><Skeleton className="h-11" /></div>) : (
-          <>
-            <Cell label="Ready to sell" value={count("ready")} sub={`Free and clean, of ${map.rooms.length}`} tone={count("ready") ? "ok" : undefined} href="/rooms" />
-            <Cell label="Occupied" value={count("occupied", "due_out")} sub={count("due_out") ? `${count("due_out")} leaving today` : "In house"} />
-            <Cell label="Arriving" value={d.arrivals.length + arrivedToday.length} sub={arrivedToday.length ? `${arrivedToday.length} checked in` : d.arrivals.length ? "None in yet" : "No arrivals"} tone={count("needs_you") ? "bad" : undefined} />
-            <Cell label="Departing" value={d.departures.length + leftToday} sub={leftToday ? `${leftToday} checked out` : d.departures.length ? "None out yet" : "No departures"} />
-            <Cell label="To clean" value={count("needs_cleaning", "needs_you", "cleaning", "inspection")} sub={count("cleaning", "inspection") ? `${count("cleaning", "inspection")} in progress` : "Housekeeping"} tone={count("needs_you") ? "bad" : undefined} />
-            {d.money ? <Cell label="Collected today" value={formatINR(d.money.net)} sub={`Confirmed · cash ${formatINR(d.money.byMethod.cash)} · UPI ${formatINR(d.money.byMethod.upi)}`} tone="ok" href="/payments" /> : <Cell label="Closed" value={count("out_of_service")} sub="Out of service" />}
-            {d.pending ? <Cell label="Outstanding" value={formatINR(d.pending.total)} sub={d.pending.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"} still owe` : "All settled"} href="/payments" /> : <Cell label="In progress" value={count("cleaning", "inspection")} sub="Being cleaned" />}
-            {d.money ? <Cell label="Awaiting verification" value={d.money.pendingVerify.length} sub={d.money.pendingVerify.length ? formatINR(d.money.pendingVerify.reduce((s, p) => s + p.amount_paise, 0)) : "Nothing waiting"} tone={d.money.pendingVerify.length ? "warn" : undefined} href="/payments" /> : <Cell label="Next 7 days" value={d.upcoming.length} sub="Arrivals booked" />}
-          </>
-        )}
+      {map.q.data && map.rooms.length === 0 ? <FirstRun /> : null}
+
+      {/* The four numbers reception asks first, and the money in one corner */}
+      <section aria-label="At a glance" className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line pb-5">
+        <dl className="grid w-full grid-cols-4 sm:flex sm:w-auto sm:gap-0 sm:divide-x sm:divide-line">
+          {[
+            { n: freeTonight, l: "Free tonight", ok: true },
+            { n: inHouse, l: "In house" },
+            { n: d?.arrivals.length ?? 0, l: "Arriving" },
+            { n: d?.departures.length ?? 0, l: "Leaving" },
+          ].map((s) => (
+            <div key={s.l} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 sm:px-6 sm:first:pl-0">
+              <dt className="order-2 text-meta font-medium text-ink-3 sm:text-body">{s.l}</dt>
+              <dd className={cn("order-1 text-[1.75rem] font-semibold leading-8 tracking-[-0.02em] tabular sm:text-[2rem]", s.ok && s.n ? "text-ok-700" : "text-ink")}>{loading ? <Skeleton className="h-8 w-8" /> : s.n}</dd>
+            </div>
+          ))}
+        </dl>
+        {d?.money ? (
+          <div className="flex gap-7 sm:text-right">
+            {d.pending ? (
+              <Link href="/payments" className="group">
+                <p className="text-meta text-ink-3">Due from guests</p>
+                <p className={cn("tabular text-xl font-semibold", d.pending.total ? "text-bad-700" : "text-ink")}>{formatINR(d.pending.total)}</p>
+              </Link>
+            ) : null}
+            <Link href="/payments" className="group">
+              <p className="text-meta text-ink-3">Collected today</p>
+              <p className="tabular text-xl font-semibold text-ink">{formatINR(d.money.net)}</p>
+            </Link>
+          </div>
+        ) : null}
       </section>
 
-      <NeedsAttention items={attention.map((a) => ({
-        key: a.key, high: a.urgent, text: a.text,
-        action: a.href ? <Link href={a.href} className="hover:underline">Open</Link> : a.roomId ? <button onClick={() => setSelected(a.roomId!)} className="hover:underline">Open room</button> : undefined,
-      }))} />
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        {/* 2. Arrivals and departures: on phones these come first */}
-        <div className="order-1 min-w-0 space-y-5 xl:order-2">
-          {canSeeBookings ? (
-            <>
-              <Movement
-                id="arrivals" title="Arrivals" icon={ICONS.checkIn} loading={!d}
-                done={arrivedToday.length}
-                empty="No arrivals today."
-                rows={(d?.arrivals ?? []).map((b) => ({
-                  b, time: hm(b.arrival_time) || `from ${hm(b.check_in_time)}`,
-                  warn: map.states.get(b.room_id) === "needs_you" ? "Room not clean yet" : b.check_in < (d?.today ?? "") ? `Due ${short(b.check_in)}` : null,
-                  action: canCheck ? { label: "Check in", run: () => setCheckingIn(b) } : undefined,
-                }))}
-                showMoney={!!d?.money}
-              />
-              <Movement
-                id="departures" title="Departures" icon={ICONS.checkOut} loading={!d}
-                done={leftToday}
-                empty="No departures today."
-                rows={(d?.departures ?? []).map((b) => ({
-                  b, time: `by ${hm(b.check_out_time)}`,
-                  warn: b.check_out < (d?.today ?? "") ? `Was due ${short(b.check_out)}` : null,
-                  action: canCheck ? { label: "Check out", href: `/bookings/${b.id}?action=checkout` } : undefined,
-                }))}
-                showMoney={!!d?.money}
-              />
-            </>
-          ) : null}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
+          <RoomBoard rooms={map.rooms} states={map.states} today={today} stays={stayByRoom} loading={loading} showMoney={canSeeMoney} onOpen={sheets.openRoom} />
+          {today ? <NextNights today={today} total={map.rooms.filter((r) => r.status === "active").length} /> : null}
+          {canSeeMoney ? <PaymentsToday q={pays} pendingTotal={pendingTotal} /> : null}
         </div>
-
-        {/* 3. Room rack: every room, its guest, its cleaning and its next step */}
-        <div className="order-2 min-w-0 space-y-5 xl:order-1">
-          {canSeeRooms ? (
-            <RoomRack
-              rooms={map.rooms} states={map.states} today={today} loading={!map.q.data}
-              floorsConfirmed={map.settings.data?.stay.floorsConfirmed}
-              stays={new Map([...(d?.inHouse ?? []), ...(d?.arrivals ?? [])].map((b) => [b.room_id, b]))}
-              showMoney={!!d?.money}
-              onOpen={setSelected}
-            />
-          ) : null}
-          {canSeeBookings ? <NextDays today={today} total={map.rooms.filter((r) => r.status === "active").length} /> : null}
-        </div>
+        <TodaysMoves d={d} toClean={toClean} states={map.states} loading={loading} />
       </div>
-
-      {/* 4. Money and what happened */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        {d?.money || d?.expenses ? (
-          <Panel title="Money today" link={{ href: "/reports", label: "Daily closing" }}>
-            <dl className="divide-y divide-line text-meta">
-              {d.money ? (
-                <>
-                  <Row label="Cash" value={formatINR(d.money.byMethod.cash)} />
-                  <Row label="UPI" value={formatINR(d.money.byMethod.upi)} />
-                  <Row label="Bank and other" value={formatINR(d.money.byMethod.bank + d.money.byMethod.other)} />
-                  {d.money.refunded ? <Row label="Refunds paid" value={`− ${formatINR(d.money.refunded)}`} /> : null}
-                </>
-              ) : null}
-              {d.expenses ? <Row label={`Expenses (${d.expenses.count})`} value={d.expenses.total ? `− ${formatINR(d.expenses.total)}` : formatINR(0)} href="/expenses" /> : null}
-              {d.money ? <Row label="Collected, verified" value={formatINR(d.money.net)} strong /> : null}
-            </dl>
-          </Panel>
-        ) : null}
-
-        {d?.pending ? (
-          <Panel title="Outstanding" link={{ href: "/payments", label: "Payments" }}>
-            {d.pending.items.length || d.money?.pendingVerify.length ? (
-              <ul className="divide-y divide-line text-meta">
-                {d.money?.pendingVerify.map((p) => (
-                  <li key={`v${p.id}`}><Link href="/payments" className="flex items-center justify-between gap-3 py-2 hover:bg-raised"><span className="min-w-0 truncate"><span className="font-semibold text-ink">{p.guest_name}</span> <span className="text-ink-3">· {p.method.toUpperCase()} to verify</span></span><span className="tabular shrink-0 text-warn-700">{formatINR(p.amount_paise)}</span></Link></li>
-                ))}
-                {d.pending.items.map((b) => (
-                  <li key={b.id}><Link href={`/bookings/${b.id}?action=pay`} className="flex items-center justify-between gap-3 py-2 hover:bg-raised"><span className="min-w-0 truncate"><span className="font-semibold text-ink">{b.guest_name}</span> <span className="text-ink-3">· Room {b.room_number}</span></span><span className="tabular shrink-0 font-semibold text-ink">{formatINR(b.balance)}</span></Link></li>
-                ))}
-              </ul>
-            ) : <p className="py-2 text-meta text-ink-3">Every guest who has arrived has paid in full.</p>}
-          </Panel>
-        ) : null}
-
-        {d ? (
-          <Panel title="Recent activity" link={{ href: "/history?tab=activity", label: "History" }} className={!d.money && !d.pending ? "lg:col-span-3" : undefined}>
-            {d.activity.length ? (
-              <ul className="divide-y divide-line text-meta">
-                {d.activity.slice(0, 7).map((a) => (
-                  <li key={a.id} className="flex items-baseline gap-2 py-2">
-                    <span className={cn("w-16 shrink-0 text-tiny font-semibold uppercase tracking-[0.06em]", KIND[kindOf(a.action)].cls)}>{KIND[kindOf(a.action)].label}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink-2">{a.booking_id && canSeeBookings ? <Link href={`/bookings/${a.booking_id}`} className="hover:underline">{a.detail}</Link> : a.detail}</span>
-                    <span className="shrink-0 text-xs text-ink-3">{formatDateTime(a.at)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="py-2 text-meta text-ink-3">Nothing recorded yet.</p>}
-          </Panel>
-        ) : null}
-      </div>
-
-      {selectedRoom ? (
-        <Dialog open onOpenChange={(v) => !v && setSelected(null)} title={`Room ${selectedRoom.number}`}>
-          <RoomPanel room={selectedRoom} state={map.states.get(selectedRoom.id)!} today={map.today} onEdit={canEditRoom ? () => { window.location.href = "/rooms"; } : undefined} />
-        </Dialog>
-      ) : null}
-      {checkingIn ? <QuickCheckIn b={checkingIn} onClose={() => setCheckingIn(null)} /> : null}
     </div>
   );
 }
 
-/** Guests who checked out today, counted from the activity log of today's bookings list. */
-function useLeftToday(today: string | undefined) {
-  const q = useApi<{ bookings: BookingListItem[] }>(today ? "/api/bookings?view=today" : null);
-  return (q.data?.bookings ?? []).filter((b) => b.status === "checked_out" && b.check_out === today).length;
-}
+/* ---------- Room board ---------- */
 
-type MoveRow = { b: BookingListItem; time: string; warn: string | null; action?: { label: string; href?: string; run?: () => void } };
-
-function Movement({ id, title, icon: Icon, rows, done, empty, loading, showMoney }: { id?: string; title: string; icon: React.ComponentType<{ className?: string }>; rows: MoveRow[]; done: number; empty: string; loading: boolean; showMoney: boolean }) {
+function RoomBoard({ rooms, states, today, stays, loading, showMoney, onOpen }: { rooms: RoomView[]; states: Map<number, RoomStateKey>; today: string; stays: Map<number, BookingListItem>; loading: boolean; showMoney: boolean; onOpen: (id: number) => void }) {
+  const floors = [...new Set(rooms.map((r) => r.floor))].sort();
   return (
-    <section id={id} className="min-w-0 scroll-mt-20 rounded-lg border border-line bg-surface" aria-label={title}>
-      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-meta font-semibold text-ink"><Icon className="h-4 w-4 text-ink-3" />{title}<span className="tabular text-ink-3">{rows.length + done}</span></h2>
-        <span className="shrink-0 text-xs text-ink-3">{done ? `${done} done · ${rows.length} to go` : rows.length ? `${rows.length} to go` : ""}</span>
+    <section aria-label="Rooms">
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <h2 className="text-section text-ink">Rooms</h2>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Colours">
+          {LEGEND.map((l) => <li key={l.key} className="flex items-center gap-1.5 text-meta text-ink-3"><span className={cn("h-2 w-2 rounded-full", ROOM_TONE[l.key].dot)} aria-hidden />{l.word}</li>)}
+        </ul>
       </div>
-      {loading ? <div className="p-4"><Skeleton className="h-16" /></div> : rows.length ? (
-        <ul className="divide-y divide-line">
-          {rows.map(({ b, time, warn, action }) => {
-            const owed = owing(b);
+      {loading ? (
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-[16px]" />)}</div>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {floors.map((f) => {
+            const list = rooms.filter((r) => r.floor === f);
             return (
-              <li key={b.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="w-10 shrink-0 text-center font-display text-[1.375rem] leading-none text-ink">{b.room_number}</span>
-                <div className="min-w-0 flex-1">
-                  <Link href={`/bookings/${b.id}`} className="block truncate text-body font-semibold text-ink hover:underline">{b.guest_name}</Link>
-                  <p className="truncate text-xs text-ink-3">
-                    {time} · {b.adults + b.children} guest{b.adults + b.children === 1 ? "" : "s"} · {b.ac ? "AC" : "Non-AC"}
-                    {showMoney ? <> · {owed ? <span className="font-semibold text-ink-2">{formatINR(owed)} due</span> : <span className="text-ok-700">Paid</span>}</> : null}
-                  </p>
-                  {warn ? <p className="text-xs font-semibold text-terra-700">{warn}</p> : null}
-                </div>
-                {action ? (action.href
-                  ? <Link href={action.href} className="inline-flex h-10 shrink-0 items-center rounded-md bg-brand-600 px-3 text-meta font-semibold text-white hover:bg-brand-700 lg:h-8">{action.label}</Link>
-                  : <button onClick={action.run} className="inline-flex h-10 shrink-0 items-center rounded-md bg-brand-600 px-3 text-meta font-semibold text-white hover:bg-brand-700 lg:h-8">{action.label}</button>) : null}
-              </li>
+              <div key={f} className="min-w-0">
+                <p className="mb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{f === 0 ? "Ground floor" : f === 1 ? "First floor" : `Floor ${f}`}</p>
+                <ul className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">
+                  {list.map((r) => <li key={r.id}><RoomTile r={r} k={states.get(r.id)!} today={today} stay={stays.get(r.id)} showMoney={showMoney} onOpen={onOpen} /></li>)}
+                </ul>
+              </div>
             );
           })}
-        </ul>
-      ) : <p className="px-4 pb-3 text-meta text-ink-3">{done ? `All ${done} done.` : empty}</p>}
-    </section>
-  );
-}
-
-const STRIPE: Record<RoomStateKey, string> = {
-  ready: "bg-ok-500", arriving: "bg-info-500", occupied: "bg-brand-300", due_out: "bg-warn-500",
-  needs_cleaning: "bg-warn-500", cleaning: "bg-plum-700", inspection: "bg-info-500", out_of_service: "bg-ink-3", needs_you: "bg-bad-600",
-};
-
-function RoomRack({ rooms, states, today, stays, loading, floorsConfirmed, showMoney, onOpen }: {
-  rooms: RoomView[]; states: Map<number, RoomStateKey>; today: string; stays: Map<number, BookingListItem>; loading: boolean;
-  floorsConfirmed: boolean | undefined; showMoney: boolean; onOpen: (id: number) => void;
-}) {
-  const floors = useMemo(() => [...new Set(rooms.map((r) => r.floor))].sort((a, b) => b - a), [rooms]);
-  const [floor, setFloor] = useState<"all" | string>("all");
-  const shown = floor === "all" ? floors : [Number(floor)];
-  return (
-    <section className="rounded-lg border border-line bg-surface" aria-labelledby="rack-h">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3">
-        <div>
-          <h2 id="rack-h" className="text-meta font-semibold text-ink">Rooms</h2>
-          {floorsConfirmed === false ? <p className="text-xs text-warn-700">Floors as entered on each room, not yet confirmed by the owner. <Link href="/settings" className="font-semibold underline-offset-2 hover:underline">Confirm</Link></p> : null}
-        </div>
-        {floors.length > 1 ? (
-          <Segmented ariaLabel="Floor" value={floor} onChange={setFloor} options={[{ value: "all", label: "All" }, ...floors.map((f) => ({ value: String(f), label: f === 0 ? "Ground" : f === 1 ? "First" : `Floor ${f}` }))]} />
-        ) : null}
-      </div>
-      {loading ? <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div> : (
-        <div className="space-y-3 px-4 pb-4">
-          {shown.map((f) => (
-            <div key={f}>
-              {shown.length > 1 ? <p className="mb-1.5 text-tiny font-semibold uppercase tracking-[0.08em] text-ink-3">{f === 0 ? "Ground floor" : f === 1 ? "First floor" : `Floor ${f}`}</p> : null}
-              <ul className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-4 xl:grid-cols-3 min-[1600px]:grid-cols-4">
-                {rooms.filter((r) => r.floor === f).map((r) => {
-                  const st = states.get(r.id)!;
-                  const stay = stays.get(r.id);
-                  const Icon = STATE_ICON[st];
-                  const guest = r.occupant?.guest_name ?? null;
-                  const owed = stay ? owing(stay) : 0;
-                  const line2 = r.occupant
-                    ? `${short(r.occupant.check_in)} → ${short(r.occupant.check_out)}`
-                    : r.next_arrival ? `Next: ${r.next_arrival.guest_name}, ${short(r.next_arrival.check_in)}` : st === "out_of_service" ? (r.maintenance_note || "Out of service") : "No booking ahead";
-                  return (
-                    <li key={r.id}>
-                      <button onClick={() => onOpen(r.id)} className="group relative flex h-full w-full flex-col overflow-hidden rounded-md border border-line bg-canvas/40 py-2 pl-3.5 pr-2.5 text-left transition-colors hover:border-line-control hover:bg-surface">
-                        <span className={cn("absolute inset-y-0 left-0 w-1", STRIPE[st])} aria-hidden />
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="font-display text-[1.5rem] leading-7 text-ink"><span className="sr-only">Room </span>{r.number}</span>
-                          <span className={cn("inline-flex h-5 items-center gap-1 rounded-full px-2 text-tiny font-semibold", STATE_BADGE[st])}><Icon className="h-3 w-3" aria-hidden />{ROOM_STATE[st].short}</span>
-                        </span>
-                        <span className="mt-0.5 truncate text-meta font-semibold text-ink">{guest ?? (st === "ready" ? "Free" : st === "out_of_service" ? "Closed" : "Empty")}</span>
-                        <span className="truncate text-xs text-ink-3">{line2}</span>
-                        <span className="mt-1 flex items-center justify-between gap-2 text-xs">
-                          <span className="text-ink-3">{r.cleaning_status === "ready" ? "Clean" : r.cleaning_status === "in_progress" ? "Cleaning now" : r.cleaning_status === "inspection" ? "To inspect" : "Needs cleaning"}</span>
-                          {showMoney && stay ? <span className={cn("tabular font-semibold", owed ? "text-ink-2" : "text-ok-700")}>{owed ? `${formatINR(owed)} due` : "Paid"}</span> : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          <p className="text-xs text-ink-3">Tap a room for its guest, money and cleaning. Keys 1 to 7 open a room.</p>
         </div>
       )}
     </section>
   );
 }
 
-/** Free rooms for the next 7 nights, so reception can answer "do you have a room on Saturday?" at a glance. */
-function NextDays({ today, total }: { today: string; total: number }) {
-  const to = today ? addDays(today, 7) : "";
-  const q = useApi<{ bookings: BookingListItem[] }>(today ? `/api/bookings?view=calendar&from=${today}&to=${to}` : null);
-  if (!today) return null;
+function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: RoomStateKey; today: string; stay?: BookingListItem; showMoney: boolean; onOpen: (id: number) => void }) {
+  const tone = ROOM_TONE[k];
+  const occ = r.occupant;
+  const due = showMoney && stay ? owing(stay) : 0;
+  const name = occ ? shortName(occ.guest_name) : k === "out_of_service" ? "Closed" : CLEANING.includes(k) ? "No guest" : "Free";
+  const line = occ
+    ? occ.status === "checked_in"
+      ? occ.check_out <= today ? "Leaves today" : `${daysBetween(today, occ.check_out)} night${daysBetween(today, occ.check_out) === 1 ? "" : "s"} left`
+      : occ.arrival_time ? `Arrives ${hm12(occ.arrival_time)}` : "Arrives today"
+    : k === "out_of_service" ? (r.maintenance_note || "Out of service")
+    : k === "needs_cleaning" ? "Needs cleaning" : k === "cleaning" ? "Cleaning now" : k === "inspection" ? "To check"
+    : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean · ready";
+  return (
+    <button onClick={() => onOpen(r.id)}
+      className={cn("press group flex h-full min-h-[108px] w-full flex-col rounded-[16px] p-2.5 sm:min-h-[124px] sm:p-3.5 text-left transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]", tone.tile)}>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={cn("text-[1.375rem] font-semibold leading-7 tracking-[-0.03em] tabular sm:text-[1.625rem]", tone.text)}><span className="sr-only">Room </span>{r.number}</span>
+        <span className={cn("truncate whitespace-nowrap rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-[11px]", tone.text)}>{tone.word}</span>
+      </span>
+      <span className="mt-auto pt-2 sm:pt-3">
+        <span className="block truncate text-meta font-semibold text-ink sm:text-body">{name}</span>
+        <span className="block truncate text-xs text-ink-2">{line}</span>
+        <span className="mt-1.5 flex items-center justify-between text-xs">
+          {due ? <span className="tabular font-semibold text-bad-700">{formatINR(due)}<span className="sr-only"> due</span></span> : <span aria-hidden />}
+          {occ ? <span className={cn("whitespace-nowrap text-[11px] font-semibold", tone.text)}>{occ.ac ? "AC" : "Non-AC"}</span> : null}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/* ---------- Next 7 nights ---------- */
+
+function NextNights({ today, total }: { today: string; total: number }) {
+  const to = addDays(today, 7);
+  const q = useApi<{ bookings: BookingListItem[] }>(`/api/bookings?view=calendar&from=${today}&to=${to}`);
+  const sheets = useSheets();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   return (
-    <section className="rounded-lg border border-line bg-surface px-4 pb-3 pt-3" aria-label="Free rooms, next 7 nights">
+    <section aria-label="Free rooms, next 7 nights">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-meta font-semibold text-ink">Free rooms, next 7 nights</h2>
-        <Link href="/bookings?view=calendar" className="inline-flex items-center text-xs font-semibold text-brand-700 hover:underline">Calendar<ChevronRight className="h-3.5 w-3.5" /></Link>
+        <Link href="/bookings?view=calendar" className="inline-flex items-center text-meta font-semibold text-brand-700 hover:underline">Calendar<IChevron className="h-4 w-4" /></Link>
       </div>
-      {!q.data ? <Skeleton className="h-12" /> : (
-        <ol className="grid grid-cols-7 gap-1.5">
+      {!q.data ? <Skeleton className="h-14" /> : (
+        <ol className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {days.map((day) => {
             const taken = new Set(q.data!.bookings.filter((b) => (b.status === "confirmed" || b.status === "checked_in") && b.check_in <= day && b.check_out > day).map((b) => b.room_id)).size;
             const free = Math.max(0, total - taken);
             return (
               <li key={day}>
-                <Link href={`/bookings/new?from=${day}`} className={cn("flex flex-col items-center rounded-md border py-1.5 transition-colors hover:border-line-control", free === 0 ? "border-bad-200 bg-bad-50" : "border-line")}>
-                  <span className="text-tiny uppercase tracking-[0.06em] text-ink-3">{formatDate(day, { weekday: "short" })} {formatDate(day, { day: "numeric" })}</span>
-                  <span className={cn("tabular text-body font-semibold", free === 0 ? "text-bad-700" : "text-ink")}>{free}<span className="sr-only"> of {total} rooms free</span></span>
-                </Link>
+                <button onClick={() => sheets.openBooking({ from: day })} disabled={!free} className={cn("press flex w-full flex-col items-center rounded-[12px] py-2 transition-colors disabled:cursor-default", free ? "bg-sunken hover:bg-line" : "bg-bad-50")}>
+                  <span className="text-[11px] text-ink-3">{formatDate(day, { weekday: "short" })} {formatDate(day, { day: "numeric" })}</span>
+                  <span className={cn("tabular text-body font-semibold", free ? "text-ink" : "text-bad-700")}>{free}<span className="sr-only"> of {total} rooms free</span></span>
+                </button>
               </li>
             );
           })}
@@ -362,70 +234,158 @@ function NextDays({ today, total }: { today: string; total: number }) {
   );
 }
 
-interface Detail { booking: { id: number; code: string; guest_name: string; status: string; version: number; room_number: string; room_status: string; room_cleaning: string; check_in: string }; summary: { paid: number; pending: number; balance: number } }
+/* ---------- Payments today ---------- */
 
-/** Check a guest in from Today, with the money and the room's cleaning in view first. */
-function QuickCheckIn({ b, onClose }: { b: BookingListItem; onClose: () => void }) {
-  const q = useApi<Detail>(`/api/bookings/${b.id}`);
-  const canPay = useCan("payments", "create");
-  const canSeeMoney = useCan("payments", "view");
-  const online = useOnline();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
-  const d = q.data;
-  const notClean = d && d.booking.room_cleaning !== "ready";
-  const closed = d && d.booking.room_status !== "active";
-
-  const go = async () => {
-    if (!d) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/api/bookings/${b.id}/checkin`, { method: "POST", body: { version: d.booking.version } });
-      toast(`${b.guest_name} checked in to room ${b.room_number}`);
-      refreshAll();
-      onClose();
-    } catch (e) {
-      setError((e as ApiError).message);
-      q.reload();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (paying && d) return <PaymentDialog b={d.booking} balance={d.summary.balance} paid={d.summary.paid} pending={d.summary.pending} onClose={() => { setPaying(false); q.reload(); }} />;
-
+function PaymentsToday({ q, pendingTotal }: { q: ReturnType<typeof useApi<Payments>>; pendingTotal: number }) {
+  const list = (q.data?.payments ?? []).filter((p) => !p.voided).slice(0, 5);
   return (
-    <Dialog
-      open onOpenChange={(v) => !v && onClose()}
-      title={`Check in ${b.guest_name}`}
-      description={`Room ${b.room_number} · ${short(b.check_in)} to ${short(b.check_out)} · ${b.code}`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Not now</Button>
-          {canPay && d && d.summary.balance > 0 ? <Button variant="secondary" onClick={() => setPaying(true)} disabled={!online}>Record advance</Button> : null}
-          <Button onClick={go} loading={busy} disabled={!d || !!notClean || !!closed || !online}>Check in</Button>
-        </>
-      }
-    >
-      {!d ? <Skeleton className="h-20" /> : (
-        <div className="space-y-3 text-body">
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
-          {closed ? <Notice tone="bad">Room {b.room_number} is out of service. Move the booking to another room first.</Notice>
-            : notClean ? <Notice tone="warn">Room {b.room_number} isn&apos;t marked clean yet. Mark it ready from the room first.</Notice>
-            : <Notice tone="ok">Room {b.room_number} is clean and ready.</Notice>}
-          {canSeeMoney ? (
-            <dl className="divide-y divide-line text-meta">
-              <Row label="Paid so far" value={formatINR(d.summary.paid)} />
-              {d.summary.pending ? <Row label="Waiting for verification" value={formatINR(d.summary.pending)} /> : null}
-              <div className="flex items-center justify-between py-1.5"><dt className="font-semibold text-ink">Balance</dt><dd className={cn("tabular font-semibold", d.summary.balance > 0 ? "text-ink" : "text-ok-700")}>{d.summary.balance > 0 ? formatINR(d.summary.balance) : "Paid"}</dd></div>
-            </dl>
-          ) : null}
-        </div>
+    <section aria-label="Payments today">
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-meta font-semibold text-ink">Payments today</h2>
+        <Link href="/payments" className="inline-flex items-center text-meta font-semibold text-brand-700 hover:underline">All payments<IChevron className="h-4 w-4" /></Link>
+      </div>
+      {!q.data ? <Skeleton className="h-24" /> : list.length === 0 ? <p className="border-t border-line py-3 text-meta text-ink-3">No payments yet today.</p> : (
+        <ul className="divide-y divide-line border-t border-line">
+          {list.map((p) => (
+            <li key={p.id}>
+              <Link href={`/bookings/${p.booking_id}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 py-2.5 hover:bg-black/[0.02] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <span className="truncate text-body font-semibold text-ink">{p.guest_name}</span>
+                <span className="hidden truncate text-meta text-ink-3 sm:block">Room {p.room_number} · {METHOD[p.method] ?? p.method}{p.kind === "refund" ? " refund" : ""}</span>
+                <span className={cn("text-meta", p.status === "pending" ? "font-medium text-warn-700" : "text-ink-3")}>{p.status === "pending" ? "Waiting for check" : "Confirmed"}</span>
+                <span className={cn("tabular text-body font-semibold", p.kind === "refund" ? "text-ink-3" : "text-ink")}>{p.kind === "refund" ? "−" : ""}{formatINR(p.amount_paise)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
-    </Dialog>
+      {pendingTotal ? <p className="mt-2 text-xs text-ink-3">{formatINR(pendingTotal)} by UPI or bank isn&apos;t counted in Collected until someone confirms it arrived.</p> : null}
+    </section>
   );
 }
 
+/* ---------- Today's moves ---------- */
+
+
+function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: RoomView[]; states: Map<number, RoomStateKey>; loading: boolean }) {
+  const sheets = useSheets();
+  const canCheck = useCan("checkin", "edit");
+  const canClean = useCan("cleaning", "edit");
+  const canSeeMoney = useCan("payments", "view");
+  const online = useOnline();
+  const toast = useToast();
+  const [busy, setBusy] = useState<number | null>(null);
+  const settings = useApi<Settings>("/api/settings");
+  const remind = (b: BookingListItem) => {
+    const s = settings.data;
+    if (!s || !waNumber(b.guest_phone)) return null;
+    return waLink(b.guest_phone, reminderText(s.property.name, b.guest_name, b.room_number, owing(b), s.payments?.upiId));
+  };
+  const markClean = async (r: RoomView) => {
+    setBusy(r.id);
+    try {
+      await api(`/api/rooms/${r.id}/cleaning`, { method: "POST", body: { version: r.version, to: "ready" } });
+      toast(`Room ${r.number} is clean and ready`);
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+    } finally {
+      refreshAll();
+      setBusy(null);
+    }
+  };
+  const arrived = d ? d.inHouse.filter((b) => b.check_in === d.today).length : 0;
+  const empty = d && !d.arrivals.length && !d.departures.length && !toClean.length;
+
+  return (
+    <aside aria-label="Today's moves" className="order-first h-fit rounded-[20px] border border-line bg-surface p-4 sm:p-5 lg:order-none lg:sticky lg:top-24">
+      <h2 className="text-section text-ink">Today&apos;s moves</h2>
+      {loading ? <div className="mt-4 space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : empty ? (
+        <p className="mt-3 text-meta text-ink-3">Nothing to do right now.{arrived ? ` ${arrived} checked in today.` : ""}</p>
+      ) : (
+        <div className="mt-2 space-y-5">
+          <Group id="arrivals" title="Arriving" count={d!.arrivals.length} icon={<ICheckIn className="h-4 w-4" />}>
+            {d!.arrivals.map((b) => (
+              <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.arrival_time ? ` · ${hm12(b.arrival_time)}` : ""}`}
+                warn={states.get(b.room_id) === "needs_you" ? "Room not clean yet" : null}
+                action={canCheck ? <button onClick={() => sheets.openCheckIn(b.id)} className="press h-9 rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Check in</button> : null} />
+            ))}
+          </Group>
+          <Group id="departures" title="Leaving" count={d!.departures.length} icon={<ICheckOut className="h-4 w-4" />}>
+            {d!.departures.map((b) => (
+              <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.check_out_time ? ` · by ${hm12(b.check_out_time)}` : ""}`}
+                warn={canSeeMoney && owing(b) ? `${formatINR(owing(b))} to settle` : b.check_out < d!.today ? `Was due ${formatDate(b.check_out, { day: "numeric", month: "short" })}` : null}
+                action={<span className="flex items-center gap-1.5">
+                  {canSeeMoney && owing(b) && remind(b) ? <a href={remind(b)!} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guest_name} a payment reminder on WhatsApp`} title="Payment reminder on WhatsApp" className="press flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#e8f8ee] text-[#128c4a]"><WhatsAppIcon /></a> : null}
+                  <Link href={`/bookings/${b.id}?action=checkout`} className="press inline-flex h-9 items-center rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Check out</Link>
+                </span>} />
+            ))}
+          </Group>
+          <Group title="To clean" count={toClean.length} icon={<IClean className="h-4 w-4" />}>
+            {toClean.map((r) => (
+              <MoveRow key={r.id} name={`Room ${r.number}`} sub={r.cleaning_status === "in_progress" ? "Cleaning now" : r.cleaning_status === "inspection" ? "Waiting for a check" : "Needs cleaning"}
+                action={canClean ? <button onClick={() => markClean(r)} disabled={!online || busy === r.id} className="press h-9 rounded-[10px] border border-line-2 bg-surface px-3.5 text-meta font-semibold text-ink hover:bg-raised disabled:opacity-50">{busy === r.id ? "Saving…" : "Mark clean"}</button> : null} />
+            ))}
+          </Group>
+          {arrived ? <p className="text-xs text-ink-3">{arrived} guest{arrived === 1 ? "" : "s"} checked in today.</p> : null}
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function Group({ id, title, count, icon, children }: { id?: string; title: string; count: number; icon: React.ReactNode; children: React.ReactNode }) {
+  if (!count) return null;
+  return (
+    <section id={id} aria-label={title}>
+      <h3 className="mb-1 flex items-center gap-1.5 text-overline uppercase tracking-[0.08em] text-ink-3">{icon}{title} · {count}</h3>
+      <ul className="divide-y divide-line">{children}</ul>
+    </section>
+  );
+}
+
+function MoveRow({ name, sub, warn, action }: { name: string; sub: string; warn?: string | null; action: React.ReactNode }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-2.5">
+      <div className="min-w-0">
+        <p className="truncate text-body font-semibold text-ink">{name}</p>
+        <p className="truncate text-meta text-ink-3">{sub}</p>
+        {warn ? <p className="text-xs font-semibold text-bad-700">{warn}</p> : null}
+      </div>
+      <div className="shrink-0">{action}</div>
+    </li>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden fill="currentColor">
+      <path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.2a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.7zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z" />
+    </svg>
+  );
+}
+
+/** Shown when the property has no rooms yet, right after first-time setup. */
+function FirstRun() {
+  const isOwner = useUser()?.role === "owner";
+  const steps = [
+    { n: 1, t: "Add your rooms", s: "Room number, floor and AC / Non-AC price for each room.", href: "/rooms", cta: "Add rooms" },
+    { n: 2, t: "Set your details and UPI", s: "Property name, phone, check-in times and your UPI ID for bills.", href: "/settings", cta: "Open settings" },
+    { n: 3, t: "Add your staff", s: "Reception and housekeeping logins, each with their own password.", href: "/staff", cta: "Add staff" },
+  ];
+  return (
+    <section aria-label="Getting started" className="rounded-card border border-line bg-surface p-5 shadow-card">
+      <h2 className="text-card text-ink">Welcome to Alico Haven</h2>
+      {isOwner ? (
+        <ol className="mt-4 grid gap-3 md:grid-cols-3">
+          {steps.map((x) => (
+            <li key={x.n} className="flex flex-col rounded-lg bg-raised p-4">
+              <span className="text-meta font-semibold text-ink-3">Step {x.n}</span>
+              <span className="mt-1 text-body font-semibold text-ink">{x.t}</span>
+              <span className="mt-1 flex-1 text-meta text-ink-2">{x.s}</span>
+              <Link href={x.href} className="press mt-3 inline-flex h-9 w-fit items-center rounded-md bg-brand-600 px-3 text-button text-white hover:bg-brand-700">{x.cta}</Link>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="mt-1 text-meta text-ink-2">The owner hasn&apos;t added any rooms yet.</p>}
+    </section>
+  );
+}

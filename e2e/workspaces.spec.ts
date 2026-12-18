@@ -69,12 +69,20 @@ test("quick bill: UPI without confirmation is saved as waiting", async ({ page }
   expect(list.filter((p) => p.status === "pending")).toHaveLength(1);
 });
 
-test("today: reception workspace with arrivals and departures", async ({ page }) => {
+test("today: reception workspace with the room board and today's moves", async ({ page }) => {
   await signIn(page, "Reception");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Arrivals" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Departures" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Rooms" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Today's moves" })).toBeVisible();
+});
+
+test("staff expenses: reception sees only their own and no totals", async ({ page }) => {
+  await signIn(page, "Reception");
+  await page.goto("/expenses");
+  await expect(page.getByText("Total spent")).toHaveCount(0);
+  const r = await page.request.get("/api/expenses");
+  expect((await r.json()).total).toBeNull();
 });
 
 test("roles: reception can bill, cleaning lands on housekeeping and can't bill", async ({ page }) => {
@@ -105,10 +113,19 @@ test("housekeeping: move a room from To clean to Ready", async ({ page }) => {
   await expect(card(/^Ready/)).toBeVisible();
 });
 
-test("owner overview: today's money, month so far and staff activity", async ({ page }) => {
+test("owner overview: money today, rooms tonight, cash drawer and the last 7 days", async ({ page }) => {
   await signIn(page, "Owner");
   await page.goto("/owner");
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Money today" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Staff activity today" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Rooms tonight" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Last 7 days" })).toBeVisible();
+});
+
+test("owner keeps full control: staff, prices, permissions and settings open", async ({ page }) => {
+  await signIn(page, "Owner");
+  for (const [path, h] of [["/staff", /Staff/], ["/settings", /Settings|Business/], ["/rooms", /Rooms/]] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: h })).toBeVisible();
+  }
 });

@@ -17,7 +17,7 @@ type ButtonSize = "sm" | "md" | "lg" | "icon";
 const variantCls: Record<ButtonVariant, string> = {
   primary: "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
   secondary: "bg-surface text-ink border border-line-2 hover:border-line-control hover:bg-raised active:bg-sunken",
-  subtle: "bg-brand-100 text-brand-600 hover:bg-brand-200 active:bg-brand-200",
+  subtle: "bg-brand-100 text-brand-700 hover:bg-brand-200 active:bg-brand-200",
   ghost: "text-ink-2 hover:bg-sand-100 hover:text-ink",
   danger: "bg-surface text-bad-700 border border-bad-600/40 hover:border-bad-600/70 hover:bg-bad-50",
 };
@@ -169,7 +169,7 @@ export function CardHeader({ title, action, subtitle, icon }: { title: React.Rea
 type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
 const toneCls: Record<Tone, string> = {
   neutral: "bg-sand-200 text-sand-700",
-  brand: "bg-brand-100 text-brand-600",
+  brand: "bg-brand-100 text-brand-700",
   ok: "bg-ok-50 text-ok-700",
   warn: "bg-warn-50 text-warn-700",
   bad: "bg-bad-50 text-bad-700",
@@ -267,7 +267,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-brand-950/35" />
+        <RD.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]" />
         <RD.Content
           className={cn(
             "animate-sheet-in fixed z-50 flex max-h-[92dvh] w-full flex-col bg-surface shadow-[var(--shadow-pop)] focus:outline-none",
@@ -289,6 +289,43 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {footer ? <div className="flex flex-col-reverse gap-2 border-t border-line bg-canvas/60 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">{footer}</div> : null}
+        </RD.Content>
+      </RD.Portal>
+    </RD.Root>
+  );
+}
+
+/**
+ * A side sheet: slides in from the right on tablets and computers, and up from the bottom on phones,
+ * so the screen behind stays in view. Footer holds the one main action.
+ */
+export function Sheet({ open, onOpenChange, title, subtitle, children, footer, label }: { open: boolean; onOpenChange: (v: boolean) => void; title: React.ReactNode; subtitle?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; label?: string }) {
+  return (
+    <RD.Root open={open} onOpenChange={onOpenChange}>
+      <RD.Portal>
+        <RD.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]" />
+        <RD.Content
+          aria-label={label}
+          className={cn(
+            "fixed z-50 flex w-full flex-col bg-surface shadow-[var(--shadow-pop)] focus:outline-none",
+            "inset-x-0 bottom-0 max-h-[94dvh] rounded-t-[22px] animate-sheet-in",
+            "sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[460px] sm:rounded-none sm:rounded-l-[22px] sm:animate-side-in",
+          )}
+        >
+          <span className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-2 sm:hidden" aria-hidden />
+          <div className="flex items-start justify-between gap-4 px-6 pt-4 pb-2 sm:pt-7">
+            <div className="min-w-0">
+              <RD.Title className="font-display text-[1.375rem] leading-7 text-ink">{title}</RD.Title>
+              {subtitle ? <RD.Description className="mt-1 text-meta text-ink-3">{subtitle}</RD.Description> : <RD.Description className="sr-only">{typeof title === "string" ? title : label}</RD.Description>}
+            </div>
+            <RD.Close asChild>
+              <button className="press -mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink-2 transition-colors hover:bg-line hover:text-ink" aria-label="Close">
+                <X className="h-[18px] w-[18px]" />
+              </button>
+            </RD.Close>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-3">{children}</div>
+          {footer ? <div className="border-t border-line px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}
         </RD.Content>
       </RD.Portal>
     </RD.Root>

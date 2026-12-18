@@ -9,10 +9,12 @@ import { PaymentDialog } from "@/components/payment-dialog";
 import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
 import { formatDate, formatDateTime } from "@/lib/time";
-import { waLink } from "@/lib/whatsapp";
+import { waLink, reminderText } from "@/lib/whatsapp";
+import type { Settings } from "@/lib/settings";
 import { ICONS } from "@/lib/icons";
 import { ROOM_STATE, type RoomStateKey } from "@/lib/room-state";
 import { STATE_ICON } from "./RoomMap";
+import { useSheets } from "@/components/front-desk/context";
 import type { RoomView } from "@/app/api/rooms/route";
 
 type Cleaning = RoomView["cleaning_status"];
@@ -20,14 +22,14 @@ const CLEAN_WORD: Record<Cleaning, string> = { ready: "Ready", needs_cleaning: "
 
 export const STATE_BADGE: Record<RoomStateKey, string> = {
   ready: "bg-ok-50 text-ok-700",
-  arriving: "bg-info-50 text-info-700",
-  occupied: "bg-sand-200 text-sand-700",
-  due_out: "bg-warn-50 text-warn-700",
-  needs_cleaning: "bg-bad-50 text-bad-700",
-  cleaning: "bg-plum-50 text-plum-700",
-  inspection: "bg-plum-50 text-plum-700 ring-1 ring-inset ring-plum-700/40",
+  arriving: "bg-plum-50 text-plum-700",
+  occupied: "bg-info-50 text-info-700",
+  due_out: "bg-info-50 text-info-700 ring-1 ring-inset ring-info-200",
+  needs_cleaning: "bg-warn-50 text-warn-700",
+  cleaning: "bg-warn-50 text-warn-700",
+  inspection: "bg-warn-50 text-warn-700 ring-1 ring-inset ring-warn-200",
   out_of_service: "bg-sunken text-ink-2",
-  needs_you: "bg-terra-600 text-white",
+  needs_you: "bg-bad-600 text-white",
 };
 
 export function RoomStateBadge({ state, className }: { state: RoomStateKey; className?: string }) {
@@ -44,8 +46,10 @@ interface BookingDetail { summary: { paid: number; pending: number; balance: num
 const FLOOR = ["Ground floor", "First floor"];
 
 /** Everything about one room, with the one action its state calls for. */
-export function RoomPanel({ room: r, state, today, onClose, onEdit, className }: { room: RoomView; state: RoomStateKey; today: string; onClose?: () => void; onEdit?: () => void; className?: string }) {
+export function RoomPanel({ room: r, state, today, onClose, onEdit, onAction, hideTitle, className }: { room: RoomView; state: RoomStateKey; today: string; onClose?: () => void; onEdit?: () => void; onAction?: () => void; hideTitle?: boolean; className?: string }) {
   const occ = r.occupant;
+  const sheets = useSheets();
+  const canCheck = useCan("checkin", "edit");
   const canBook = useCan("bookings", "create");
   const canSeeBookings = useCan("bookings", "view");
   const canSeeMoney = useCan("payments", "view");
@@ -56,6 +60,7 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const settings = useApi<Settings>("/api/settings");
   const detail = useApi<BookingDetail>(occ && canSeeBookings && canSeeMoney ? `/api/bookings/${occ.booking_id}` : null);
 
   const clean = async (to: Cleaning) => {
@@ -72,7 +77,6 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
   };
 
   const bookingHref = occ ? `/bookings/${occ.booking_id}` : "#";
-  const newHref = `/bookings/new?room=${r.id}&from=${today}`;
   type Act = { label: string; href?: string; run?: () => void; key: string; icon?: React.ComponentType<{ className?: string }> };
   const primary: Act[] = [];
   const secondary: Act[] = [];
@@ -81,11 +85,11 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
 
   switch (state) {
     case "ready":
-      push(primary, canBook && r.status === "active" && { key: "book", label: "New booking", href: newHref, icon: ICONS.newBooking });
+      push(primary, canBook && r.status === "active" && { key: "book", label: "New booking", run: () => { onAction?.(); sheets.openBooking({ roomId: r.id, from: today }); }, icon: ICONS.newBooking });
       push(secondary, cleanAct("needs_cleaning", "Needs cleaning"));
       break;
     case "arriving":
-      push(primary, canSeeBookings && { key: "in", label: "Check in", href: bookingHref, icon: ICONS.checkIn });
+      push(primary, canCheck && !!occ && { key: "in", label: "Check in", run: () => { onAction?.(); sheets.openCheckIn(occ!.booking_id); }, icon: ICONS.checkIn });
       push(secondary, canPay && !!detail.data && { key: "pay", label: "Record advance", run: () => setPaying(true) });
       break;
     case "needs_you":
@@ -138,7 +142,7 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-overline uppercase tracking-[0.08em] text-ink-3">{FLOOR[r.floor]} · {occ ? (occ.ac ? "AC stay" : "Non-AC stay") : "AC and non-AC"}</p>
-          <h2 className="mt-1 font-display text-display text-ink lg:text-display-lg">Room {r.number}</h2>
+          {hideTitle ? null : <h2 className="mt-1 font-display text-display text-ink lg:text-display-lg">Room {r.number}</h2>}
         </div>
         {onClose ? (
           <button onClick={onClose} className="-mr-2 rounded-md p-2 text-ink-3 transition-colors hover:bg-sand-100 hover:text-ink" aria-label="Close room panel"><X className="h-5 w-5" /></button>
@@ -175,7 +179,7 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, className }:
             {occ.guest_phone ? (
               <div className="flex shrink-0 gap-1">
                 <a href={`tel:${occ.guest_phone.replace(/\s/g, "")}`} aria-label={`Call ${occ.guest_name}`} className="flex h-10 w-10 items-center justify-center rounded-md text-ink-2 hover:bg-sand-100 lg:h-9 lg:w-9"><ICONS.call className="h-[18px] w-[18px]" /></a>
-                <a href={waLink(occ.guest_phone, "")} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${occ.guest_name}`} className="flex h-10 w-10 items-center justify-center rounded-md text-ink-2 hover:bg-sand-100 lg:h-9 lg:w-9"><ICONS.whatsapp className="h-[18px] w-[18px]" /></a>
+                <a href={waLink(occ.guest_phone, detail.data && detail.data.summary.balance > 0 && settings.data ? reminderText(settings.data.property.name, occ.guest_name, r.number, detail.data.summary.balance, settings.data.payments?.upiId) : "")} title={detail.data && detail.data.summary.balance > 0 ? "Send a payment reminder on WhatsApp" : "WhatsApp"} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${occ.guest_name}`} className="flex h-10 w-10 items-center justify-center rounded-md text-ink-2 hover:bg-sand-100 lg:h-9 lg:w-9"><ICONS.whatsapp className="h-[18px] w-[18px]" /></a>
               </div>
             ) : null}
           </div>

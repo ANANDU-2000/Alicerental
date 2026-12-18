@@ -4,8 +4,11 @@ import { audit } from "@/lib/audit";
 import { expenseSchema, EXPENSE_CATEGORIES, METHODS } from "@/lib/schemas";
 import { isDate, todayIST, addDays } from "@/lib/time";
 import { formatINR } from "@/lib/money";
+import { can } from "@/lib/permissions";
 
-export const GET = route(async (req) => {
+export const GET = route(async (req, { user }) => {
+  // Totals are for the owner and accounts. Other staff see only the expenses they added.
+  const full = can(user, "reports", "view");
   const p = req.nextUrl.searchParams;
   const today = todayIST();
   const from = p.get("from") || `${today.slice(0, 8)}01`;
@@ -19,11 +22,12 @@ export const GET = route(async (req) => {
   const conds = [sql`e.spent_on between ${from}::date and ${to}::date`, deleted ? sql`e.deleted_at is not null` : sql`e.deleted_at is null`];
   if ((EXPENSE_CATEGORIES as readonly string[]).includes(category)) conds.push(sql`e.category = ${category}`);
   if ((METHODS as readonly string[]).includes(method)) conds.push(sql`e.method = ${method}`);
+  if (!full) conds.push(sql`e.created_by = ${user.id}`);
   if (q) conds.push(sql`(e.title ilike ${"%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%"} or e.notes ilike ${"%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%"})`);
   const where = conds.reduce((a, c) => sql`${a} and ${c}`);
   const [items, byCategory, byDay] = await Promise.all([
     sql`
-      select e.id, e.title, e.category, e.amount_paise, e.spent_on, e.method, e.notes, e.receipt_file, e.version,
+      select e.id, e.title, e.category, e.amount_paise, e.spent_on, e.method, e.notes, e.receipt_file, e.version, e.created_by,
              e.created_at, e.updated_at, e.deleted_at, e.delete_reason, cu.name as created_by_name, cu.staff_id as created_by_staff,
              uu.name as updated_by_name, du.name as deleted_by_name
       from expenses e left join users cu on cu.id = e.created_by left join users uu on uu.id = e.updated_by left join users du on du.id = e.deleted_by
@@ -32,7 +36,8 @@ export const GET = route(async (req) => {
     sql<{ day: string; total: number }[]>`select spent_on as day, sum(amount_paise)::int as total from expenses e where ${where} group by spent_on order by spent_on desc`,
   ]);
   const total = byCategory.reduce((s, c) => s + c.total, 0);
-  return { from, to, items, byCategory, byDay, total };
+  if (!full) return { from, to, items, byCategory: null, byDay: null, total: null, ownOnly: true };
+  return { from, to, items, byCategory, byDay, total, ownOnly: false };
 }, { perm: ["expenses", "view"] });
 
 export const POST = route(async (req, { user }) => {

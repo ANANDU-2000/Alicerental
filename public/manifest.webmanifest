@@ -9,8 +9,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "launch_handler": { "client_mode": "focus-existing" },
   "orientation": "any",
-  "background_color": "#f7f4ef",
-  "theme_color": "#f7f4ef",
+  "background_color": "#fafafb",
+  "theme_color": "#fafafb",
   "categories": ["business", "productivity"],
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

@@ -224,13 +224,20 @@ interface Input {
   payments: PaymentRow[];
   due: number;
   bill: { number: string; issued_at: Date; company: Record<string, string | null> | null; issued_by_name?: string | null; issued_by_staff?: string | null; issued_by_role?: string | null } | null;
+  /** The owner's UPI details from Settings, printed on a bill that still has a balance. */
+  upi?: { upiId: string; upiName: string } | null;
+}
+
+function upiLine(upi: Input["upi"], balance: number): Block[] {
+  if (!upi?.upiId || balance <= 0) return [];
+  return [{ t: "center", text: `Pay the balance by UPI: ${upi.upiId}${upi.upiName ? ` (${upi.upiName})` : ""}`, small: true }];
 }
 
 function issuedDate(bill: Input["bill"]) {
   return formatDate(dateIST(bill?.issued_at ?? new Date()));
 }
 
-export function guestBill({ property, stay, booking: b, payments, due, bill }: Input): DocModel {
+export function guestBill({ property, stay, booking: b, payments, due, bill, upi }: Input): DocModel {
   const s = paymentSummary(due, payments);
   const number = bill?.number ?? "DRAFT";
   const final = b.status === "checked_out" || b.status === "cancelled";
@@ -243,6 +250,7 @@ export function guestBill({ property, stay, booking: b, payments, due, bill }: I
     totals(due, s.paid, s.balance),
     { t: "words", text: rupeesInWords(due) },
     ...paymentsTable(payments),
+    ...upiLine(upi, s.balance),
     ...footer("bill", property, stay, prepared),
   ];
   const shareText = [
@@ -252,7 +260,8 @@ export function guestBill({ property, stay, booking: b, payments, due, bill }: I
     `Total: ${formatINR(due)}`,
     `Paid: ${formatINR(s.paid)}`,
     s.balance > 0 ? `Balance due: ${formatINR(s.balance)}` : s.balance < 0 ? `Refund due: ${formatINR(-s.balance)}` : "Fully paid. Thank you!",
-  ].join("\n");
+    s.balance > 0 && upi?.upiId ? `UPI: ${upi.upiId}` : "",
+  ].filter(Boolean).join("\n");
   return { type: "bill", number, title: `Bill ${number}`, blocks, draft: !bill, shareText, guestPhone: b.guest_phone };
 }
 

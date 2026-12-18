@@ -25,7 +25,8 @@ export default function SettingsPage() {
 
   return (
     <div className="animate-rise">
-      <PageHeader title="Admin & settings" subtitle="Business settings, staff, reports and your account." />
+      <PageHeader title={canSettings ? "Admin & settings" : "My account"} subtitle={canSettings ? "Business settings, staff, reports and your account." : "Your login and the guest house's stay rules."} />
+      {isOwner ? <DatabaseUpdate /> : null}
       {canStaff || canReports || canClosing ? (
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
           {canStaff ? <HubLink href="/staff" icon={<Users className="h-5 w-5" />} title="Staff" sub="Accounts, Staff IDs and permissions" /> : null}
@@ -46,6 +47,7 @@ export default function SettingsPage() {
         )}
         {isOwner ? <Backup /> : null}
         {isOwner && demo ? <DemoReset /> : null}
+        {isOwner && !demo ? <EraseAll /> : null}
         <Account />
       </div>
     </div>
@@ -114,7 +116,7 @@ function StayRules({ initial }: { initial: Settings["stay"] }) {
           <Field label="Grace (min)" htmlFor="st-g"><Input id="st-g" type="number" inputMode="numeric" min={0} max={240} value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) || 0 })} /></Field>
         </div>
         <Checkbox id="st-ok" checked={f.billingModeConfirmed} onChange={(v) => setF({ ...f, billingModeConfirmed: v })} label="I confirm this billing rule is correct for Alico Haven" description="Until this is ticked, booking screens show that the rule is waiting for confirmation." />
-        <Checkbox id="st-fl" checked={f.floorsConfirmed} onChange={(v) => setF({ ...f, floorsConfirmed: v })} label="Rooms 01–03 ground floor and 04–07 first floor is correct" />
+        <Checkbox id="st-fl" checked={f.floorsConfirmed} onChange={(v) => setF({ ...f, floorsConfirmed: v })} label="The floor of each room on the Rooms page is correct" />
         <div className="flex justify-end"><Button onClick={() => save({ stay: f }, "Stay rules saved")} loading={busy}>Save</Button></div>
       </div>
     </Card>
@@ -357,6 +359,73 @@ function Account() {
           </div>
           <Button onClick={change} loading={busy} disabled={!f.current || f.next.length < 8}>Change password</Button>
         </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Shown to the owner when a new version needs a small database update (new columns only). */
+function DatabaseUpdate() {
+  const q = useApi<{ pending: string[] }>("/api/admin/update");
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!q.data?.pending.length) return null;
+  const apply = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ applied: string[] }>("/api/admin/update", { method: "POST" });
+      toast(r.applied.length ? "Database updated. Everything is ready." : "Nothing to update");
+      q.reload();
+      refreshAll();
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mb-5 border-warn-200 bg-warn-50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="min-w-0">
+          <p className="text-body font-semibold text-ink">A database update is ready</p>
+          <p className="text-meta text-ink-2">This version adds guest ID photos. The update only adds new fields; nothing is removed. Download a backup first.</p>
+        </div>
+        <div className="flex gap-2">
+          <a href="/api/backup" className="inline-flex h-9 items-center rounded-md border border-line-2 bg-surface px-3 text-button text-ink hover:bg-raised">Download backup</a>
+          <Button onClick={apply} loading={busy}>Apply update</Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function EraseAll() {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/admin/erase", { method: "POST", body: { confirm: text } });
+      await idb.clear("drafts");
+      forgetSavedScreens();
+      window.location.href = "/setup";
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="border-bad-200">
+      <CardHeader title="Erase everything and start fresh" />
+      <div className="space-y-3 px-5 pb-5 text-sm">
+        <p className="text-ink-2">Removes every account (yours too), room, price, booking, payment, expense, photo and history entry. The app then opens on first-time setup. This cannot be undone, so download a backup first if you might need any of it.</p>
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <Field label="Type ERASE EVERYTHING to confirm" htmlFor="erase-confirm">
+          <Input id="erase-confirm" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+        </Field>
+        <Button variant="danger" onClick={go} loading={busy} disabled={text !== "ERASE EVERYTHING"}>Erase everything</Button>
       </div>
     </Card>
   );

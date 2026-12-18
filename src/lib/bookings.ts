@@ -100,7 +100,8 @@ export const BOOKING_COLUMNS = (sql: Sql) => sql`
   b.status, b.cancel_type, b.billing_mode, b.grace_minutes, b.base_occupancy, b.rate_paise, b.bed_rate_paise,
   b.guest_rate_paise, b.units, b.room_charge_paise, b.bed_charge_paise, b.guest_charge_paise, b.extra_paise,
   b.extra_note, b.discount_paise, b.cancel_charge_paise, b.total_paise, b.actual_check_in_at, b.actual_check_out_at,
-  b.cancelled_at, b.cancel_reason, b.created_at, b.updated_at, b.version, cu.name as created_by_name`;
+  b.cancelled_at, b.cancel_reason, b.created_at, b.updated_at, b.version, cu.name as created_by_name,
+  b.id_type, b.id_skip_reason, b.foreign_guest`;
 
 const BOOKING_FROM = (sql: Sql) => sql`from bookings b join rooms r on r.id = b.room_id left join users cu on cu.id = b.created_by`;
 
@@ -202,8 +203,18 @@ async function doCheckIn(tx: Tx, user: SessionUser, b: { id: number; code: strin
   const [{ busy }] = await tx<{ busy: boolean }[]>`
     select exists(select 1 from bookings where room_id = ${b.room_id} and status = 'checked_in' and id <> ${b.id}) as busy`;
   if (busy) throw new HttpError(409, "Another guest is still checked in to this room. Check them out first.", "occupied");
+  // Guest ID: asked for at every check-in. Staff may skip it with a short reason, which is logged.
+  const [idState] = await tx<{ ids: number; skip: string | null; foreign: boolean }[]>`
+    select (select count(*) from files f where f.kind = 'guest_id' and f.ref_id = ${b.id} and f.deleted_at is null)::int as ids,
+           id_skip_reason as skip, foreign_guest as foreign
+    from bookings where id = ${b.id}`;
+  if (!idState.skip) {
+    if (idState.ids === 0) throw new HttpError(409, "Add a photo of the guest's ID, or give a reason to skip it", "id_required");
+    if (idState.foreign && idState.ids < 2) throw new HttpError(409, "For a foreign guest, add photos of the passport and the visa, or give a reason to skip", "id_required");
+  }
   await tx`update bookings set status = 'checked_in', actual_check_in_at = now(), updated_by = ${user.id}, updated_at = now(), version = version + 1 where id = ${b.id}`;
-  await audit(tx, user, { action: "booking.checked_in", entity: "booking", entityId: b.id, bookingId: b.id, detail: `${b.code} · ${b.guest_name} checked in to room ${room.number}`, after: { status: "checked_in" } });
+  const idNote = idState.skip ? ` · without ID (${idState.skip})` : ` · ID added (${idState.ids} file${idState.ids === 1 ? "" : "s"})`;
+  await audit(tx, user, { action: "booking.checked_in", entity: "booking", entityId: b.id, bookingId: b.id, detail: `${b.code} · ${b.guest_name} checked in to room ${room.number}${idNote}`, after: { status: "checked_in", idSkipped: !!idState.skip } });
 }
 
 export async function createBooking(user: SessionUser, input: NewBooking) {
@@ -276,6 +287,7 @@ export async function createBooking(user: SessionUser, input: NewBooking) {
       await audit(tx, user, { action: "payment.recorded", entity: "payment", entityId: p.id, bookingId: b.id, detail: `${b.code} · Advance ${formatINR(a.amountPaise)} by ${METHOD_NAME[a.method] ?? a.method}${status === "pending" ? " (waiting for verification)" : ""} · ${p.receipt_no}`, after: { amount: a.amountPaise, method: a.method, status } });
     }
     if (input.checkInNow) {
+      if (input.idSkipReason) await tx`update bookings set id_skip_reason = ${input.idSkipReason} where id = ${b.id}`;
       await doCheckIn(tx, user, { id: b.id, code: b.code, guest_name: input.guestName, room_id: room.id, check_in: input.checkIn, check_out: input.checkOut });
     }
     return { id: b.id, code: b.code, duplicate: false };
@@ -350,10 +362,22 @@ export async function updateBooking(user: SessionUser, id: number, input: EditBo
   });
 }
 
-export async function checkIn(user: SessionUser, id: number, version: number) {
+const ID_NAME: Record<string, string> = { aadhaar: "Aadhaar", passport: "Passport", driving_licence: "Driving licence", voter_id: "Voter ID", other: "ID" };
+
+export interface CheckInOptions { idType?: string | null; idLast4?: string | null; idSkipReason?: string | null; foreignGuest?: boolean }
+
+export async function checkIn(user: SessionUser, id: number, version: number, opts: CheckInOptions = {}) {
   return db().begin(async (tx) => {
     const b = await lockBooking(tx, id, version);
     if (b.status !== "confirmed") throw new HttpError(409, "Only a confirmed booking can be checked in", "state");
+    const idProof = opts.idType && opts.idLast4 ? `${ID_NAME[opts.idType] ?? "ID"} xx${opts.idLast4}` : null;
+    await tx`
+      update bookings set
+        id_type = coalesce(${opts.idType ?? null}, id_type),
+        id_proof = coalesce(${idProof}, id_proof),
+        id_skip_reason = ${opts.idSkipReason ?? null},
+        foreign_guest = coalesce(${opts.foreignGuest ?? null}, foreign_guest)
+      where id = ${id}`;
     await doCheckIn(tx, user, b);
     return { id };
   });
