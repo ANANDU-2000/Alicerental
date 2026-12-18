@@ -8,6 +8,7 @@ import { dueOf, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { useCan } from "@/components/shell";
+import { Cell, Panel, Row, KIND, kindOf } from "@/components/workspace";
 import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
 import { formatDate, formatDateTime, addDays } from "@/lib/time";
@@ -112,7 +113,7 @@ export default function TodayPage() {
       {attention.length ? (
         <ul className="space-y-1.5" aria-label="Needs attention">
           {attention.map((a) => (
-            <li key={a.key} className={cn("flex items-center gap-3 rounded-md border px-3 py-2 text-meta", a.urgent ? "border-terra-200 bg-terra-50 text-terra-800" : "border-warn-200 bg-warn-50 text-warn-800")}>
+            <li key={a.key} className={cn("flex items-center gap-3 rounded-md border px-3 py-2 text-meta", a.urgent ? "border-bad-200 bg-bad-50 text-bad-700" : "border-warn-200 bg-warn-50 text-warn-800")}>
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1">{a.text}</span>
               {a.href ? <Link href={a.href} className="shrink-0 font-semibold underline-offset-2 hover:underline">Open</Link> : a.roomId ? <button onClick={() => setSelected(a.roomId!)} className="shrink-0 font-semibold underline-offset-2 hover:underline">Open room</button> : null}
@@ -232,38 +233,6 @@ export default function TodayPage() {
 function useLeftToday(today: string | undefined) {
   const q = useApi<{ bookings: BookingListItem[] }>(today ? "/api/bookings?view=today" : null);
   return (q.data?.bookings ?? []).filter((b) => b.status === "checked_out" && b.check_out === today).length;
-}
-
-function Cell({ label, value, sub, tone, href }: { label: string; value: React.ReactNode; sub: string; tone?: "ok" | "bad" | "warn"; href?: string }) {
-  const inner = (
-    <>
-      <p className="text-tiny font-semibold uppercase tracking-[0.08em] text-ink-3">{label}</p>
-      <p className={cn("tabular mt-0.5 text-[1.375rem] font-semibold leading-7 tracking-[-0.01em]", tone === "ok" ? "text-ok-700" : tone === "bad" ? "text-bad-700" : tone === "warn" ? "text-warn-700" : "text-ink")}>{value}</p>
-      <p className="truncate text-xs text-ink-3">{sub}</p>
-    </>
-  );
-  return href ? <Link href={href} className="block min-w-0 px-3.5 py-2.5 transition-colors hover:bg-raised">{inner}</Link> : <div className="min-w-0 px-3.5 py-2.5">{inner}</div>;
-}
-
-function Panel({ title, link, children, className }: { title: string; link?: { href: string; label: string }; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={cn("min-w-0 rounded-lg border border-line bg-surface px-4 pb-2 pt-3", className)} aria-label={title}>
-      <div className="mb-1 flex items-center justify-between">
-        <h2 className="text-meta font-semibold text-ink">{title}</h2>
-        {link ? <Link href={link.href} className="inline-flex items-center text-xs font-semibold text-brand-700 hover:underline">{link.label}<ChevronRight className="h-3.5 w-3.5" /></Link> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, value, strong, href }: { label: string; value: string; strong?: boolean; href?: string }) {
-  return (
-    <div className="flex items-center justify-between py-1.5">
-      <dt className={cn(strong ? "font-semibold text-ink" : "text-ink-2")}>{href ? <Link href={href} className="hover:underline">{label}</Link> : label}</dt>
-      <dd className={cn("tabular", strong ? "font-semibold text-ok-700" : "text-ink")}>{value}</dd>
-    </div>
-  );
 }
 
 type MoveRow = { b: BookingListItem; time: string; warn: string | null; action?: { label: string; href?: string; run?: () => void } };
@@ -467,22 +436,3 @@ function QuickCheckIn({ b, onClose }: { b: BookingListItem; onClose: () => void 
   );
 }
 
-const KIND = {
-  booking: { label: "Booking", cls: "text-info-700" },
-  payment: { label: "Payment", cls: "text-ok-700" },
-  cancel: { label: "Cancel", cls: "text-bad-700" },
-  stay: { label: "Stay", cls: "text-brand-700" },
-  room: { label: "Room", cls: "text-plum-700" },
-  money: { label: "Money", cls: "text-warn-700" },
-  staff: { label: "Staff", cls: "text-ink-3" },
-} as const;
-
-function kindOf(action: string): keyof typeof KIND {
-  if (action === "booking.cancelled" || action === "booking.no_show" || action === "payment.voided") return "cancel";
-  if (action === "booking.checked_in" || action === "booking.checked_out") return "stay";
-  if (action.startsWith("booking.")) return "booking";
-  if (action.startsWith("payment.")) return "payment";
-  if (action.startsWith("room.")) return "room";
-  if (action.startsWith("expense.") || action.startsWith("closing.")) return "money";
-  return "staff";
-}
