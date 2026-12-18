@@ -117,7 +117,7 @@ function BookingCalendar({ canCreate }: { canCreate: boolean }) {
                 {days.map((d) => (
                   <div key={d} aria-current={d === today ? "date" : undefined} className={cn("px-1 py-2 text-center text-tiny uppercase leading-tight tracking-[0.06em]", d === today ? "text-terra-700" : "text-ink-3")}>
                     {formatDate(d, { weekday: "short" })}
-                    <span className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm normal-case tracking-normal tabular", d === today ? "bg-terra-500 font-semibold text-white" : "text-ink")}>{formatDate(d, { day: "numeric" })}</span>
+                    <span className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm normal-case tracking-normal tabular", d === today ? "bg-terra-600 font-semibold text-white" : "text-ink")}>{formatDate(d, { day: "numeric" })}</span>
                   </div>
                 ))}
               </div>

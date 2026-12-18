@@ -78,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <UserCtx.Provider value={user}>
       <DemoCtx.Provider value={demo}>
+      <a href="#main" className="no-print sr-only z-50 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       {demo ? (
         <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center gap-2 truncate bg-warn-50 px-4 text-center text-xs font-semibold text-warn-800 shadow-[inset_0_-1px_0_var(--color-warn-200)]">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-500" aria-hidden />
@@ -178,7 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-8 lg:pb-14">
+        <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1600px] px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-8 lg:pb-14">
           {blocked ? (
             <div className="mx-auto mt-8 max-w-md space-y-3">
               <Notice tone="warn">You don&apos;t have access to {blocked}. Ask the owner if you need it.</Notice>
