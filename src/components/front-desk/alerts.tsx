@@ -6,7 +6,9 @@ import { useCan } from "@/components/shell";
 import { formatINR } from "@/lib/money";
 
 const KEY = "ah.sound";
-const EVERY_MS = 45_000;
+const EVERY_MS = 60_000;
+/** Stop looking after 10 idle minutes, so an open tab doesn't keep the free database awake all night. */
+const IDLE_MS = 10 * 60_000;
 
 interface Snap {
   today: string;
@@ -47,7 +49,7 @@ export function useSound() {
 }
 
 /**
- * Staff alerts: every 45 seconds the front desk looks for something new that needs a person
+ * Staff alerts: every minute, while someone is using the app, the front desk looks for something new that needs a person
  * (a booking for today, a UPI payment to confirm, a guest past check-out) and shows it once,
  * with a soft chime unless the sound is switched off.
  */
@@ -60,8 +62,12 @@ export function StaffAlerts() {
   useEffect(() => {
     if (!canDash || !canBook) return;
     let stop = false;
+    let active = Date.now();
+    const touch = () => { active = Date.now(); };
+    const events = ["pointerdown", "keydown", "scroll", "visibilitychange"];
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const look = async () => {
-      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() - active > IDLE_MS) return;
       const res = await fetch("/api/dashboard", { credentials: "same-origin" }).catch(() => null);
       if (!res?.ok || stop) return;
       const d = (await res.json()) as Snap;
@@ -79,7 +85,7 @@ export function StaffAlerts() {
     };
     look();
     const t = setInterval(look, EVERY_MS);
-    return () => { stop = true; clearInterval(t); };
+    return () => { stop = true; clearInterval(t); events.forEach((e) => window.removeEventListener(e, touch)); };
   }, [canDash, canBook, toast]);
   return null;
 }

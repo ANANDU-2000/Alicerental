@@ -279,17 +279,17 @@ const ID_TYPES = [
 ] as const;
 const SKIP_REASONS = ["Regular guest", "Will send later", "Owner approved"];
 
-/** Shrinks a phone photo before upload, so it stays well under the 2 MB limit. PDFs go as they are. */
+/** Shrinks a phone photo to about 150 to 250 KB before upload, to save space in the free database. PDFs go as they are. */
 async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || (file.size < 900_000 && file.type !== "image/heic")) return file;
+  if (!file.type.startsWith("image/") || (file.size < 250_000 && file.type !== "image/heic")) return file;
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.72));
     return blob ? new File([blob], "id.jpg", { type: "image/jpeg" }) : file;
   } catch {
     return file;
