@@ -351,6 +351,8 @@ function Row({ label, value, strong }: { label: React.ReactNode; value: React.Re
 
 function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () => void; onStale: () => void }) {
   const toast = useToast();
+  const canBill = useCan("bills", "view");
+  const [done, setDone] = useState(false);
   const quote = useApi<{ units: number; plannedUnits: number; total: number; previousTotal: number; paid: number; pending: number; balance: number; checkOut: string; plannedCheckOut: string; billingMode: "nights" | "hours24"; version: number }>(`/api/bookings/${b.id}/checkout`);
   const [allow, setAllow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -364,7 +366,10 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
       await api(`/api/bookings/${b.id}/checkout`, { method: "POST", body: { version: b.version, allowBalance: allow } });
       toast(`${b.guest_name} checked out. Room ${b.room_number} now needs cleaning.`);
       refreshAll();
-      onClose();
+      if (canBill) {
+        setDone(true);
+        setBusy(false);
+      } else onClose();
     } catch (e) {
       const err = e as ApiError;
       setError(err.message);
@@ -372,6 +377,27 @@ function CheckoutDialog({ b, onClose, onStale }: { b: BookingRow; onClose: () =>
       if (err.code === "stale") onStale();
     }
   };
+
+  if (done) {
+    return (
+      <Dialog
+        open
+        onOpenChange={(v) => !v && onClose()}
+        title={`${b.guest_name} has checked out`}
+        description={`Room ${b.room_number} is now marked as needing cleaning.`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={onClose}>Done</Button>
+            <Link href={`/print/${b.id}?type=bill`} className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+              <Printer className="h-4 w-4" /> Print final bill
+            </Link>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-2">The final bill is ready to print or save as PDF.</p>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
