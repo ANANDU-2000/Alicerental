@@ -70,6 +70,12 @@ export async function revokeUserSessions(userId: number) {
   await db()`delete from sessions where user_id = ${userId}`;
 }
 
+/** Signs a user out everywhere except the device making this request. */
+export async function revokeOtherSessions(userId: number) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  await db()`delete from sessions where user_id = ${userId} and id <> ${sha(token)}`;
+}
+
 export function passwordProblem(pw: string): string | null {
   if (pw.length < 8) return "Password must be at least 8 characters";
   if (pw.length > 128) return "Password is too long";

@@ -455,6 +455,17 @@ await test("demo reset is not available on the real system", async () => {
   assert.equal((await owner("POST", "/api/demo/reset")).status, 404);
 });
 
+await test("changing your own password signs out your other devices, not this one", async () => {
+  const other = client();
+  assert.equal((await other("POST", "/api/auth/login", { username: "owner", password: "owner-pass-1" })).status, 200);
+  assert.equal((await other("GET", "/api/auth/me")).status, 200);
+  assert.equal((await owner("POST", "/api/auth/password", { current: "owner-pass-1", next: "owner-pass-2" })).status, 200);
+  assert.equal((await owner("GET", "/api/auth/me")).status, 200);
+  assert.equal((await other("GET", "/api/auth/me")).status, 401);
+  assert.equal((await anon("POST", "/api/auth/login", { username: "owner", password: "owner-pass-1" })).status, 401);
+  assert.equal((await owner("POST", "/api/auth/password", { current: "owner-pass-2", next: "owner-pass-1" })).status, 200);
+});
+
 await test("login is rate limited after repeated failures", async () => {
   const c = client();
   for (let i = 0; i < 8; i++) await c("POST", "/api/auth/login", { username: "ratelimit", password: "wrong-pass" });
