@@ -28,7 +28,7 @@ export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved 
   const canRefund = useCan("refunds", "create");
   const refundMode = balance < 0 && canRefund;
   const defaultKind: Kind = refundMode ? "refund" : b.status === "confirmed" ? "advance" : b.status === "checked_in" ? "partial" : "final";
-  const [kind, setKind] = useState<Kind>(defaultKind);
+  const [pickedKind, setKind] = useState<Kind | null>(null);
   const [amount, setAmount] = useState(balance < 0 ? rupees(-balance) : balance - pending > 0 ? rupees(balance - pending) : "");
   const [method, setMethod] = useState<Method>("cash");
   const [reference, setReference] = useState("");
@@ -39,6 +39,8 @@ export function PaymentDialog({ b, balance, paid, pending = 0, onClose, onSaved 
   const [busy, setBusy] = useState(false);
   const [ref] = useState(newRef);
   const paise = toPaise(amount);
+  // Until staff pick a type, a payment that clears what is due is the final payment.
+  const kind: Kind = pickedKind ?? (defaultKind === "partial" && paise && paise === openDue ? "final" : defaultKind);
   const mustVerify = method === "cash" || kind === "refund";
 
   const save = async () => {
