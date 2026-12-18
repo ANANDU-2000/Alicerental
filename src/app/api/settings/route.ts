@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { route, readJson, requirePerm, HttpError } from "@/lib/api";
 import { audit } from "@/lib/audit";
-import { getSettings, propertySchema, staySchema, pricingSchema, paymentSettingsSchema } from "@/lib/settings";
+import { getSettings, propertySchema, staySchema, pricingSchema, paymentSettingsSchema, layoutSchema } from "@/lib/settings";
 
 /** Every signed-in user can read settings: booking forms need stay rules, prices and the UPI QR. */
 export const GET = route(async () => getSettings());
@@ -12,15 +12,16 @@ const schema = z.object({
   stay: staySchema.optional(),
   pricing: pricingSchema.optional(),
   payments: paymentSettingsSchema.optional(),
+  layout: layoutSchema.optional(),
 });
 
-const LABEL = { property: "Property details", stay: "Stay rules", pricing: "Extra bed and guest charges", payments: "UPI payment details" } as const;
+const LABEL = { property: "Property details", stay: "Stay rules", pricing: "Extra bed and guest charges", payments: "UPI payment details", layout: "Room map layout" } as const;
 
 /** Stay rules and charges apply to new bookings; existing bookings keep theirs. */
 export const PUT = route(async (req, { user }) => {
   const input = await readJson(req, schema);
   if (input.pricing) requirePerm(user, "pricing", "edit");
-  if (input.property || input.stay || input.payments) requirePerm(user, "settings", "edit");
+  if (input.property || input.stay || input.payments || input.layout) requirePerm(user, "settings", "edit");
   const sql = db();
   const current = await getSettings();
   if (input.payments?.qrFileId) {
@@ -28,7 +29,7 @@ export const PUT = route(async (req, { user }) => {
     if (!f) throw new HttpError(400, "Upload the QR image again");
   }
   await sql.begin(async (tx) => {
-    for (const key of ["property", "stay", "pricing", "payments"] as const) {
+    for (const key of ["property", "stay", "pricing", "payments", "layout"] as const) {
       const value = input[key];
       if (!value) continue;
       if (JSON.stringify(value) === JSON.stringify(current[key])) continue;
