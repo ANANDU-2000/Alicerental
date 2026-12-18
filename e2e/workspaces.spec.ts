@@ -27,7 +27,7 @@ test("quick bill: find a booking and see its charges", async ({ page }) => {
   await page.waitForURL(/\/bookings\/\d+$/);
   bookingId = Number(new URL(page.url()).pathname.split("/").pop());
 
-  await page.getByRole("link", { name: "Quick bill" }).first().click();
+  await page.getByRole("main").getByRole("link", { name: "Quick bill", exact: true }).click();
   await page.waitForURL(/\/bill\?booking=\d+/);
   await expect(page.getByRole("heading", { level: 1, name: "Quick bill" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Charges" })).toBeVisible();
@@ -108,7 +108,7 @@ test("housekeeping: move a room from To clean to Ready", async ({ page }) => {
 test("owner overview: today's money, month so far and staff activity", async ({ page }) => {
   await signIn(page, "Owner");
   await page.goto("/owner");
-  await expect(page.getByRole("heading", { level: 1, name: "Owner overview" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Money today" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Staff activity today" })).toBeVisible();
 });

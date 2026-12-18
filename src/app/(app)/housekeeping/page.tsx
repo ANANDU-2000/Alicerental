@@ -12,9 +12,9 @@ import type { RoomView } from "@/app/api/rooms/route";
 type Clean = RoomView["cleaning_status"];
 
 const COLUMNS: { key: Clean; title: string; next?: { to: Clean; label: string }; back?: { to: Clean; label: string }; tone: string }[] = [
-  { key: "needs_cleaning", title: "To clean", next: { to: "in_progress", label: "Start cleaning" }, tone: "border-t-bad-500" },
+  { key: "needs_cleaning", title: "To clean", next: { to: "in_progress", label: "Start cleaning" }, tone: "border-t-warn-500" },
   { key: "in_progress", title: "Cleaning", next: { to: "inspection", label: "Done, check it" }, back: { to: "needs_cleaning", label: "Not started" }, tone: "border-t-plum-700" },
-  { key: "inspection", title: "Check", next: { to: "ready", label: "Ready for guests" }, back: { to: "in_progress", label: "Needs more work" }, tone: "border-t-warn-500" },
+  { key: "inspection", title: "Check", next: { to: "ready", label: "Ready for guests" }, back: { to: "in_progress", label: "Needs more work" }, tone: "border-t-info-500" },
   { key: "ready", title: "Ready", back: { to: "needs_cleaning", label: "Needs cleaning" }, tone: "border-t-ok-500" },
 ];
 
@@ -75,7 +75,7 @@ export default function HousekeepingPage() {
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
       {q.error && !q.data ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {arrivingDirty.length ? (
-        <p className="rounded-md border border-bad-200 bg-bad-50 px-3 py-2 text-meta text-bad-700" role="status">
+        <p className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-meta text-ink-2" role="status"><span className="h-2 w-2 shrink-0 rounded-full bg-bad-600" aria-hidden />
           Clean first: room{arrivingDirty.length === 1 ? "" : "s"} {arrivingDirty.map((r) => r.number).join(", ")} {arrivingDirty.length === 1 ? "has" : "have"} a guest arriving today.
         </p>
       ) : null}
@@ -96,12 +96,12 @@ export default function HousekeepingPage() {
                   const s = situation(r, today);
                   const Icon = s.icon;
                   return (
-                    <li key={r.id} className={cn("rounded-md border bg-raised p-3", s.urgent ? "border-bad-500" : "border-line")}>
+                    <li key={r.id} className={cn("rounded-md border bg-raised p-3", s.urgent ? "border-warn-500" : "border-line")}>
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="tabular text-lg font-semibold text-ink">Room {r.number}</p>
                         <p className="text-xs text-ink-3">{r.floor === 0 ? "Ground floor" : r.floor === 1 ? "First floor" : `Floor ${r.floor}`}</p>
                       </div>
-                      <p className={cn("mt-0.5 flex items-center gap-1.5 text-meta", s.urgent ? "font-semibold text-bad-700" : "text-ink-2")}>
+                      <p className={cn("mt-0.5 flex items-center gap-1.5 text-meta", s.urgent ? "font-semibold text-warn-800" : "text-ink-2")}>
                         {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}{s.text}
                       </p>
                       {r.cleaning_at ? <p className="mt-0.5 text-xs text-ink-3">Updated {formatDateTime(r.cleaning_at)}{r.cleaning_by_name ? ` by ${r.cleaning_by_name}` : ""}</p> : null}

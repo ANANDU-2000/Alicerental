@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search, ReceiptIndianRupee, BrushCleaning, ChartNoAxesCombined } from "lucide-react";
+import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search, ReceiptIndianRupee, BrushCleaning, ChartNoAxesCombined, UsersRound, UserRound } from "lucide-react";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
@@ -17,16 +17,18 @@ import { can, pageBlockedFor, type Module, type Action } from "@/lib/permissions
 
 type NavItem = { href: string; label: string; short: string; icon: typeof LayoutDashboard; allowed: (u: SessionUser) => boolean; also?: string[] };
 const ALL_NAV: NavItem[] = [
+  { href: "/owner", label: "Overview", short: "Overview", icon: ChartNoAxesCombined, allowed: (u) => can(u, "reports", "view") },
   { href: "/", label: "Today", short: "Today", icon: LayoutDashboard, allowed: (u) => can(u, "dashboard", "view") },
   { href: "/rooms", label: "Rooms", short: "Rooms", icon: BedDouble, allowed: (u) => can(u, "rooms", "view") },
   { href: "/bookings", label: "Bookings", short: "Bookings", icon: CalendarDays, allowed: (u) => can(u, "bookings", "view") },
   { href: "/bill", label: "Quick bill", short: "Bill", icon: ReceiptIndianRupee, allowed: (u) => can(u, "bookings", "view") && (can(u, "bills", "view") || can(u, "payments", "create")) },
-  { href: "/housekeeping", label: "Housekeeping", short: "Cleaning", icon: BrushCleaning, allowed: (u) => can(u, "cleaning", "view") },
-  { href: "/owner", label: "Owner overview", short: "Owner", icon: ChartNoAxesCombined, allowed: (u) => can(u, "reports", "view") },
   { href: "/payments", label: "Payments & bills", short: "Money", icon: Wallet, allowed: (u) => can(u, "payments", "view"), also: ["/expenses", "/reports"] },
+  { href: "/housekeeping", label: "Housekeeping", short: "Cleaning", icon: BrushCleaning, allowed: (u) => can(u, "cleaning", "view") },
   { href: "/expenses", label: "Expenses", short: "Expenses", icon: Receipt, allowed: (u) => can(u, "expenses", "view") },
   { href: "/reports", label: "Closing & reports", short: "Closing", icon: Landmark, allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view") },
+  { href: "/staff", label: "Staff & permissions", short: "Staff", icon: UsersRound, allowed: (u) => can(u, "staff", "manage") },
   { href: "/history", label: "History", short: "History", icon: History, allowed: (u) => can(u, "bookings", "view") },
+  { href: "/settings", label: "Business settings", short: "Settings", icon: Settings, allowed: (u) => can(u, "settings", "edit") },
 ];
 const UserCtx = createContext<SessionUser | null>(null);
 const DemoCtx = createContext(false);
@@ -37,10 +39,12 @@ export function useCan(module: Module, action: Action = "view") {
   return can(useContext(UserCtx), module, action);
 }
 
+/** Operations first, in the order reception works; money, management and settings after. Each person sees only what they may open. */
 const NAV_GROUPS: { label: string | null; hrefs: string[] }[] = [
-  { label: null, hrefs: ["/owner", "/", "/rooms", "/bookings", "/bill", "/housekeeping"] },
-  { label: "Money", hrefs: ["/payments", "/expenses", "/reports"] },
-  { label: "Records", hrefs: ["/history"] },
+  { label: "Operations", hrefs: ["/owner", "/", "/rooms", "/bookings", "/bill", "/payments", "/housekeeping"] },
+  { label: "Finance", hrefs: ["/expenses", "/reports"] },
+  { label: "Management", hrefs: ["/staff", "/history"] },
+  { label: "Settings", hrefs: ["/settings"] },
 ];
 /** Phone tab bar: the four working areas plus More. Money opens whichever money page this person may see. */
 const TAB_HREFS = ["/", "/rooms", "/bookings", "/bill"];
@@ -107,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className={cn("flex-1 space-y-6 overflow-y-auto pt-3", rail ? "px-2" : "px-3")} aria-label="Main">
             {groups.map((g) => (
               <div key={g.label ?? "main"}>
-                {g.label && !rail ? <p className="px-3 pb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{g.label}</p> : g.label ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
+                {g.label && groups.length > 1 && !rail ? <p className="px-3 pb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{g.label}</p> : g.label && groups.length > 1 ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
                 <div className="space-y-0.5">
                   {g.items.map(({ href, label, icon: Icon }) => {
                     const active = isActive(path, href);
@@ -132,14 +136,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className={cn("space-y-1 border-t border-line py-3", rail ? "px-2" : "px-3")}>
             {rail ? null : <SyncStatus />}
             {rail ? null : <InstallButton className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-sand-100 hover:text-ink" />}
-            <Link
-              href="/settings"
-              title={rail ? "Admin & settings" : undefined}
-              aria-current={isAdmin(path) ? "page" : undefined}
-              className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-brand-100 text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
-            >
-              <Settings className="h-[18px] w-[18px]" />{rail ? <span className="sr-only">Admin &amp; settings</span> : "Admin & settings"}
-            </Link>
+            {user && !can(user, "settings", "edit") ? (
+              <Link
+                href="/settings"
+                title={rail ? "My account" : undefined}
+                aria-current={isAdmin(path) ? "page" : undefined}
+                className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-brand-100 text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
+              >
+                <UserRound className="h-[18px] w-[18px]" />{rail ? <span className="sr-only">My account</span> : "My account"}
+              </Link>
+            ) : null}
             {user ? (
               <div className={cn("flex items-center gap-3 rounded-md py-2", rail ? "justify-center" : "px-3")} title={rail ? `${user.name} · ${user.staff_id}` : undefined}>
                 <Avatar name={user.name} />
@@ -246,7 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {moreItems.map(({ href, label, icon: Icon }) => (
               <li key={href}><Link href={href} className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Icon className="h-5 w-5 text-ink-3" />{label}</Link></li>
             ))}
-            <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Settings className="h-5 w-5 text-ink-3" />Admin &amp; settings</Link></li>
+            {user && !can(user, "settings", "edit") ? <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><UserRound className="h-5 w-5 text-ink-3" />My account</Link></li> : null}
           </ul>
           <InstallButton label="Install app on this phone" className="mt-2 flex h-12 w-full items-center gap-3 rounded-md px-2 text-body font-medium text-brand-700 hover:bg-sand-100 [&>svg]:h-5 [&>svg]:w-5" />
           {user ? (

@@ -128,12 +128,13 @@ function Palette({ user, open, onOpenChange, onHelp }: { user: SessionUser; open
       ["Bookings", "/bookings", ICONS.bookings, can(user, "bookings", "view"), "bookings calendar"],
       ["Quick bill", "/bill", ICONS.print, can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create")), "quick bill pos billing"],
       ["Housekeeping", "/housekeeping", ICONS.rooms, can(user, "cleaning", "view"), "housekeeping cleaning board rooms to clean"],
-      ["Owner overview", "/owner", ICONS.closing, can(user, "reports", "view"), "owner overview revenue month profit"],
+      ["Overview (owner)", "/owner", ICONS.closing, can(user, "reports", "view"), "owner overview revenue month profit"],
       ["Payments and bills", "/payments", ICONS.payments, can(user, "payments", "view"), "payments bills receipts verify upi"],
       ["Expenses", "/expenses", ICONS.expenses, can(user, "expenses", "view"), "expenses"],
       ["Closing and reports", "/reports", ICONS.closing, can(user, "reports", "view") || can(user, "closing", "view"), "daily closing reports cash"],
       ["History", "/history", ICONS.history, can(user, "bookings", "view"), "history activity audit"],
-      ["Admin and settings", "/settings", ICONS.settings, true, "settings staff admin prices upi"],
+      ["Settings", "/settings", ICONS.settings, true, "settings admin prices upi account password"],
+      ["Staff and permissions", "/staff", ICONS.settings, can(user, "staff", "manage"), "staff users permissions access"],
     ];
     for (const [label, href, icon, ok, words] of nav) if (ok) add({ id: `g-${href}`, group: "Go to", label, href, icon, words });
     for (const r of rooms.data?.rooms ?? []) add({ id: `r-${r.id}`, group: "Rooms", label: `Room ${r.number}`, hint: r.floor === 0 ? "Ground floor" : "First floor", href: `/rooms`, icon: ICONS.rooms, words: `room ${r.number}` });

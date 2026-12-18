@@ -60,3 +60,26 @@ export function kindOf(action: string): keyof typeof KIND {
   if (action.startsWith("expense.") || action.startsWith("closing.")) return "money";
   return "staff";
 }
+
+export type AttentionItem = { key: string; text: React.ReactNode; high?: boolean; action?: React.ReactNode };
+
+/** One compact list for things that need someone, most urgent first. A coloured dot marks how urgent; the text stays calm. */
+export function NeedsAttention({ items, className }: { items: AttentionItem[]; className?: string }) {
+  if (!items.length) return null;
+  const sorted = [...items].sort((a, b) => Number(!!b.high) - Number(!!a.high));
+  return (
+    <section aria-labelledby="attn-h" className={cn("rounded-lg border border-line bg-surface px-4 pb-1 pt-3", className)}>
+      <h2 id="attn-h" className="text-meta font-semibold text-ink">Needs attention <span className="tabular text-ink-3">{items.length}</span></h2>
+      <ul className="divide-y divide-line text-meta">
+        {sorted.map((a) => (
+          <li key={a.key} className="flex items-center gap-3 py-2">
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", a.high ? "bg-bad-600" : "bg-warn-500")} aria-hidden />
+            <span className="sr-only">{a.high ? "Urgent: " : ""}</span>
+            <span className="min-w-0 flex-1 text-ink-2">{a.text}</span>
+            {a.action ? <span className="shrink-0 font-semibold text-brand-700">{a.action}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

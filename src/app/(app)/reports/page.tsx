@@ -292,7 +292,7 @@ function Monthly() {
             <Stat icon={<Wallet />} label="Money in (net of refunds)" value={formatINR(d.collections.net)} tone="ok" />
             <Stat icon={<Receipt />} label="Expenses" value={formatINR(d.expenses.total)} sub={`${d.expenses.count} entries`} />
             <Stat icon={<TrendingUp />} label="Cash flow after expenses" value={formatINR(d.net)} tone={d.net < 0 ? "bad" : undefined} />
-            <Stat icon={<Percent />} label="Occupancy" value={`${d.occupancy.percent}%`} sub={`${d.occupancy.nightsSold} of ${d.occupancy.nightsAvailable} room-nights`} />
+            <Stat icon={<Percent />} label="Booked for the month" value={`${d.occupancy.percent}%`} sub={`${d.occupancy.nightsSold} of ${d.occupancy.nightsAvailable} room-nights, including future bookings`} />
           </section>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>

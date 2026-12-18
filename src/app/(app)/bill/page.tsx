@@ -103,7 +103,7 @@ function Picker({ onPick }: { onPick: (id: number) => void }) {
                     <span className="block truncate text-xs text-ink-3">{b.code} · {short(b.check_in)} → {short(b.check_out)}{b.guest_phone ? ` · ${b.guest_phone}` : ""}</span>
                   </span>
                   <StatusBadge status={b.status} />
-                  <span className={cn("tabular w-24 shrink-0 text-right text-meta font-semibold", owe > 0 ? "text-bad-700" : owe < 0 ? "text-warn-700" : "text-ok-700")}>{owe > 0 ? `${formatINR(owe)} due` : owe < 0 ? "Refund due" : "Paid"}</span>
+                  <span className={cn("tabular w-24 shrink-0 text-right text-meta font-semibold", owe > 0 ? "text-ink" : owe < 0 ? "text-warn-700" : "text-ok-700")}>{owe > 0 ? `${formatINR(owe)} due` : owe < 0 ? "Refund due" : "Paid"}</span>
                 </button>
               </li>
             );
@@ -229,7 +229,7 @@ function BillWorkspace({ id }: { id: number }) {
               {d.summary.pending ? <div className="flex justify-between"><dt className="text-ink-2">Waiting for verification</dt><dd className="tabular text-warn-700">{formatINR(d.summary.pending)}</dd></div> : null}
               <div className="flex items-baseline justify-between border-t border-line pt-2">
                 <dt className="font-semibold text-ink">{d.summary.balance < 0 ? "Refund due to guest" : "Balance"}</dt>
-                <dd className={cn("tabular text-[1.75rem] font-semibold leading-8", d.summary.balance > 0 ? "text-bad-700" : d.summary.balance < 0 ? "text-warn-700" : "text-ok-700")}>{d.summary.balance === 0 ? "Paid" : formatINR(Math.abs(d.summary.balance))}</dd>
+                <dd className={cn("tabular text-[1.75rem] font-semibold leading-8", d.summary.balance > 0 ? "text-ink" : d.summary.balance < 0 ? "text-warn-700" : "text-ok-700")}>{d.summary.balance === 0 ? "Paid" : formatINR(Math.abs(d.summary.balance))}</dd>
               </div>
             </dl>
           </section>

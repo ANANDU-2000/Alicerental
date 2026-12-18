@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
     await createSession(user.id, req.headers.get("user-agent"));
     await sql`delete from login_attempts where at < now() - interval '30 days'`;
     await sql`delete from sessions where expires_at < now()`;
-    // Cleaning staff start on the housekeeping board; everyone else starts on Today.
-    const home = !can(user, "bookings", "view") && can(user, "cleaning", "view") ? "/housekeeping" : "/";
+    // The owner starts on the business overview, cleaning staff on the housekeeping board, everyone else on Today.
+    const home = user.role === "owner" ? "/owner" : !can(user, "bookings", "view") && can(user, "cleaning", "view") ? "/housekeeping" : "/";
     return NextResponse.json({ ok: true, home });
   } catch (err) {
     return errorResponse(err);

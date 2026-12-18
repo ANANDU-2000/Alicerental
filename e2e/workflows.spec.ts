@@ -23,8 +23,10 @@ async function createBooking(page: Page, name: string, from: number, nights: num
   return page.url();
 }
 
-test("owner signs in and sees Today", async ({ page }) => {
+test("owner signs in to the overview and can open Today", async ({ page }) => {
   await signIn(page, "Owner");
+  await expect(page).toHaveURL(/\/owner$/);
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
 });
@@ -88,6 +90,7 @@ test("booking: cancel a booking with a reason", async ({ page }) => {
 
 test("check-out: from Today, with the balance still owed", async ({ page }) => {
   await signIn(page, "Owner");
+  await page.goto("/");
   const link = page.getByRole("region", { name: "Departures" }).getByRole("link", { name: "Check out" }).first();
   await expect(link).toBeVisible();
   await link.click();

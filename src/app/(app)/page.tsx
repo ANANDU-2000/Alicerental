@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, AlertTriangle } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Skeleton, ErrorNote, Segmented, Dialog, Button, Notice, useToast, cn } from "@/components/ui";
 import { dueOf, type BookingListItem } from "@/components/booking-bits";
 import { CachedNote } from "@/components/cached-note";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { useCan } from "@/components/shell";
-import { Cell, Panel, Row, KIND, kindOf } from "@/components/workspace";
+import { Cell, Panel, Row, KIND, kindOf, NeedsAttention } from "@/components/workspace";
 import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR } from "@/lib/money";
 import { formatDate, formatDateTime, addDays } from "@/lib/time";
@@ -74,7 +74,7 @@ export default function TodayPage() {
   if (d) {
     for (const b of d.arrivals) if (map.states.get(b.room_id) === "needs_you") attention.push({ key: `r${b.id}`, urgent: true, text: `Room ${b.room_number} isn't clean and ${b.guest_name} arrives today`, roomId: b.room_id });
     for (const b of d.departures) if (b.check_out < d.today) attention.push({ key: `o${b.id}`, urgent: true, text: `${b.guest_name} was due out on ${short(b.check_out)}`, href: `/bookings/${b.id}?action=checkout` });
-    if (d.money?.pendingVerify.length) attention.push({ key: "v", urgent: false, text: `${d.money.pendingVerify.length} UPI or bank payment${d.money.pendingVerify.length === 1 ? "" : "s"} to verify`, href: "/payments" });
+    if (d.money?.pendingVerify.length) attention.push({ key: "v", urgent: false, text: `${d.money.pendingVerify.length} UPI or bank payment${d.money.pendingVerify.length === 1 ? "" : "s"} awaiting verification`, href: "/payments" });
   }
 
   return (
@@ -103,24 +103,17 @@ export default function TodayPage() {
             <Cell label="Arriving" value={d.arrivals.length + arrivedToday.length} sub={arrivedToday.length ? `${arrivedToday.length} checked in` : d.arrivals.length ? "None in yet" : "No arrivals"} tone={count("needs_you") ? "bad" : undefined} />
             <Cell label="Departing" value={d.departures.length + leftToday} sub={leftToday ? `${leftToday} checked out` : d.departures.length ? "None out yet" : "No departures"} />
             <Cell label="To clean" value={count("needs_cleaning", "needs_you", "cleaning", "inspection")} sub={count("cleaning", "inspection") ? `${count("cleaning", "inspection")} in progress` : "Housekeeping"} tone={count("needs_you") ? "bad" : undefined} />
-            {d.money ? <Cell label="Collected" value={formatINR(d.money.net)} sub={`Cash ${formatINR(d.money.byMethod.cash)} · UPI ${formatINR(d.money.byMethod.upi)}`} tone="ok" href="/payments" /> : <Cell label="Closed" value={count("out_of_service")} sub="Out of service" />}
-            {d.pending ? <Cell label="Owed" value={formatINR(d.pending.total)} sub={d.pending.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"}` : "All settled"} tone={d.pending.total ? "bad" : undefined} href="/payments" /> : <Cell label="In progress" value={count("cleaning", "inspection")} sub="Being cleaned" />}
-            {d.money ? <Cell label="To verify" value={d.money.pendingVerify.length} sub={d.money.pendingVerify.length ? formatINR(d.money.pendingVerify.reduce((s, p) => s + p.amount_paise, 0)) : "Nothing waiting"} tone={d.money.pendingVerify.length ? "warn" : undefined} href="/payments" /> : <Cell label="Next 7 days" value={d.upcoming.length} sub="Arrivals booked" />}
+            {d.money ? <Cell label="Collected today" value={formatINR(d.money.net)} sub={`Confirmed · cash ${formatINR(d.money.byMethod.cash)} · UPI ${formatINR(d.money.byMethod.upi)}`} tone="ok" href="/payments" /> : <Cell label="Closed" value={count("out_of_service")} sub="Out of service" />}
+            {d.pending ? <Cell label="Outstanding" value={formatINR(d.pending.total)} sub={d.pending.count ? `${d.pending.count} guest${d.pending.count === 1 ? "" : "s"} still owe` : "All settled"} href="/payments" /> : <Cell label="In progress" value={count("cleaning", "inspection")} sub="Being cleaned" />}
+            {d.money ? <Cell label="Awaiting verification" value={d.money.pendingVerify.length} sub={d.money.pendingVerify.length ? formatINR(d.money.pendingVerify.reduce((s, p) => s + p.amount_paise, 0)) : "Nothing waiting"} tone={d.money.pendingVerify.length ? "warn" : undefined} href="/payments" /> : <Cell label="Next 7 days" value={d.upcoming.length} sub="Arrivals booked" />}
           </>
         )}
       </section>
 
-      {attention.length ? (
-        <ul className="space-y-1.5" aria-label="Needs attention">
-          {attention.map((a) => (
-            <li key={a.key} className={cn("flex items-center gap-3 rounded-md border px-3 py-2 text-meta", a.urgent ? "border-bad-200 bg-bad-50 text-bad-700" : "border-warn-200 bg-warn-50 text-warn-800")}>
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1">{a.text}</span>
-              {a.href ? <Link href={a.href} className="shrink-0 font-semibold underline-offset-2 hover:underline">Open</Link> : a.roomId ? <button onClick={() => setSelected(a.roomId!)} className="shrink-0 font-semibold underline-offset-2 hover:underline">Open room</button> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <NeedsAttention items={attention.map((a) => ({
+        key: a.key, high: a.urgent, text: a.text,
+        action: a.href ? <Link href={a.href} className="hover:underline">Open</Link> : a.roomId ? <button onClick={() => setSelected(a.roomId!)} className="hover:underline">Open room</button> : undefined,
+      }))} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* 2. Arrivals and departures: on phones these come first */}
@@ -195,7 +188,7 @@ export default function TodayPage() {
                   <li key={`v${p.id}`}><Link href="/payments" className="flex items-center justify-between gap-3 py-2 hover:bg-raised"><span className="min-w-0 truncate"><span className="font-semibold text-ink">{p.guest_name}</span> <span className="text-ink-3">· {p.method.toUpperCase()} to verify</span></span><span className="tabular shrink-0 text-warn-700">{formatINR(p.amount_paise)}</span></Link></li>
                 ))}
                 {d.pending.items.map((b) => (
-                  <li key={b.id}><Link href={`/bookings/${b.id}?action=pay`} className="flex items-center justify-between gap-3 py-2 hover:bg-raised"><span className="min-w-0 truncate"><span className="font-semibold text-ink">{b.guest_name}</span> <span className="text-ink-3">· Room {b.room_number}</span></span><span className="tabular shrink-0 font-semibold text-bad-700">{formatINR(b.balance)}</span></Link></li>
+                  <li key={b.id}><Link href={`/bookings/${b.id}?action=pay`} className="flex items-center justify-between gap-3 py-2 hover:bg-raised"><span className="min-w-0 truncate"><span className="font-semibold text-ink">{b.guest_name}</span> <span className="text-ink-3">· Room {b.room_number}</span></span><span className="tabular shrink-0 font-semibold text-ink">{formatINR(b.balance)}</span></Link></li>
                 ))}
               </ul>
             ) : <p className="py-2 text-meta text-ink-3">Every guest who has arrived has paid in full.</p>}
@@ -255,7 +248,7 @@ function Movement({ id, title, icon: Icon, rows, done, empty, loading, showMoney
                   <Link href={`/bookings/${b.id}`} className="block truncate text-body font-semibold text-ink hover:underline">{b.guest_name}</Link>
                   <p className="truncate text-xs text-ink-3">
                     {time} · {b.adults + b.children} guest{b.adults + b.children === 1 ? "" : "s"} · {b.ac ? "AC" : "Non-AC"}
-                    {showMoney ? <> · {owed ? <span className="font-semibold text-bad-700">{formatINR(owed)} due</span> : <span className="text-ok-700">Paid</span>}</> : null}
+                    {showMoney ? <> · {owed ? <span className="font-semibold text-ink-2">{formatINR(owed)} due</span> : <span className="text-ok-700">Paid</span>}</> : null}
                   </p>
                   {warn ? <p className="text-xs font-semibold text-terra-700">{warn}</p> : null}
                 </div>
@@ -272,8 +265,8 @@ function Movement({ id, title, icon: Icon, rows, done, empty, loading, showMoney
 }
 
 const STRIPE: Record<RoomStateKey, string> = {
-  ready: "bg-ok-600", arriving: "bg-info-600", occupied: "bg-sand-600", due_out: "bg-warn-600",
-  needs_cleaning: "bg-bad-600", cleaning: "bg-plum-600", inspection: "bg-plum-600", out_of_service: "bg-ink-3", needs_you: "bg-terra-600",
+  ready: "bg-ok-500", arriving: "bg-info-500", occupied: "bg-brand-300", due_out: "bg-warn-500",
+  needs_cleaning: "bg-warn-500", cleaning: "bg-plum-700", inspection: "bg-info-500", out_of_service: "bg-ink-3", needs_you: "bg-bad-600",
 };
 
 function RoomRack({ rooms, states, today, stays, loading, floorsConfirmed, showMoney, onOpen }: {
@@ -321,7 +314,7 @@ function RoomRack({ rooms, states, today, stays, loading, floorsConfirmed, showM
                         <span className="truncate text-xs text-ink-3">{line2}</span>
                         <span className="mt-1 flex items-center justify-between gap-2 text-xs">
                           <span className="text-ink-3">{r.cleaning_status === "ready" ? "Clean" : r.cleaning_status === "in_progress" ? "Cleaning now" : r.cleaning_status === "inspection" ? "To inspect" : "Needs cleaning"}</span>
-                          {showMoney && stay ? <span className={cn("tabular font-semibold", owed ? "text-bad-700" : "text-ok-700")}>{owed ? `${formatINR(owed)} due` : "Paid"}</span> : null}
+                          {showMoney && stay ? <span className={cn("tabular font-semibold", owed ? "text-ink-2" : "text-ok-700")}>{owed ? `${formatINR(owed)} due` : "Paid"}</span> : null}
                         </span>
                       </button>
                     </li>
@@ -427,7 +420,7 @@ function QuickCheckIn({ b, onClose }: { b: BookingListItem; onClose: () => void 
             <dl className="divide-y divide-line text-meta">
               <Row label="Paid so far" value={formatINR(d.summary.paid)} />
               {d.summary.pending ? <Row label="Waiting for verification" value={formatINR(d.summary.pending)} /> : null}
-              <div className="flex items-center justify-between py-1.5"><dt className="font-semibold text-ink">Balance</dt><dd className={cn("tabular font-semibold", d.summary.balance > 0 ? "text-bad-700" : "text-ok-700")}>{d.summary.balance > 0 ? formatINR(d.summary.balance) : "Paid"}</dd></div>
+              <div className="flex items-center justify-between py-1.5"><dt className="font-semibold text-ink">Balance</dt><dd className={cn("tabular font-semibold", d.summary.balance > 0 ? "text-ink" : "text-ok-700")}>{d.summary.balance > 0 ? formatINR(d.summary.balance) : "Paid"}</dd></div>
             </dl>
           ) : null}
         </div>
