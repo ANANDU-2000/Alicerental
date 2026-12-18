@@ -6,9 +6,11 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt } from "lucide-react";
 import { cn, Button, Dialog, Badge, useToast } from "./ui";
+import { InstallButton } from "./service-worker";
 import { useApi, useOnline } from "@/lib/client/api";
-import { useDrafts, syncDrafts, removeDraft } from "@/lib/client/drafts";
-import { formatDate } from "@/lib/time";
+import { useDrafts, syncDrafts, removeDraft, isExpenseDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
+import { formatDate, formatDateTime } from "@/lib/time";
+import { formatINR } from "@/lib/money";
 import type { SessionUser } from "@/lib/auth";
 import { can, type Module, type Action } from "@/lib/permissions";
 
@@ -107,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="space-y-2 border-t border-white/10 p-3">
             <SyncStatus />
+            <InstallButton className="flex h-10 w-full items-center gap-3 rounded-sm px-3 text-sm font-medium text-white/65 transition-colors hover:bg-white/[0.06] hover:text-white" />
             <Link
               href="/settings"
               aria-current={isAdmin(path) ? "page" : undefined}
@@ -212,18 +215,24 @@ function SyncStatus({ compact }: { compact?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const lastSync = useLastSync();
   const pending = drafts.filter((d) => d.status === "pending").length;
   const attention = drafts.length - pending;
 
+  const report = (r: SyncResult, manual: boolean) => {
+    r.confirmed.forEach((c) => toast(`Booking ${c.code} for ${c.name} is confirmed`));
+    if (r.expenses) toast(`${r.expenses} expense${r.expenses === 1 ? "" : "s"} saved`);
+    if (r.conflicts || r.failed) toast(`${r.conflicts + r.failed} draft(s) need your attention`, "bad");
+    else if (manual && !r.confirmed.length && !r.expenses) toast("Nothing to sync", "info");
+  };
   const run = async (manual: boolean) => {
     setBusy(true);
     const r = await syncDrafts();
     setBusy(false);
-    if (!r) return;
-    r.confirmed.forEach((c) => toast(`Booking ${c.code} for ${c.name} is confirmed`));
-    if (r.conflicts || r.failed) toast(`${r.conflicts + r.failed} draft booking(s) need your attention`, "bad");
-    else if (manual && !r.confirmed.length) toast("Nothing to sync", "info");
+    if (r) report(r, manual);
   };
+  useAutoSync((r) => report(r, false));
+  const since = lastSync ? formatDateTime(new Date(lastSync)) : null;
 
   useEffect(() => {
     if (online && pending > 0) run(false);
@@ -253,14 +262,14 @@ function SyncStatus({ compact }: { compact?: boolean }) {
         )}
       >
         {!online ? <WifiOff className="h-4 w-4" /> : <CloudUpload className="h-4 w-4" />}
-        {!online ? (compact ? "Offline" : "Offline · showing saved data") : `${drafts.length} draft${drafts.length === 1 ? "" : "s"}`}
+        {!online ? (compact ? "Offline" : `Offline${since ? ` · synced ${since}` : " · saved data"}`) : `${drafts.length} draft${drafts.length === 1 ? "" : "s"}${attention ? " · check" : " · syncing"}`}
         {!online && drafts.length ? ` · ${drafts.length}` : ""}
       </button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         title={online ? "Sync" : "You're offline"}
-        description={online ? "Draft bookings saved on this device." : "You can view saved data and save draft bookings. Nothing is booked until it syncs and the server confirms the room is free."}
+        description={`${online ? "Drafts saved on this device." : "You can view saved data and save draft bookings and expenses. Nothing is booked until it syncs and the server confirms the room is free. Payments need a connection."}${since ? ` Last synced ${since}.` : ""}`}
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
@@ -271,22 +280,29 @@ function SyncStatus({ compact }: { compact?: boolean }) {
         }
       >
         {drafts.length === 0 ? (
-          <p className="text-sm text-ink-3">No draft bookings on this device.</p>
+          <p className="text-sm text-ink-3">No drafts on this device.</p>
         ) : (
           <ul className="divide-y divide-line">
             {drafts.map((d) => (
               <li key={d.id} className="py-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{d.payload.guestName}</p>
-                    <p className="text-sm text-ink-3">Room {d.payload.roomNumber} · {formatDate(d.payload.checkIn)} to {formatDate(d.payload.checkOut)}</p>
-                  </div>
+                  {isExpenseDraft(d) ? (
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">Expense: {d.payload.title}</p>
+                      <p className="text-sm text-ink-3 tabular-nums">{formatINR(d.payload.amountPaise)} · {formatDate(d.payload.spentOn)}</p>
+                    </div>
+                  ) : (
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{d.payload.guestName}</p>
+                      <p className="text-sm text-ink-3">Room {d.payload.roomNumber} · {formatDate(d.payload.checkIn)} to {formatDate(d.payload.checkOut)}</p>
+                    </div>
+                  )}
                   <Badge tone={d.status === "pending" ? "info" : "bad"}>{d.status === "pending" ? "Waiting to sync" : d.status === "conflict" ? "Room taken" : "Not saved"}</Badge>
                 </div>
                 {d.error ? <p className="mt-1 text-sm text-bad-700">{d.error}</p> : null}
                 {d.status !== "pending" ? (
                   <div className="mt-2 flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>
+                    {isExpenseDraft(d) ? null : <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>}
                     <Button size="sm" variant="ghost" onClick={() => removeDraft(d.id)}>Discard</Button>
                   </div>
                 ) : null}

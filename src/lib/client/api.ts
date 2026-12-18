@@ -120,6 +120,7 @@ export function useApi<T>(url: string | null): Query<T> {
         if (cancelled) return;
         setState({ data, error: null, loading: false, fromCache: false, cachedAt: Date.now(), updating: false });
         idb.set("cache", key, { at: Date.now(), data });
+        try { localStorage.setItem("ah:lastSync", String(Date.now())); window.dispatchEvent(new Event("ah:lastsync")); } catch {}
       })
       .catch(async (e: ApiError) => {
         if (cancelled) return;

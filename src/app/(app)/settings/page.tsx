@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetSavedScreens } from "@/components/service-worker";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -327,8 +328,16 @@ function Account() {
   };
 
   const signOut = async () => {
+    // Drafts are sent under the signed-in person's name, so they must sync before someone else signs in.
+    const drafts = await idb.all("drafts");
+    if (drafts.length) {
+      toast(`${drafts.length} draft${drafts.length === 1 ? " hasn't" : "s haven't"} synced yet. Go online and sync before signing out.`, "bad");
+      return;
+    }
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     await idb.clear("cache"); // saved guest data should not stay on a shared device
+    forgetSavedScreens();
+    try { localStorage.removeItem("ah:lastSync"); } catch {}
     router.replace("/login");
   };
 

@@ -8,6 +8,7 @@ import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
 import { METHOD_LABEL } from "@/components/booking-bits";
 import { api, ApiError, newRef, refreshAll, uploadFile, useApi, useOnline } from "@/lib/client/api";
+import { saveDraft } from "@/lib/client/drafts";
 import { formatINR, rupees, toPaise } from "@/lib/money";
 import { addDays, formatDate, formatDateTime, todayIST } from "@/lib/time";
 import { CATEGORY_LABEL } from "@/lib/labels";
@@ -78,7 +79,7 @@ function ExpensesInner() {
       <PageHeader
         title="Expenses"
         subtitle="Money spent running the guest house. Deleted expenses are kept and can be restored."
-        actions={canCreate ? <Button onClick={() => setEditing("new")} disabled={!online}><Plus className="h-4 w-4" /> Add expense</Button> : null}
+        actions={canCreate ? <Button onClick={() => setEditing("new")}><Plus className="h-4 w-4" /> Add expense</Button> : null}
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="w-full overflow-x-auto sm:w-auto">
@@ -225,6 +226,8 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
   const [busy, setBusy] = useState(false);
   const [ref] = useState(newRef);
   const fileRef = useRef<HTMLInputElement>(null);
+  const online = useOnline();
+  const offlineNew = !e && !online;
 
   const upload = async (f: File | undefined) => {
     if (!f) return;
@@ -248,6 +251,13 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
     setBusy(true);
     setError(null);
     const body = { title: title.trim(), category, amountPaise: paise, spentOn, method, notes: notes.trim() || null, receiptFile: receipt };
+    const keepAsDraft = async () => {
+      const { receiptFile: _r, ...payload } = body;
+      await saveDraft({ id: ref, kind: "expense", savedAt: Date.now(), status: "pending", payload });
+      toast("Saved on this device. It is added when you're back online.", "info");
+      onClose();
+    };
+    if (offlineNew) return keepAsDraft();
     try {
       if (e) await api(`/api/expenses/${e.id}`, { method: "PATCH", body: { ...body, version: e.version } });
       else await api("/api/expenses", { method: "POST", body: { ...body, clientRef: ref } });
@@ -255,6 +265,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
       refreshAll();
       onClose();
     } catch (err) {
+      if (!e && (err as ApiError).status === 0) return keepAsDraft();
       setError((err as ApiError).message);
       setBusy(false);
     }
@@ -269,12 +280,14 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} loading={busy} disabled={uploading}>{e ? "Save changes" : "Add expense"}</Button>
+          <Button onClick={save} loading={busy} disabled={uploading || (!!e && !online)}>{e ? "Save changes" : offlineNew ? "Save on this device" : "Add expense"}</Button>
         </>
       }
     >
       <div className="space-y-4">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
+        {offlineNew ? <p className="rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-700">You&apos;re offline. This expense is kept on this device and added when you&apos;re back online. Attach a receipt after it syncs.</p> : null}
+        {e && !online ? <p className="rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-700">You&apos;re offline. Changes to a saved expense need a connection.</p> : null}
         <Field label="What for" htmlFor="ex-title" required>
           <Input id="ex-title" value={title} onChange={(x) => setTitle(x.target.value)} maxLength={120} placeholder="Electricity bill, cleaning supplies…" autoFocus />
         </Field>
@@ -299,7 +312,7 @@ function ExpenseDialog({ e, onClose }: { e: Expense | null; onClose: () => void 
               <button type="button" className="text-ink-3 hover:text-bad-700" onClick={() => setReceipt(null)}>Remove</button>
             </div>
           ) : (
-            <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()} loading={uploading}><Paperclip className="h-4 w-4" /> Attach receipt photo or PDF</Button>
+            <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()} loading={uploading} disabled={!online}><Paperclip className="h-4 w-4" /> Attach receipt photo or PDF</Button>
           )}
           <p className="mt-1 text-xs text-ink-3">Optional. Up to 2 MB.</p>
         </div>

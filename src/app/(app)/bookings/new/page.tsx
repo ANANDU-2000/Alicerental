@@ -7,7 +7,7 @@ import { BookingForm, emptyValues, type BookingFormValues, type BookingPayload }
 import { rupees as _r } from "@/lib/money";
 import { api, ApiError, newRef, refreshAll } from "@/lib/client/api";
 import { idb } from "@/lib/client/idb";
-import { removeDraft, saveDraft, type Draft } from "@/lib/client/drafts";
+import { removeDraft, saveDraft, type BookingDraft as Draft } from "@/lib/client/drafts";
 
 function NewBookingInner() {
   const router = useRouter();
