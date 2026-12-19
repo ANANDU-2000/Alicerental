@@ -6,6 +6,11 @@ on:
     tags: ["desktop-v*"]
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/**", "scripts/**", "migrations/**"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the installer as a test release (pre-release) on GitHub"
+        type: boolean
+        default: false
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -88,7 +93,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v4
         with:
           name: alico-haven-windows
@@ -111,30 +115,6 @@ jobs:
           $env:MIGRATE_CONFIRM = "alico_e2e"; node scripts/migrate.mjs --apply
           $env:DATABASE_URL = $env:RESTORE_DATABASE_URL; $env:MIGRATE_CONFIRM = "alico_restore"; node scripts/migrate.mjs --apply
 
-      - name: WebDriver for the app window
-        shell: pwsh
-        run: |
-          cargo install tauri-driver --locked
-          New-Item -ItemType Directory -Force drivers | Out-Null
-          # Edge WebDriver matching the WebView2 runtime that draws the app window.
-          $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-          $ver = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
-          Write-Host "WebView2 runtime $ver"
-          $ok = $false
-          if ($ver) {
-            try {
-              Invoke-WebRequest "https://msedgedriver.microsoft.com/$ver/edgedriver_win64.zip" -OutFile drivers/edgedriver.zip
-              Expand-Archive drivers/edgedriver.zip -DestinationPath drivers -Force
-              $ok = Test-Path drivers/msedgedriver.exe
-            } catch { Write-Host "Download failed: $_" }
-          }
-          if (-not $ok -and $env:EDGEWEBDRIVER) {
-            Write-Host "Using the runner's Edge WebDriver"
-            Copy-Item (Join-Path $env:EDGEWEBDRIVER "msedgedriver.exe") drivers/
-          }
-          Get-ChildItem drivers
-          & drivers/msedgedriver.exe --version
-
       - name: Install the app and point it at the test server
         shell: pwsh
         run: |
@@ -148,27 +128,17 @@ jobs:
       - name: Run the end-to-end test
         shell: pwsh
         run: |
-          $driver = (Get-ChildItem drivers/msedgedriver.exe).FullName
-          $td = Start-Process tauri-driver -ArgumentList "--native-driver", $driver -PassThru -RedirectStandardOutput e2e-driver.log -RedirectStandardError e2e-driver.err
-          Start-Sleep -Seconds 3
           $env:OUT = "e2e-out"
           node desktop/tests/e2e.mjs
-          $code = $LASTEXITCODE
-          Stop-Process -Id $td.Id -Force -ErrorAction SilentlyContinue
-          exit $code
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: alico-haven-e2e-report
-          path: |
-            e2e-out/
-            e2e-driver.log
-            e2e-driver.err
+          path: e2e-out/
 
   release:
     name: Publish test release (tags desktop-v*)
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -181,7 +151,7 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-v1.0.0-test.{0}', github.run_number) }}
         run: |
           cat > notes.md <<'NOTES'
           Test build of Alico Haven for Windows (Windows 10 and 11, 64-bit).
@@ -196,4 +166,8 @@ jobs:
           NOTES
           sed -i 's/^          //' notes.md
           files=$(ls dist/*.exe dist/SHA256SUMS.txt)
-          gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --prerelease --title "Alico Haven for Windows ${TAG#desktop-v} (test build)" --notes-file notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Alico Haven for Windows ${TAG#desktop-v} (test build)" --notes-file notes.md

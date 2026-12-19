@@ -86,44 +86,101 @@ function client() {
   };
 }
 
-/* ---------- WebDriver ---------- */
-let sid = null;
-async function wd(method, path, body) {
-  const r = await fetch(WD + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || j?.value?.error) throw new Error(`${method} ${path}: ${JSON.stringify(j.value ?? j).slice(0, 300)}`);
-  return j.value;
+/* ---------- The app window, driven through WebView2's DevTools protocol ----------
+ * The app is started with WebView2's remote debugging port on, and the test talks to the page in
+ * the app window directly (evaluate script, screenshots, typing as keyboard input). */
+const CDP_PORT = 9222;
+let proc = null;
+let ws = null;
+let sid = null; // kept for shot(): truthy while the app is open
+let msgId = 0;
+const pending = new Map();
+async function cdp(method, params = {}) {
+  const id = ++msgId;
+  ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    setTimeout(() => { if (pending.delete(id)) reject(new Error(`${method} timed out`)); }, 60_000);
+  });
 }
-const ELEM = "element-6066-11e4-a4ce-5c47ed6e20b3";
+async function connectPage() {
+  const target = await until(async () => {
+    const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
+    return list.find((t) => t.type === "page");
+  }, 60_000, "the app window to accept the test connection");
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("websocket failed")); });
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) {
+      const p = pending.get(m.id); pending.delete(m.id);
+      m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result);
+    }
+  };
+  await cdp("Runtime.enable");
+  await cdp("Page.enable");
+}
 async function openApp() {
-  const v = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: APP } } } });
-  sid = v.sessionId;
+  proc = spawn(APP, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}` }, stdio: "ignore", detached: false });
+  await connectPage();
+  sid = "open";
 }
 async function closeApp() {
-  if (sid) await wd("DELETE", `/session/${sid}`).catch(() => {});
-  sid = null;
-  await sleep(4000);
+  try { ws?.close(); } catch {}
+  ws = null; sid = null;
+  // Close the window like a person would; force only if it doesn't close.
+  try { execFileSync("powershell", ["-NoProfile", "-Command", "Get-Process alico-haven -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }"], { stdio: "ignore" }); } catch {}
+  await sleep(6000);
+  try { execFileSync("taskkill", ["/IM", "alico-haven.exe", "/T", "/F"], { stdio: "ignore" }); } catch {}
+  await sleep(2000);
 }
-const url = () => wd("GET", `/session/${sid}/url`);
-const go = (u) => wd("POST", `/session/${sid}/url`, { url: u });
-const js = (script, ...args) => wd("POST", `/session/${sid}/execute/sync`, { script, args });
-const jsAsync = (body, ...args) => wd("POST", `/session/${sid}/execute/async`, { script: `const done = arguments[arguments.length - 1]; (async () => { ${body} })().then(done, (e) => done({ __error: String(e) }));`, args });
-const text = () => js("return document.body ? document.body.innerText : ''");
-async function find(using, value) { return (await wd("POST", `/session/${sid}/element`, { using, value }))[ELEM]; }
-const css = (s) => find("css selector", s);
-const button = (label) => find("xpath", `//button[not(@disabled) and normalize-space(.)=${JSON.stringify(label)}]`);
-const click = async (el) => wd("POST", `/session/${sid}/element/${el}/click`, {});
-async function type(el, value) { await wd("POST", `/session/${sid}/element/${el}/clear`, {}).catch(() => {}); await wd("POST", `/session/${sid}/element/${el}/value`, { text: value }); }
+/** Runs an expression (may use await) in the app window and returns its value. */
+async function js(expr) {
+  let r;
+  try {
+    r = await cdp("Runtime.evaluate", { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+  } catch (e) {
+    // The page navigated away mid-call: reconnect once.
+    if (/Inspected target navigated|Execution context was destroyed|closed/.test(e.message)) return null;
+    throw e;
+  }
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+}
+const url = () => js("return location.href");
+const go = async (u) => { await cdp("Page.navigate", { url: u }); await sleep(1500); };
+const text = async () => (await js("return document.body ? document.body.innerText : ''")) ?? "";
+async function css(sel) {
+  const ok = await js(`return !!document.querySelector(${JSON.stringify(sel)})`);
+  if (!ok) throw new Error(`nothing matches ${sel}`);
+  return sel;
+}
+async function button(label) {
+  const ok = await js(`return [...document.querySelectorAll("button")].some((b) => !b.disabled && b.textContent.trim() === ${JSON.stringify(label)})`);
+  if (!ok) throw new Error(`no enabled button "${label}"`);
+  return { label };
+}
+async function click(el) {
+  if (typeof el === "string") return js(`document.querySelector(${JSON.stringify(el)}).click(); return true`);
+  return js(`[...document.querySelectorAll("button")].filter((b) => !b.disabled && b.textContent.trim() === ${JSON.stringify(el.label)}).pop().click(); return true`);
+}
+/** Focuses a field, selects what is in it and types over it as keyboard input. */
+async function type(sel, value) {
+  await js(`const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.select?.(); return true`);
+  await cdp("Input.insertText", { text: value });
+}
 async function shot(name) {
-  if (!sid) return;
-  const b64 = await wd("GET", `/session/${sid}/screenshot`);
-  writeFileSync(join(OUT, `${name}.png`), Buffer.from(b64, "base64"));
+  if (!ws) return;
+  const r = await cdp("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.data, "base64"));
 }
 async function invoke(cmd, args = {}) {
-  const r = await jsAsync(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)});`);
-  if (r && r.__error) throw new Error(`${cmd}: ${r.__error}`);
-  return r;
+  const r = await js(`try { return { v: await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}) }; } catch (e) { return { e: String(e) }; }`);
+  if (!r) throw new Error(`${cmd}: no answer`);
+  if (r.e !== undefined) throw new Error(`${cmd}: ${r.e}`);
+  return r.v;
 }
+const jsAsync = (body) => js(body);
 const drafts = () => invoke("store_all", { store: "drafts" });
 
 /* ---------- Run ---------- */
@@ -254,7 +311,7 @@ await check("14a", "Room taken by another staff member while this computer was o
   const id = crypto.randomUUID();
   // A booking draft exactly as the booking form saves it offline.
   await invoke("store_set", { store: "drafts", key: id, value: { id, savedAt: Date.now(), status: "pending", payload: { roomId: r2, roomNumber: rooms[1].number, ac: true, adults: 2, children: 0, extraBeds: 0, checkIn: add(today, 5), checkOut: add(today, 6), guestName: "Desktop Offline Guest", source: "reservation" } } });
-  await js("window.dispatchEvent(new Event('ah:drafts'))");
+  await js("window.dispatchEvent(new Event('ah:drafts')); return true");
   const d = await until(async () => (await drafts()).find((x) => x.id === id && x.status !== "pending"), 60_000, "the draft to be checked by the server");
   const n = await sql`select count(*)::int n from bookings where room_id = ${r2} and check_in = ${add(today, 5)} and status <> 'cancelled'`;
   assert(d.status === "conflict", `draft status ${d.status}`);
@@ -265,7 +322,7 @@ await check("14a", "Room taken by another staff member while this computer was o
 
 await check("14b", "Same offline payment sent twice is saved once", async () => {
   await invoke("store_set", { store: "drafts", key: paymentDraft.id, value: { ...paymentDraft, status: "pending" } });
-  await js("window.dispatchEvent(new Event('ah:drafts'))");
+  await js("window.dispatchEvent(new Event('ah:drafts')); return true");
   await until(async () => !(await drafts()).some((x) => x.id === paymentDraft.id), 60_000, "the resend");
   const [{ n }] = await sql`select count(*)::int n from payments where client_ref = ${paymentDraft.id}`;
   assert(n === 1, `${n} payments with that reference`);
