@@ -115,10 +115,25 @@ jobs:
         shell: pwsh
         run: |
           cargo install tauri-driver --locked
-          cargo install msedgedriver-tool --locked
           New-Item -ItemType Directory -Force drivers | Out-Null
-          Push-Location drivers; msedgedriver-tool; Pop-Location
+          # Edge WebDriver matching the WebView2 runtime that draws the app window.
+          $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $ver = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+          Write-Host "WebView2 runtime $ver"
+          $ok = $false
+          if ($ver) {
+            try {
+              Invoke-WebRequest "https://msedgedriver.microsoft.com/$ver/edgedriver_win64.zip" -OutFile drivers/edgedriver.zip
+              Expand-Archive drivers/edgedriver.zip -DestinationPath drivers -Force
+              $ok = Test-Path drivers/msedgedriver.exe
+            } catch { Write-Host "Download failed: $_" }
+          }
+          if (-not $ok -and $env:EDGEWEBDRIVER) {
+            Write-Host "Using the runner's Edge WebDriver"
+            Copy-Item (Join-Path $env:EDGEWEBDRIVER "msedgedriver.exe") drivers/
+          }
           Get-ChildItem drivers
+          & drivers/msedgedriver.exe --version
 
       - name: Install the app and point it at the test server
         shell: pwsh
