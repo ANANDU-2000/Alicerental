@@ -59,6 +59,14 @@ Vercel builds only build the app. They never run migrations, so a bad build can'
 
 `db:migrate` refuses a database that has tables from another app, or migrations this code doesn't know about.
 
+### Additive updates from the app
+
+Some releases only add columns (for example `003_guest_id.sql`). Those are listed in `src/lib/app-updates.ts`, and the owner can apply them from Admin & settings > **Apply update** after downloading a backup. Anything not on that list still goes through the steps above.
+
+### Starting over
+
+Admin & settings > **Erase everything** (owner only, type `ERASE EVERYTHING`) empties every table and keeps the schema. The app then opens on `/setup`, which needs `SETUP_TOKEN`. Add rooms and prices in Rooms afterwards.
+
 ## Demo
 
 A second Vercel project pointing at the same database with `DB_SCHEMA=demo` and `DEMO_MODE=1` gives a practice copy with sample data in its own schema. It shows demo logins on the sign-in page, has a reset button, and cannot read or change the real (`public`) data. Reset refuses to run unless the connection's schema is not `public`.
