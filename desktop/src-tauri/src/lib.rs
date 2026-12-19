@@ -472,7 +472,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     builder
         .title("Alico Haven")
         .inner_size(1280.0, 820.0)
-        .min_inner_size(900.0, 600.0)
+        .min_inner_size(1024.0, 640.0) // below 1024 px the screens switch to the phone layout
         .center()
         .visible(true)
         // Links to other sites (WhatsApp, maps) open in the normal browser, not in this window.

@@ -2,8 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Receipt, Zap, Droplets, Sparkles, Wrench, Users, Package, CircleDollarSign, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee } from "lucide-react";
-import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, Select, Textarea, MoneyInput, Skeleton, ErrorNote, EmptyState, Badge, Dialog, Stat, useToast } from "@/components/ui";
+import { Plus, Receipt, Zap, Droplets, Sparkles, Wrench, Users, Package, CircleDollarSign, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee, SlidersHorizontal } from "lucide-react";
+import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, Select, Textarea, MoneyInput, Skeleton, ErrorNote, EmptyState, Badge, Dialog, Stat, useToast, cn } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan, useUser } from "@/components/shell";
 import { METHOD_LABEL } from "@/components/booking-bits";
@@ -51,6 +51,7 @@ function ExpensesInner() {
   const [method, setMethod] = useState("");
   const [deleted, setDeleted] = useState(false);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(false);
   const [qText, setQText] = useState("");
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
   const [removing, setRemoving] = useState<Expense | null>(null);
@@ -93,7 +94,7 @@ function ExpensesInner() {
             <Field label="To" htmlFor="et"><Input id="et" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></Field>
           </div>
         ) : null}
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+        <div className={cn("grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto", !filters && "max-sm:hidden")}>
           <Select aria-label="Category" className="sm:w-44" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -106,11 +107,14 @@ function ExpensesInner() {
             <option value="other">Other</option>
           </Select>
         </div>
-        <div className="relative w-full sm:w-52">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
-          <Input aria-label="Search expenses" placeholder="Search" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="flex w-full gap-2 sm:w-52">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
+            <Input aria-label="Search expenses" placeholder="Search" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <Button variant="secondary" size="icon" className="sm:hidden" aria-expanded={filters} aria-label="Category and payment filters" onClick={() => setFilters((f) => !f)}><SlidersHorizontal className="h-4 w-4" /></Button>
         </div>
-        <label className="flex h-11 items-center gap-2 text-sm text-ink-2">
+        <label className={cn("flex h-11 items-center gap-2 text-sm text-ink-2 lg:h-9", !filters && "max-sm:hidden")}>
           <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={deleted} onChange={(e) => setDeleted(e.target.checked)} /> Show deleted
         </label>
       </div>

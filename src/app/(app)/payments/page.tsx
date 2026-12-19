@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Wallet, Plus, QrCode, Check, X, Search, Receipt, IndianRupee, Banknote, Smartphone, Landmark, CircleDollarSign, ShieldCheck } from "lucide-react";
-import { Button, Card, CardHeader, Stat, PageHeader, Segmented, Field, Input, Select, Skeleton, ErrorNote, EmptyState, Badge, Dialog, useToast } from "@/components/ui";
+import { Wallet, Plus, QrCode, Check, X, Search, Receipt, IndianRupee, Banknote, Smartphone, Landmark, CircleDollarSign, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { Button, Card, CardHeader, Stat, PageHeader, Segmented, Field, Input, Select, Skeleton, ErrorNote, EmptyState, Badge, Dialog, useToast, cn } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
 import { PaymentDialog, UpiQrDialog, type PayTarget } from "@/components/payment-dialog";
@@ -48,6 +48,7 @@ function PaymentsInner() {
   const [method, setMethod] = useState("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(false);
   const [qText, setQText] = useState("");
   const [picker, setPicker] = useState(false);
   const [target, setTarget] = useState<{ b: PayTarget; balance: number; paid: number; pending?: number } | null>(null);
@@ -128,7 +129,7 @@ function PaymentsInner() {
             <Field label="To" htmlFor="pt"><Input id="pt" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></Field>
           </div>
         ) : null}
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+        <div className={cn("grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto", !filters && "max-sm:hidden")}>
           <Select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="">All methods</option>
             <option value="cash">Cash</option>
@@ -144,9 +145,12 @@ function PaymentsInner() {
             <option value="voided">Voided</option>
           </Select>
         </div>
-        <div className="relative w-full sm:w-56">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
-          <Input aria-label="Search payments" placeholder="Receipt, ref, guest" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="flex w-full gap-2 sm:w-56">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
+            <Input aria-label="Search payments" placeholder="Receipt, ref, guest" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <Button variant="secondary" size="icon" className="sm:hidden" aria-expanded={filters} aria-label="Method and status filters" onClick={() => setFilters((f) => !f)}><SlidersHorizontal className="h-4 w-4" /></Button>
         </div>
       </div>
 
@@ -292,8 +296,8 @@ function BalanceCard({ title, subtitle, rows, tone, empty }: { title: string; su
 function MoneyByMethod({ label, net, note, parts }: { label: string; net: number; note: string; parts: { key: string; label: string; value: number; cls: string }[] }) {
   const total = parts.reduce((a, p) => a + Math.max(0, p.value), 0);
   return (
-    <section aria-label="Totals" className="rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(36,41,35,0.04)] sm:p-5">
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:items-end">
+    <section aria-label="Totals" className="rounded-lg border border-line bg-surface p-4">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:items-end md:gap-5">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-ink-3">{label}</p>
           <p className="tabular mt-1 text-[1.625rem] font-semibold leading-8 tracking-[-0.02em] text-ink">{formatINR(net)}</p>
@@ -303,7 +307,7 @@ function MoneyByMethod({ label, net, note, parts }: { label: string; net: number
           <div className="flex h-2.5 overflow-hidden rounded-full bg-sunken" role="img" aria-label={parts.map((p) => `${p.label} ${formatINR(p.value)}`).join(", ")}>
             {total > 0 ? parts.filter((p) => p.value > 0).map((p) => <span key={p.key} className={`${p.cls} h-full border-r-2 border-surface last:border-r-0`} style={{ width: `${(p.value / total) * 100}%` }} />) : null}
           </div>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+          <dl className="mt-3 grid grid-cols-4 gap-x-3 gap-y-2">
             {parts.map((p) => (
               <div key={p.key} className="min-w-0">
                 <dt className="flex items-center gap-1.5 text-xs text-ink-3"><span aria-hidden className={`h-2 w-2 rounded-full ${p.cls}`} />{p.label}</dt>
