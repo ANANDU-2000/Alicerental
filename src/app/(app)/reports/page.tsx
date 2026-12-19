@@ -9,6 +9,7 @@ import { api, ApiError, refreshAll, useApi, useOnline } from "@/lib/client/api";
 import { formatINR, toPaise } from "@/lib/money";
 import { addDays, formatDate, formatDateTime, todayIST } from "@/lib/time";
 import { CATEGORY_LABEL } from "@/lib/labels";
+import { printPage } from "@/lib/client/platform";
 
 interface Day {
   day: string;
@@ -60,7 +61,7 @@ function DailyClosing() {
         <Button size="icon" variant="secondary" onClick={() => setDay(addDays(day, -1))} aria-label="Previous day"><ChevronLeft className="h-4 w-4" /></Button>
         <Input type="date" aria-label="Day" className="w-44" max={today} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
         <Button size="icon" variant="secondary" onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight className="h-4 w-4" /></Button>
-        <Button variant="secondary" onClick={() => window.print()} disabled={!d} className="ml-auto"><Printer className="h-4 w-4" /> Print</Button>
+        <Button variant="secondary" onClick={() => void printPage()} disabled={!d} className="ml-auto"><Printer className="h-4 w-4" /> Print</Button>
       </div>
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (
@@ -280,7 +281,7 @@ function Monthly() {
         <Button size="icon" variant="secondary" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></Button>
         <Input type="month" aria-label="Month" className="w-44" max={today.slice(0, 7)} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         <Button size="icon" variant="secondary" onClick={() => shift(1)} disabled={month >= today.slice(0, 7)} aria-label="Next month"><ChevronRight className="h-4 w-4" /></Button>
-        <Button variant="secondary" onClick={() => window.print()} disabled={!d} className="ml-auto"><Printer className="h-4 w-4" /> Print</Button>
+        <Button variant="secondary" onClick={() => void printPage()} disabled={!d} className="ml-auto"><Printer className="h-4 w-4" /> Print</Button>
       </div>
       {q.error && !d ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : null}
       {!d ? (

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-store-del"
+description = "Enables the store_del command without any pre-configured scope."
+commands.allow = ["store_del"]
+
+[[permission]]
+identifier = "deny-store-del"
+description = "Denies the store_del command without any pre-configured scope."
+commands.deny = ["store_del"]

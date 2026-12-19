@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Receipt, Zap, Droplets, Sparkles, Wrench, Users, Package, CircleDollarSign, Search, Paperclip, Trash2, RotateCcw, Pencil, Tags, CalendarDays, IndianRupee } from "lucide-react";
 import { Button, Card, CardHeader, PageHeader, Segmented, Field, Input, Select, Textarea, MoneyInput, Skeleton, ErrorNote, EmptyState, Badge, Dialog, Stat, useToast } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
-import { useCan } from "@/components/shell";
+import { useCan, useUser } from "@/components/shell";
 import { METHOD_LABEL } from "@/components/booking-bits";
 import { api, ApiError, newRef, refreshAll, uploadFile, useApi, useOnline } from "@/lib/client/api";
 import { saveDraft } from "@/lib/client/drafts";
@@ -16,6 +16,7 @@ import { CATEGORY_LABEL } from "@/lib/labels";
 
 interface Expense {
   id: number;
+  created_by: number | null;
   title: string;
   category: string;
   amount_paise: number;
@@ -33,7 +34,7 @@ interface Expense {
   updated_by_name: string | null;
   deleted_by_name: string | null;
 }
-interface Data { from: string; to: string; items: Expense[]; byCategory: { category: string; total: number }[]; byDay: { day: string; total: number }[]; total: number }
+interface Data { from: string; to: string; items: Expense[]; byCategory: { category: string; total: number }[] | null; byDay: { day: string; total: number }[] | null; total: number | null; ownOnly?: boolean }
 
 type Range = "today" | "week" | "month" | "custom";
 
@@ -43,7 +44,8 @@ function ExpensesInner() {
   const canCreate = useCan("expenses", "create");
   const online = useOnline();
   const today = todayIST();
-  const [range, setRange] = useState<Range>("month");
+  const full = useCan("reports", "view");
+  const [range, setRange] = useState<Range>(full ? "month" : "today");
   const [custom, setCustom] = useState({ from: addDays(today, -30), to: today });
   const [category, setCategory] = useState("");
   const [method, setMethod] = useState("");
@@ -78,7 +80,7 @@ function ExpensesInner() {
     <div className="animate-rise">
       <PageHeader
         title="Expenses"
-        subtitle="Money spent running the guest house. Deleted expenses are kept and can be restored."
+        subtitle={full ? "Money spent running the guest house. Deleted expenses are kept and can be restored." : "Add what you spend today. You can fix your own entries on the same day; the owner sees the totals."}
         actions={canCreate ? <Button onClick={() => setEditing("new")}><Plus className="h-4 w-4" /> Add expense</Button> : null}
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
@@ -119,11 +121,11 @@ function ExpensesInner() {
         q.error ? null : <Skeleton className="h-64 rounded-lg" />
       ) : (
         <div className="grid gap-5 lg:grid-cols-5">
-          <div className="space-y-5 lg:col-span-3">
+          <div className={d.total === null ? "space-y-5 lg:col-span-5 lg:max-w-3xl" : "space-y-5 lg:col-span-3"}>
             {/* Phones see the total before the list; the side column with it comes after the list there */}
-            <div className="lg:hidden"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div>
+            {d.total !== null ? <div className="lg:hidden"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div> : null}
             <Card>
-              <CardHeader icon={<Receipt />} title={deleted ? "Deleted expenses" : "Expenses"} subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
+              <CardHeader icon={<Receipt />} title={deleted ? "Deleted expenses" : d.ownOnly ? "Expenses you added" : "Expenses"} subtitle={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} />
               {d.items.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {d.items.map((e) => (
@@ -135,14 +137,14 @@ function ExpensesInner() {
               )}
             </Card>
           </div>
-          <div className="space-y-5 lg:col-span-2">
-            <div className="hidden lg:block"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div>
+          {d.total === null ? null : <div className="space-y-5 lg:col-span-2">
+            <div className="hidden lg:block"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total!)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div>
             <Card>
               <CardHeader icon={<Tags />} title="By category" />
-              {d.byCategory.length ? (
+              {d.byCategory!.length ? (
                 <ul className="space-y-3 border-t border-line px-4 py-4 text-sm sm:px-5">
-                  {d.byCategory.map((c) => {
-                    const max = Math.max(...d.byCategory.map((x) => x.total), 1);
+                  {d.byCategory!.map((c) => {
+                    const max = Math.max(...d.byCategory!.map((x) => x.total), 1);
                     return (
                       <li key={c.category}>
                         <div className="flex justify-between gap-3">
@@ -158,11 +160,11 @@ function ExpensesInner() {
                 </ul>
               ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">Nothing yet.</p>}
             </Card>
-            {d.byDay.length > 1 ? (
+            {d.byDay!.length > 1 ? (
               <Card>
                 <CardHeader icon={<CalendarDays />} title="By day" />
                 <ul className="max-h-72 space-y-2 overflow-y-auto border-t border-line px-4 py-4 text-sm sm:px-5">
-                  {d.byDay.map((x) => (
+                  {d.byDay!.map((x) => (
                     <li key={x.day} className="flex justify-between gap-3">
                       <span className="text-ink-2">{formatDate(x.day, { weekday: "short", day: "numeric", month: "short" })}</span>
                       <span className="tabular font-medium">{formatINR(x.total)}</span>
@@ -171,7 +173,7 @@ function ExpensesInner() {
                 </ul>
               </Card>
             ) : null}
-          </div>
+          </div>}
         </div>
       )}
       {editing ? <ExpenseDialog e={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
@@ -192,7 +194,11 @@ function CategoryIcon({ category }: { category: string }) {
 }
 
 function ExpenseItem({ e, onEdit, onRemove }: { e: Expense; onEdit: () => void; onRemove: () => void }) {
-  const canEdit = useCan("expenses", "edit");
+  const me = useUser();
+  const full = useCan("reports", "view");
+  // Staff fix only their own expense, on the day they added it; the server checks the same rule.
+  const ownToday = !!me && e.created_by === me.id && e.spent_on === todayIST() && todayIST(new Date(e.created_at)) === todayIST();
+  const canEdit = (useCan("expenses", "edit") && full) || (!full && ownToday);
   const canDelete = useCan("expenses", "delete");
   return (
     <li className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${e.deleted_at ? "opacity-70" : ""}`}>

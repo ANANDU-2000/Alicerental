@@ -54,3 +54,10 @@ export function confirmationText(property: { name: string; phone?: string; addre
   ];
   return lines.filter((l, i, a) => !(l === "" && (a[i - 1] === "" || i === a.length - 1))).join("\n");
 }
+
+/** A short, polite payment reminder. Only the name, room and amount: nothing private. */
+export function reminderText(propertyName: string, guestName: string, room: string, balance: number, upiId?: string | null) {
+  const first = guestName.trim().split(/\s+/)[0] || guestName;
+  const pay = upiId ? `You can pay at the desk, or by UPI to ${upiId}.` : "You can pay at the desk by cash or UPI.";
+  return `Hello ${first}, a gentle reminder from ${propertyName}: the balance for your stay in room ${room} is ${formatINR(balance)}. ${pay} Thank you!`;
+}

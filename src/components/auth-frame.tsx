@@ -9,14 +9,14 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
           <Logo onDark />
           <div className="leading-tight">
             <p className="font-display text-[1.625rem] leading-none">Alico Haven</p>
-            <p className="mt-1 text-sm text-white/60">Guest house · Vadanappally</p>
+            <p className="mt-1 text-sm text-white/90">Guest house · Vadanappally</p>
           </div>
         </div>
         <div className="relative z-10 max-w-md">
           <p className="font-display text-display-lg text-white">Rooms, guests and money, kept straight every day.</p>
-          <p className="mt-5 text-[15px] leading-6 text-white/70">Bookings, cleaning, payments and the daily closing in one place for the owner and the front desk.</p>
+          <p className="mt-5 text-[15px] leading-6 text-white/90">Bookings, cleaning, payments and the daily closing in one place for the owner and the front desk.</p>
         </div>
-        <p className="relative z-10 text-xs text-white/75">Staff access only</p>
+        <p className="relative z-10 text-xs text-white/90">Staff access only</p>
         <Arches />
       </aside>
       <main className="flex items-center justify-center px-4 py-10 sm:px-8">

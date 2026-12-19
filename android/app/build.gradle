@@ -1,0 +1,44 @@
+plugins { id "com.android.application" }
+
+def launchUrl = project.findProperty("launchUrl") ?: "https://alicerental.vercel.app/"
+def launchHost = new URI(launchUrl).host
+def code = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace "com.alicohaven.app"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.alicohaven.app"
+        minSdk 24
+        targetSdk 35
+        versionCode code
+        versionName "1.0.0"
+        manifestPlaceholders = [launchUrl: launchUrl, host: launchHost]
+        resValue "string", "launchUrl", launchUrl
+        // Lets the site prove it belongs to this app (served at /.well-known/assetlinks.json),
+        // so Chrome shows it full screen without an address bar.
+        resValue "string", "asset_statements", "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${launchHost}\\\"}}]"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_FILE") ?: "release.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "alicohaven"
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

@@ -44,6 +44,32 @@ export const GET = route(async (_req, { user }) => {
       : Promise.resolve([]),
   ]);
 
+  const seeIds = can(user, "checkin", "edit");
+  const [idMissing, formC, week] = await Promise.all([
+    seeIds
+      ? sql<{ id: number; code: string; guest_name: string; room_number: string; reason: string | null }[]>`
+          select b.id, b.code, b.guest_name, r.number as room_number, b.id_skip_reason as reason
+          from bookings b join rooms r on r.id = b.room_id
+          where b.status = 'checked_in'
+            and not exists (select 1 from files f where f.kind = 'guest_id' and f.ref_id = b.id and f.deleted_at is null)
+          order by r.number`
+      : Promise.resolve([]),
+    seeIds
+      ? sql<{ id: number; code: string; guest_name: string; room_number: string; checked_in_at: Date }[]>`
+          select b.id, b.code, b.guest_name, r.number as room_number, b.actual_check_in_at as checked_in_at
+          from bookings b join rooms r on r.id = b.room_id
+          where b.foreign_guest and b.status = 'checked_in' and b.actual_check_in_at > now() - interval '24 hours'
+          order by b.actual_check_in_at`
+      : Promise.resolve([]),
+    seeMoney
+      ? sql<{ day: string; net: number }[]>`
+          select to_char(d, 'YYYY-MM-DD') as day,
+                 coalesce((select sum(case when kind = 'refund' then -amount_paise else amount_paise end) from payments
+                           where not voided and status = 'received' and (received_at at time zone 'Asia/Kolkata')::date = d::date), 0)::int as net
+          from generate_series(${addDays(today, -6)}::date, ${today}::date, interval '1 day') d order by d`
+      : Promise.resolve([]),
+  ]);
+
   const byMethod = { cash: 0, upi: 0, bank: 0, other: 0 };
   let collected = 0, refunded = 0, count = 0;
   for (const m of money) {
@@ -76,5 +102,8 @@ export const GET = route(async (_req, { user }) => {
     upcoming,
     pending: seeMoney ? { total: owed.reduce((s, b) => s + b.balance, 0), count: owed.length, items: owed.slice(0, 8) } : null,
     activity,
+    idMissing,
+    formC,
+    week: seeMoney ? week : null,
   };
 }, { perm: ["dashboard", "view"] });

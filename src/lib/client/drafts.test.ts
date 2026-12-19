@@ -21,11 +21,13 @@ vi.stubGlobal("fetch", async (url: string, init: { body?: string }) => {
   return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
 });
 
-const { saveDraft, syncDrafts } = await import("./drafts");
+const { saveDraft, syncDrafts, retryDraft } = await import("./drafts");
 const { idb } = await import("./idb");
 
 const booking = (id: string) => ({ id, savedAt: Date.now(), status: "pending" as const, payload: { roomId: 1, roomNumber: "01", ac: true, checkIn: "2027-01-10", checkOut: "2027-01-11", guestName: `Guest ${id}`, adults: 2 } as never });
 const expense = (id: string) => ({ id, kind: "expense" as const, savedAt: Date.now(), status: "pending" as const, payload: { title: "Soap", category: "cleaning", amountPaise: 5000, spentOn: "2027-01-10", method: "cash", notes: null } });
+
+const payment = (id: string, method: "cash" | "upi" | "bank", verified: boolean) => ({ id, kind: "payment" as const, savedAt: Date.now(), status: "pending" as const, bookingId: 12, bookingCode: "AH1012", guestName: "Asha", payload: { kind: "partial" as const, method, amountPaise: 150000, reference: null, note: null, verified } });
 
 beforeEach(async () => {
   await idb.clear("drafts");
@@ -89,5 +91,42 @@ describe("offline drafts", () => {
     await syncDrafts();
     const [d] = await idb.all<{ status: string }>("drafts");
     expect(d.status).toBe("pending");
+  });
+
+  it("offline payments go to the booking with their own reference; UPI and bank are never sent as verified", async () => {
+    await saveDraft(payment("p1", "cash", true));
+    await saveDraft(payment("p2", "upi", true));
+    await saveDraft(payment("p3", "bank", true));
+    reply = () => ({ status: 200, body: { id: 5, receiptNo: "R-5" } });
+    const r = await syncDrafts();
+    expect(r).toMatchObject({ payments: 3, conflicts: 0, failed: 0 });
+    expect(calls.map((c) => [c.url, c.body.clientRef, c.body.method, c.body.verified])).toEqual([
+      ["/api/bookings/12/payments", "p1", "cash", true],
+      ["/api/bookings/12/payments", "p2", "upi", false],
+      ["/api/bookings/12/payments", "p3", "bank", false],
+    ]);
+    expect(await idb.all("drafts")).toHaveLength(0);
+  });
+
+  it("a payment refused because the bill changed stays on the device for a person to check", async () => {
+    await saveDraft(payment("p4", "cash", true));
+    reply = () => ({ status: 400, body: { error: "Only ₹500 is still due", code: "overpayment" } });
+    const r = await syncDrafts();
+    expect(r).toMatchObject({ conflicts: 1, payments: 0 });
+    const [d] = await idb.all<{ status: string }>("drafts");
+    expect(d.status).toBe("conflict");
+  });
+
+  it("a server error can be retried with the same reference, so it cannot be saved twice", async () => {
+    await saveDraft(expense("e9"));
+    reply = () => ({ status: 500, body: { error: "Something went wrong" } });
+    await syncDrafts();
+    expect((await idb.all<{ status: string }>("drafts"))[0].status).toBe("error");
+    await retryDraft("e9");
+    reply = () => ({ status: 200, body: { id: 9 } });
+    calls = [];
+    await syncDrafts();
+    expect(calls.map((c) => c.body.clientRef)).toEqual(["e9"]);
+    expect(await idb.all("drafts")).toHaveLength(0);
   });
 });

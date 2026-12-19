@@ -21,8 +21,10 @@ export async function api<T = unknown>(url: string, opts: { method?: string; bod
       cache: "no-store",
     });
   } catch {
+    markUnreachable();
     throw new ApiError(0, "You're offline. Check the connection and try again.", "offline");
   }
+  markReachable();
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
@@ -33,18 +35,59 @@ export async function api<T = unknown>(url: string, opts: { method?: string; bod
   return data as T;
 }
 
-/* ---- Online status ---- */
+/* ---- Online status ----
+ * "Online" means the server answers, not only that Wi-Fi is on: a router with no internet, or a
+ * server that is down, counts as offline, so staff get the offline drafts instead of errors. */
+
+/** Fired when the server can be reached again; listeners treat it like the browser's "online". */
+export const BACK_ONLINE = "ah:online";
+const REACH_EVT = "ah:reach";
+let reachable = true;
+let pinger: ReturnType<typeof setInterval> | null = null;
+
+function markUnreachable() {
+  if (typeof window === "undefined" || !reachable) return;
+  reachable = false;
+  window.dispatchEvent(new Event(REACH_EVT));
+  if (!pinger) {
+    pinger = setInterval(async () => {
+      if (!navigator.onLine) return;
+      try {
+        const r = await fetch("/api/health", { cache: "no-store", credentials: "same-origin" });
+        if (r.ok) markReachable();
+      } catch {
+        // still unreachable
+      }
+    }, 15_000);
+  }
+}
+
+function markReachable() {
+  if (typeof window === "undefined" || reachable) return;
+  reachable = true;
+  if (pinger) { clearInterval(pinger); pinger = null; }
+  window.dispatchEvent(new Event(REACH_EVT));
+  window.dispatchEvent(new Event(BACK_ONLINE));
+}
+
+/** True when the browser is connected and the server last answered. */
+export function isOnline() {
+  return typeof navigator === "undefined" ? true : navigator.onLine && reachable;
+}
 
 function subscribeOnline(cb: () => void) {
-  window.addEventListener("online", cb);
+  const onBack = () => { if (!reachable) markReachable(); cb(); };
+  window.addEventListener("online", onBack);
   window.addEventListener("offline", cb);
+  window.addEventListener(REACH_EVT, cb);
   return () => {
-    window.removeEventListener("online", cb);
+    window.removeEventListener("online", onBack);
     window.removeEventListener("offline", cb);
+    window.removeEventListener(REACH_EVT, cb);
   };
 }
 export function useOnline() {
-  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  return useSyncExternalStore(subscribeOnline, isOnline, () => true);
 }
 
 /* ---- Data refresh bus: mutations call refreshAll() so every open view reloads ---- */
@@ -85,10 +128,12 @@ export function useApi<T>(url: string | null): Query<T> {
     listeners.add(onRefresh);
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onRefresh);
+    window.addEventListener(BACK_ONLINE, onRefresh);
     return () => {
       listeners.delete(onRefresh);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onRefresh);
+      window.removeEventListener(BACK_ONLINE, onRefresh);
     };
   }, []);
 
@@ -141,7 +186,7 @@ export function newRef(): string {
 }
 
 /** Uploads one file (image, or PDF for expense receipts). Returns the stored file id. */
-export async function uploadFile(kind: "room_photo" | "upi_qr" | "logo" | "expense_receipt", file: File, refId?: number): Promise<string> {
+export async function uploadFile(kind: "room_photo" | "upi_qr" | "logo" | "expense_receipt" | "guest_id", file: File, refId?: number): Promise<string> {
   const fd = new FormData();
   fd.set("kind", kind);
   if (refId) fd.set("refId", String(refId));
@@ -150,8 +195,10 @@ export async function uploadFile(kind: "room_photo" | "upi_qr" | "logo" | "expen
   try {
     res = await fetch("/api/files", { method: "POST", body: fd, credentials: "same-origin" });
   } catch {
+    markUnreachable();
     throw new ApiError(0, "You're offline. Check the connection and try again.", "offline");
   }
+  markReachable();
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? "Upload failed");
   return (data as { id: string }).id;

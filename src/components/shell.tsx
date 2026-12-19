@@ -4,31 +4,35 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { LayoutDashboard, BedDouble, CalendarDays, Wallet, History, Settings, Plus, WifiOff, CloudUpload, RefreshCw, Receipt, Landmark, Menu, PanelLeftClose, PanelLeftOpen, Search, ReceiptIndianRupee, BrushCleaning, ChartNoAxesCombined, UsersRound, UserRound } from "lucide-react";
+import { WifiOff, CloudUpload, RefreshCw, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { IToday, IOverview, IRooms, IBookings, IBill, IPayments, IClean, IExpenses, IReports, IStaff, IHistory, ISettings, IAccount, IPlus, ISearch, IMore } from "./icons";
+import { SheetsProvider } from "./front-desk/sheets";
+import { StaffAlerts, SoundToggle } from "./front-desk/alerts";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
-import { useApi, useOnline } from "@/lib/client/api";
-import { useDrafts, syncDrafts, removeDraft, isExpenseDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
+import { useApi, useOnline, refreshAll } from "@/lib/client/api";
+import { useDrafts, syncDrafts, removeDraft, retryDraft, isExpenseDraft, isPaymentDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
+import { isDesktop, desktopInvoke } from "@/lib/client/platform";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import type { SessionUser } from "@/lib/auth";
 import { can, pageBlockedFor, type Module, type Action } from "@/lib/permissions";
 
-type NavItem = { href: string; label: string; short: string; icon: typeof LayoutDashboard; allowed: (u: SessionUser) => boolean; also?: string[] };
+type NavItem = { href: string; label: string; short: string; icon: React.ComponentType<{ className?: string }>; allowed: (u: SessionUser) => boolean; also?: string[] };
 const ALL_NAV: NavItem[] = [
-  { href: "/owner", label: "Overview", short: "Overview", icon: ChartNoAxesCombined, allowed: (u) => can(u, "reports", "view") },
-  { href: "/", label: "Today", short: "Today", icon: LayoutDashboard, allowed: (u) => can(u, "dashboard", "view") },
-  { href: "/rooms", label: "Rooms", short: "Rooms", icon: BedDouble, allowed: (u) => can(u, "rooms", "view") },
-  { href: "/bookings", label: "Bookings", short: "Bookings", icon: CalendarDays, allowed: (u) => can(u, "bookings", "view") },
-  { href: "/bill", label: "Quick bill", short: "Bill", icon: ReceiptIndianRupee, allowed: (u) => can(u, "bookings", "view") && (can(u, "bills", "view") || can(u, "payments", "create")) },
-  { href: "/payments", label: "Payments & bills", short: "Money", icon: Wallet, allowed: (u) => can(u, "payments", "view"), also: ["/expenses", "/reports"] },
-  { href: "/housekeeping", label: "Housekeeping", short: "Cleaning", icon: BrushCleaning, allowed: (u) => can(u, "cleaning", "view") },
-  { href: "/expenses", label: "Expenses", short: "Expenses", icon: Receipt, allowed: (u) => can(u, "expenses", "view") },
-  { href: "/reports", label: "Closing & reports", short: "Closing", icon: Landmark, allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view") },
-  { href: "/staff", label: "Staff & permissions", short: "Staff", icon: UsersRound, allowed: (u) => can(u, "staff", "manage") },
-  { href: "/history", label: "History", short: "History", icon: History, allowed: (u) => can(u, "bookings", "view") },
-  { href: "/settings", label: "Business settings", short: "Settings", icon: Settings, allowed: (u) => can(u, "settings", "edit") },
+  { href: "/owner", label: "Overview", short: "Overview", icon: IOverview, allowed: (u) => can(u, "reports", "view") },
+  { href: "/", label: "Today", short: "Today", icon: IToday, allowed: (u) => can(u, "dashboard", "view") },
+  { href: "/rooms", label: "Rooms", short: "Rooms", icon: IRooms, allowed: (u) => can(u, "rooms", "view") },
+  { href: "/bookings", label: "Bookings", short: "Bookings", icon: IBookings, allowed: (u) => can(u, "bookings", "view") },
+  { href: "/bill", label: "Quick bill", short: "Bill", icon: IBill, allowed: (u) => can(u, "bookings", "view") && (can(u, "bills", "view") || can(u, "payments", "create")) },
+  { href: "/payments", label: "Payments & bills", short: "Money", icon: IPayments, allowed: (u) => can(u, "payments", "view"), also: ["/expenses", "/reports"] },
+  { href: "/housekeeping", label: "Housekeeping", short: "Cleaning", icon: IClean, allowed: (u) => can(u, "cleaning", "view") },
+  { href: "/expenses", label: "Expenses", short: "Expenses", icon: IExpenses, allowed: (u) => can(u, "expenses", "view") },
+  { href: "/reports", label: "Closing & reports", short: "Closing", icon: IReports, allowed: (u) => can(u, "reports", "view") || can(u, "closing", "view") },
+  { href: "/staff", label: "Staff & permissions", short: "Staff", icon: IStaff, allowed: (u) => can(u, "staff", "manage") },
+  { href: "/history", label: "History", short: "History", icon: IHistory, allowed: (u) => can(u, "bookings", "view") },
+  { href: "/settings", label: "Business settings", short: "Settings", icon: ISettings, allowed: (u) => can(u, "settings", "edit") },
 ];
 const UserCtx = createContext<SessionUser | null>(null);
 const DemoCtx = createContext(false);
@@ -46,8 +50,8 @@ const NAV_GROUPS: { label: string | null; hrefs: string[] }[] = [
   { label: "Management", hrefs: ["/staff", "/history"] },
   { label: "Settings", hrefs: ["/settings"] },
 ];
-/** Phone tab bar: the four working areas plus More. Money opens whichever money page this person may see. */
-const TAB_HREFS = ["/", "/rooms", "/bookings", "/bill"];
+/** Phone tab bar: Today, Bookings, a big New booking button, Money and More. Money opens whichever money page this person may see. */
+const TAB_HREFS = ["/", "/bookings"];
 const MONEY_HREFS = ["/payments", "/expenses", "/reports"];
 
 function isAdmin(path: string) {
@@ -66,9 +70,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion();
   const [rail, setRail] = useState(false);
   const [more, setMore] = useState(false);
-  const [actions, setActions] = useState(false);
   useEffect(() => { setRail(localStorage.getItem("ah.rail") === "1"); }, []);
-  useEffect(() => { setMore(false); setActions(false); }, [path]);
+  useEffect(() => { setMore(false); }, [path]);
   const toggleRail = () => setRail((r) => { localStorage.setItem("ah.rail", r ? "0" : "1"); return !r; });
   // Until we know who is signed in, show no tabs, so staff never see a tab they can't open.
   const NAV = user ? ALL_NAV.filter((n) => n.allowed(user)) : [];
@@ -92,6 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <UserCtx.Provider value={user}>
       <DemoCtx.Provider value={demo}>
+      <SheetsProvider>
       <a href="#main" className="no-print sr-only z-50 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:px-4 focus:py-2">Skip to content</a>
       {demo ? (
         <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center gap-2 truncate bg-warn-50 px-4 text-center text-xs font-semibold text-warn-800 shadow-[inset_0_-1px_0_var(--color-warn-200)]">
@@ -105,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className={cn("flex h-16 items-center", rail ? "justify-center" : "px-5")}>
             <Link href="/" aria-label="Alico Haven, today" className="flex items-center gap-2.5">
               <Logo />
-              {rail ? null : <span className="font-display text-[1.375rem] leading-none text-ink">Alico Haven</span>}
+              {rail ? null : <span className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">Alico Haven</span>}
             </Link>
           </div>
           <nav className={cn("flex-1 space-y-6 overflow-y-auto pt-3", rail ? "px-2" : "px-3")} aria-label="Main">
@@ -121,10 +125,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         href={href}
                         aria-current={active ? "page" : undefined}
                         title={rail ? label : undefined}
-                        className={cn("relative flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150", rail ? "justify-center" : "px-3", active ? "text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
+                        className={cn("relative flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150", rail ? "justify-center" : "px-3", active ? "text-ink" : "text-ink-2 hover:bg-black/[0.04] hover:text-ink")}
                       >
-                        {active ? <motion.span layoutId="side-active" transition={spring} className="absolute inset-0 rounded-md bg-brand-100" aria-hidden /> : null}
-                        <Icon className={cn("relative h-[18px] w-[18px]", active && "stroke-2")} />
+                        {active ? <motion.span layoutId="side-active" transition={spring} className="absolute inset-0 rounded-md bg-black/[0.07]" aria-hidden /> : null}
+                        <Icon className={cn("relative h-[19px] w-[19px]", active ? "text-brand-600" : "text-ink-3")} />
                         {rail ? <span className="sr-only">{label}</span> : <span className="relative">{label}</span>}
                       </Link>
                     );
@@ -141,9 +145,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href="/settings"
                 title={rail ? "My account" : undefined}
                 aria-current={isAdmin(path) ? "page" : undefined}
-                className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-brand-100 text-brand-600" : "text-ink-2 hover:bg-sand-100 hover:text-ink")}
+                className={cn("flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors", rail ? "justify-center" : "px-3", isAdmin(path) ? "bg-black/[0.07] text-ink" : "text-ink-2 hover:bg-black/[0.04] hover:text-ink")}
               >
-                <UserRound className="h-[18px] w-[18px]" />{rail ? <span className="sr-only">My account</span> : "My account"}
+                <IAccount className="h-[19px] w-[19px] text-ink-3" />{rail ? <span className="sr-only">My account</span> : "My account"}
               </Link>
             ) : null}
             {user ? (
@@ -165,25 +169,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Desktop top bar */}
         <header className={cn("no-print sticky z-20 hidden h-14 items-center justify-between border-b border-line bg-canvas/90 px-10 backdrop-blur-md lg:flex", demo ? "top-7" : "top-0")}>
-          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-md border border-line-2 bg-surface px-3 text-meta text-ink-3 transition-colors hover:border-line-control" aria-keyshortcuts="Control+K">
-            <Search className="h-4 w-4" /> Search guests, rooms, actions <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
+          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-[10px] bg-black/[0.045] px-3 text-meta text-ink-3 transition-colors hover:bg-black/[0.07]" aria-keyshortcuts="Control+K">
+            <ISearch className="h-4 w-4" /> Search guest, room or phone <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
           </button>
-          <div className="flex items-center gap-3">
-            <span className="text-meta text-ink-3">{today}</span>
+          <div className="flex items-center gap-2.5">
+            <span className="mr-1 text-meta text-ink-3">{today}</span>
+            {user ? <SoundToggle /> : null}
             {canBill && path !== "/bill" ? (
-              <Link href="/bill" title="Quick bill (B)" className="inline-flex h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-3 text-button text-ink transition-colors hover:bg-raised">
-                <ReceiptIndianRupee className="h-4 w-4" /> Quick bill <Kbd className="ml-0.5 h-5 min-w-5">B</Kbd>
+              <Link href="/bill" title="Quick bill (B)" className="press inline-flex h-9 items-center gap-2 rounded-[10px] border border-line-2 bg-surface px-3.5 text-button text-ink transition-colors hover:bg-raised">
+                <IBill className="h-4 w-4 text-ink-3" /> Quick bill
               </Link>
             ) : null}
-            {canBook && !path.startsWith("/bookings/new") ? (
-              <Link href="/bookings/new?walkin=1" title="Walk-in: book and check in now (W)" className="inline-flex h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-3 text-button text-ink transition-colors hover:bg-raised">
-                Walk-in <Kbd className="ml-0.5 h-5 min-w-5">W</Kbd>
-              </Link>
-            ) : null}
-            {canBook && !path.startsWith("/bookings/new") ? (
-              <Link href="/bookings/new" title="New booking (N)" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3.5 text-button text-white transition-colors hover:bg-brand-700">
-                <Plus className="h-4 w-4 stroke-[2.25]" /> New booking <Kbd className="ml-0.5 h-5 min-w-5 border-white/25 bg-white/10 text-white/80">N</Kbd>
-              </Link>
+            {canBook ? (
+              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} title="New booking (N)" className="press inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-600 px-4 text-button text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-brand-700">
+                <IPlus className="h-4 w-4" strokeWidth={2.25} /> New booking <Kbd className="ml-1 h-5 min-w-5 border-white/25 bg-white/10 text-white/80">N</Kbd>
+              </button>
             ) : null}
           </div>
         </header>
@@ -192,16 +192,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden", demo ? "top-7" : "top-0")}>
           <Link href="/" className="flex items-center gap-2.5">
             <Logo small />
-            <span className="font-display text-[1.375rem] leading-none text-ink">Alico Haven</span>
+            <span className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">Alico Haven</span>
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
-            {user ? <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-sand-100"><Search className="h-5 w-5" /></button> : null}
-            {(canBook || canBill || canPay) && !path.startsWith("/bookings/new") ? (
-              <button onClick={() => setActions(true)} aria-label="Quick actions" aria-haspopup="dialog" className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white transition-transform active:scale-95">
-                <Plus className="h-5 w-5 stroke-[2.25]" />
-              </button>
-            ) : null}
+            {user ? <SoundToggle className="h-10 w-10" /> : null}
+            {user ? <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} aria-label="Search" className="press flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.045] text-ink-2"><ISearch className="h-5 w-5" /></button> : null}
           </div>
         </header>
 
@@ -214,45 +210,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : children}
         </main>
 
-        {/* Phone tab bar: Today, Rooms, Bookings, Money, More */}
-        <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
-          <div className="mx-auto grid min-h-16 max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length + (money ? 1 : 0) + (user ? 1 : 0), 1)}, minmax(0, 1fr))` }}>
-            {[...tabs, ...(money ? [{ ...money, short: "Money" }] : [])].map(({ href, short, icon: Icon }) => {
-              const active = href === money?.href ? moneyActive : isActive(path, href);
-              return <TabLink key={href} href={href} label={short} active={active} spring={spring}><Icon className={cn("relative h-5 w-5", active && "stroke-2")} /></TabLink>;
+        {/* Phone tab bar: Today, Bookings, New booking, Money, More */}
+        <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-surface/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 lg:hidden">
+          <div className="mx-auto grid min-h-16 max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length + (canBook ? 1 : 0) + (money ? 1 : 0) + (user ? 1 : 0), 1)}, minmax(0, 1fr))` }}>
+            {tabs.map(({ href, short, icon: Icon }) => {
+              const active = isActive(path, href);
+              return <TabLink key={href} href={href} label={short} active={active} spring={spring}><Icon className="relative h-[22px] w-[22px]" /></TabLink>;
             })}
+            {canBook ? (
+              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} className="group relative flex h-16 flex-col items-center justify-end gap-0.5 pb-2 text-[10.5px] font-semibold text-brand-700">
+                <span className="press absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_6px_16px_-4px_rgba(30,122,76,0.55)] group-active:scale-95"><IPlus className="h-6 w-6" strokeWidth={2.25} /></span>
+                New booking
+              </button>
+            ) : null}
+            {money ? <TabLink href={money.href} label="Money" active={moneyActive} spring={spring}><IPayments className="relative h-[22px] w-[22px]" /></TabLink> : null}
             {user ? (
-              <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-tiny font-semibold transition-colors", moreActive ? "text-brand-600" : "text-ink-3 hover:text-ink-2")}>
-                <span className="relative flex h-7 w-12 items-center justify-center">
-                  {moreActive ? <motion.span layoutId="tab-active" transition={spring} className="absolute inset-0 rounded-full bg-brand-100" aria-hidden /> : null}
-                  <Menu className={cn("relative h-5 w-5", moreActive && "stroke-2")} />
-                </span>
+              <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex h-16 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", moreActive ? "text-brand-600" : "text-ink-3")}>
+                <IMore className="h-[22px] w-[22px]" />
                 More
               </button>
             ) : null}
           </div>
         </nav>
         <Commands user={user} />
-        <Dialog open={actions} onOpenChange={setActions} title="Quick actions">
-          <ul className="-mx-2 grid grid-cols-2 gap-2">
-            {[
-              canBook && { href: "/bookings/new", label: "New booking", icon: Plus },
-              canBook && { href: "/bookings/new?walkin=1", label: "Walk-in", icon: Plus },
-              canCheck && { href: "/#arrivals", label: "Check in", icon: CalendarDays },
-              canCheck && { href: "/#departures", label: "Check out", icon: CalendarDays },
-              canBill && { href: "/bill", label: "Quick bill", icon: ReceiptIndianRupee },
-              canPay && { href: "/payments?record=1", label: "Record payment", icon: Wallet },
-            ].filter((a): a is { href: string; label: string; icon: typeof Plus } => !!a).map(({ href, label, icon: Icon }) => (
-              <li key={label}><Link href={href} onClick={() => setActions(false)} className="flex h-14 items-center gap-3 rounded-md border border-line px-3 text-body font-semibold text-ink hover:bg-raised"><Icon className="h-5 w-5 text-brand-700" />{label}</Link></li>
-            ))}
-          </ul>
-        </Dialog>
+        {user ? <StaffAlerts /> : null}
         <Dialog open={more} onOpenChange={setMore} title="More">
           <ul className="-mx-2 divide-y divide-line">
             {moreItems.map(({ href, label, icon: Icon }) => (
-              <li key={href}><Link href={href} className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><Icon className="h-5 w-5 text-ink-3" />{label}</Link></li>
+              <li key={href}><Link href={href} className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-black/[0.04]"><Icon className="h-[22px] w-[22px] text-ink-3" />{label}</Link></li>
             ))}
-            {user && !can(user, "settings", "edit") ? <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><UserRound className="h-5 w-5 text-ink-3" />My account</Link></li> : null}
+            {user && !can(user, "settings", "edit") ? <li><Link href="/settings" className="flex h-12 items-center gap-3 rounded-md px-2 text-body font-medium text-ink hover:bg-sand-100"><IAccount className="h-[22px] w-[22px] text-ink-3" />My account</Link></li> : null}
           </ul>
           <InstallButton label="Install app on this phone" className="mt-2 flex h-12 w-full items-center gap-3 rounded-md px-2 text-body font-medium text-brand-700 hover:bg-sand-100 [&>svg]:h-5 [&>svg]:w-5" />
           {user ? (
@@ -266,18 +253,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : null}
         </Dialog>
       </div>
+      </SheetsProvider>
       </DemoCtx.Provider>
     </UserCtx.Provider>
   );
 }
 
-function TabLink({ href, label, active, spring, children }: { href: string; label: string; active: boolean; spring: object; children: React.ReactNode }) {
+function TabLink({ href, label, active, children }: { href: string; label: string; active: boolean; spring: object; children: React.ReactNode }) {
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-tiny font-semibold transition-colors", active ? "text-brand-600" : "text-ink-3 hover:text-ink-2")}>
-      <span className="relative flex h-7 w-12 items-center justify-center">
-        {active ? <motion.span layoutId="tab-active" transition={spring} className="absolute inset-0 rounded-full bg-brand-100" aria-hidden /> : null}
-        {children}
-      </span>
+    <Link href={href} aria-current={active ? "page" : undefined} className={cn("press relative flex h-16 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", active ? "text-brand-600" : "text-ink-3 hover:text-ink-2")}>
+      {children}
       {label}
     </Link>
   );
@@ -328,8 +313,9 @@ function SyncStatus({ compact }: { compact?: boolean }) {
   const report = (r: SyncResult, manual: boolean) => {
     r.confirmed.forEach((c) => toast(`Booking ${c.code} for ${c.name} is confirmed`));
     if (r.expenses) toast(`${r.expenses} expense${r.expenses === 1 ? "" : "s"} saved`);
+    if (r.payments) toast(`${r.payments} payment${r.payments === 1 ? "" : "s"} saved. Check Payments for any waiting for verification.`);
     if (r.conflicts || r.failed) toast(`${r.conflicts + r.failed} draft(s) need your attention`, "bad");
-    else if (manual && !r.confirmed.length && !r.expenses) toast("Nothing to sync", "info");
+    else if (manual && !r.confirmed.length && !r.expenses && !r.payments) toast("Nothing to sync", "info");
   };
   const run = async (manual: boolean) => {
     setBusy(true);
@@ -344,6 +330,22 @@ function SyncStatus({ compact }: { compact?: boolean }) {
     if (online && pending > 0) run(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, pending]);
+
+  // Windows app: once the offline copy of the screens is in place, the next start without
+  // internet opens it instead of asking to connect.
+  useEffect(() => {
+    if (!isDesktop() || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready.then(() => desktopInvoke("mark_ready")).catch(() => {});
+  }, []);
+
+  // Bring in changes other staff made on their devices: reload open screens every minute while
+  // this window is in front and the server can be reached.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && online) refreshAll();
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [online]);
 
   if (online && drafts.length === 0) {
     return compact ? null : (
@@ -374,7 +376,7 @@ function SyncStatus({ compact }: { compact?: boolean }) {
         open={open}
         onOpenChange={setOpen}
         title={online ? "Sync" : "You're offline"}
-        description={`${online ? "Drafts saved on this device." : "You can view saved data and save draft bookings and expenses. Nothing is booked until it syncs and the server confirms the room is free. Payments need a connection."}${since ? ` Last synced ${since}.` : ""}`}
+        description={`${online ? `Work saved on this ${isDesktop() ? "computer" : "device"}.` : "You can view saved data and save draft bookings, expenses and payments. Nothing is booked until it syncs and the server confirms the room is free. Offline UPI and bank payments wait for verification after they sync."}${since ? ` Last synced ${since}.` : ""}`}
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
@@ -396,19 +398,27 @@ function SyncStatus({ compact }: { compact?: boolean }) {
                       <p className="truncate font-medium">Expense: {d.payload.title}</p>
                       <p className="text-sm text-ink-3 tabular-nums">{formatINR(d.payload.amountPaise)} · {formatDate(d.payload.spentOn)}</p>
                     </div>
+                  ) : isPaymentDraft(d) ? (
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">Payment: {d.bookingCode} · {d.guestName}</p>
+                      <p className="text-sm text-ink-3 tabular-nums">
+                        {formatINR(d.payload.amountPaise)} · {d.payload.method === "cash" ? "Cash in hand" : `${d.payload.method.toUpperCase()}, will wait for verification`}
+                                              </p>
+                    </div>
                   ) : (
                     <div className="min-w-0">
                       <p className="truncate font-medium">{d.payload.guestName}</p>
                       <p className="text-sm text-ink-3">Room {d.payload.roomNumber} · {formatDate(d.payload.checkIn)} to {formatDate(d.payload.checkOut)}</p>
                     </div>
                   )}
-                  <Badge tone={d.status === "pending" ? "info" : "bad"}>{d.status === "pending" ? "Waiting to sync" : d.status === "conflict" ? "Room taken" : "Not saved"}</Badge>
+                  <Badge tone={d.status === "pending" ? "info" : "bad"}>{d.status === "pending" ? "Waiting to sync" : d.status === "conflict" ? (isPaymentDraft(d) ? "Check amount" : "Room taken") : "Not saved"}</Badge>
                 </div>
                 {d.error ? <p className="mt-1 text-sm text-bad-700">{d.error}</p> : null}
                 {d.status !== "pending" ? (
                   <div className="mt-2 flex gap-2">
-                    {isExpenseDraft(d) ? null : <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>}
-                    <Button size="sm" variant="ghost" onClick={() => removeDraft(d.id)}>Discard</Button>
+                    {isExpenseDraft(d) || isPaymentDraft(d) ? null : <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>}
+                    {d.status === "error" ? <Button size="sm" variant="secondary" disabled={!online} onClick={() => retryDraft(d.id)}><RefreshCw className="h-4 w-4" /> Try again</Button> : null}
+                    <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Discard this item from this device? It has not been saved on the server.")) removeDraft(d.id); }}>Discard</Button>
                   </div>
                 ) : null}
               </li>

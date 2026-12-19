@@ -31,6 +31,36 @@ test("owner signs in to the overview and can open Today", async ({ page }) => {
   await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
 });
 
+test("today: walk-in from a free room, then check in with an ID photo", async ({ page }) => {
+  await signIn(page, "Owner");
+  await page.goto("/");
+  const free = page.getByRole("button", { name: /^Room \d+ Free Free/ }).first();
+  if (!(await free.isVisible().catch(() => false))) test.skip(true, "no free, clean room on this copy today");
+  await free.click();
+  const room = page.getByRole("dialog", { name: /^Room / });
+  await room.getByRole("button", { name: "New booking" }).click();
+  const sheet = page.getByRole("dialog", { name: "New booking" });
+  await expect(sheet.getByRole("radio", { name: /^Room /, checked: true })).toBeVisible();
+  await sheet.getByLabel("Guest name").fill(`${GUEST} Walk-in`);
+  await sheet.getByLabel("Phone").fill("98470 00002");
+  await sheet.getByRole("button", { name: "Save booking" }).dblclick();
+  const done = page.getByRole("dialog", { name: "Booking saved" });
+  await expect(done).toBeVisible();
+  await done.getByRole("button", { name: "Check in now" }).click();
+  const ci = page.getByRole("dialog", { name: "Check in" });
+  await expect(ci.getByRole("button", { name: /^Check in · Room/ })).toBeVisible();
+  // Without an ID or a reason, check-in is refused with a plain message.
+  await ci.getByRole("button", { name: /^Check in · Room/ }).click();
+  await expect(ci.getByText(/Add a photo of the guest.s ID/)).toBeVisible();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await ci.locator('input[type="file"]').first().setInputFiles({ name: "id.png", mimeType: "image/png", buffer: png });
+  await expect(ci.getByRole("img", { name: /Front of the guest.s ID/ })).toBeVisible();
+  await ci.getByRole("radio", { name: "Later" }).click();
+  await ci.getByRole("button", { name: /^Check in · Room/ }).click();
+  await expect(ci).toBeHidden();
+  await expect(page.getByText(new RegExp(`${GUEST} Walk-in checked in`))).toBeVisible();
+});
+
 test("booking: create an advance booking", async ({ page }) => {
   await signIn(page, "Owner");
   bookingUrl = await createBooking(page, GUEST, 40, 2, "07");
@@ -91,7 +121,7 @@ test("booking: cancel a booking with a reason", async ({ page }) => {
 test("check-out: from Today, with the balance still owed", async ({ page }) => {
   await signIn(page, "Owner");
   await page.goto("/");
-  const link = page.getByRole("region", { name: "Departures" }).getByRole("link", { name: "Check out" }).first();
+  const link = page.getByRole("region", { name: "Leaving" }).getByRole("link", { name: "Check out" }).first();
   await expect(link).toBeVisible();
   await link.click();
   const dialog = page.getByRole("dialog", { name: /^Check out / });

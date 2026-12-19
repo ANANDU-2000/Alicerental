@@ -54,6 +54,7 @@ export const newBookingSchema = z
     source: z.enum(["walk_in", "reservation"]).default("reservation"),
     ratePaise: paise.optional(),
     checkInNow: z.boolean().default(false),
+    idSkipReason: optText(200),
     advance: z
       .object({
         amountPaise: paise.refine((v) => v > 0, "Advance must be more than zero"),
@@ -92,6 +93,17 @@ export const paymentSchema = z.object({
 });
 
 export const versionSchema = z.object({ version: z.number().int().positive() });
+
+export const ID_TYPES = ["aadhaar", "passport", "driving_licence", "voter_id", "other"] as const;
+
+/** Check-in with the guest ID step: photos are uploaded first; a skip needs a short reason. */
+export const checkinSchema = z.object({
+  version: z.number().int().positive(),
+  idType: z.enum(ID_TYPES).optional().nullable(),
+  idLast4: z.string().trim().regex(/^[0-9A-Za-z]{2,6}$/, "Enter the last 4 characters").optional().nullable(),
+  idSkipReason: optText(200),
+  foreignGuest: z.boolean().optional(),
+});
 
 export const checkoutSchema = z.object({
   version: z.number().int().positive(),

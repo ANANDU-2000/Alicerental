@@ -12,7 +12,8 @@ import { PaymentDialog } from "@/components/payment-dialog";
 import { api, useApi, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { formatINR, toPaise } from "@/lib/money";
 import { formatDate, formatDateTime, todayIST } from "@/lib/time";
-import { confirmationText, waLink, waNumber } from "@/lib/whatsapp";
+import { confirmationText, reminderText, waLink, waNumber } from "@/lib/whatsapp";
+import { useSheets } from "@/components/front-desk/context";
 import type { BookingRow, PaymentRow } from "@/lib/bookings";
 import type { Settings } from "@/lib/settings";
 
@@ -82,20 +83,8 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
   const activeBill = bills.find((x) => x.kind === "guest" && !x.superseded_at);
   const activeInvoice = bills.find((x) => x.kind === "invoice" && !x.superseded_at);
 
-  const doCheckIn = async () => {
-    setBusy("checkin");
-    setActionError(null);
-    try {
-      await api(`/api/bookings/${b.id}/checkin`, { method: "POST", body: { version: b.version } });
-      toast(`${b.guest_name} checked in to room ${b.room_number}`);
-      refreshAll();
-    } catch (e) {
-      setActionError((e as ApiError).message);
-      if ((e as ApiError).code === "stale") q.reload();
-    } finally {
-      setBusy(null);
-    }
-  };
+  const sheets = useSheets();
+  const doCheckIn = () => { setActionError(null); sheets.openCheckIn(b.id); };
 
   const verify = async (p: PaymentRow, received: boolean) => {
     setBusy(`v${p.id}`);
@@ -113,6 +102,9 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
   const waConfirm = property && b.guest_phone && waNumber(b.guest_phone)
     ? waLink(b.guest_phone, confirmationText(property, b, due, summary.paid))
+    : null;
+  const waRemind = property && b.guest_phone && waNumber(b.guest_phone) && summary.balance > 0 && (b.status === "checked_in" || b.status === "confirmed")
+    ? waLink(b.guest_phone, reminderText(property.name, b.guest_name, b.room_number, summary.balance, settings.data?.payments?.upiId))
     : null;
 
   return (
@@ -146,7 +138,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
       <div className="no-print flex flex-wrap gap-2">
         {b.status === "confirmed" && canCheck ? (
-          <Button onClick={doCheckIn} loading={busy === "checkin"} disabled={!canCheckInNow || !online || roomNotReady || b.room_status !== "active"} title={!canCheckInNow ? `Check-in opens on ${formatDate(b.check_in)}` : undefined}>
+          <Button onClick={doCheckIn} disabled={!canCheckInNow || !online || roomNotReady || b.room_status !== "active"} title={!canCheckInNow ? `Check-in opens on ${formatDate(b.check_in)}` : undefined}>
             <LogIn className="h-4 w-4" /> Check in
           </Button>
         ) : null}
@@ -154,7 +146,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <Button onClick={() => setDialog("checkout")} disabled={!online}><LogOut className="h-4 w-4" /> Check out</Button>
         ) : null}
         {canPay ? (
-          <Button variant={b.status === "checked_out" && summary.balance > 0 ? "primary" : "secondary"} onClick={() => setDialog("pay")} disabled={!online}>
+          <Button variant={b.status === "checked_out" && summary.balance > 0 ? "primary" : "secondary"} onClick={() => setDialog("pay")} disabled={!online && summary.balance <= 0} title={!online ? "Offline: the payment is saved on this device and sent when the connection returns" : undefined}>
             <IndianRupee className="h-4 w-4" /> {summary.balance < 0 ? "Record refund" : "Record payment"}
           </Button>
         ) : null}
@@ -173,6 +165,11 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
         {waConfirm && b.status !== "cancelled" ? (
           <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
             <MessageCircle className="h-4 w-4" /> WhatsApp
+          </a>
+        ) : null}
+        {waRemind ? (
+          <a href={waRemind} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+            <MessageCircle className="h-4 w-4" /> Payment reminder
           </a>
         ) : null}
         {b.status === "confirmed" && canCancel ? (

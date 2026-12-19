@@ -70,11 +70,11 @@ export function Commands({ user }: { user: SessionUser | null }) {
       if (k === "g" || k === "G") { pendingG.current = Date.now(); return; }
       if (k === "/") { e.preventDefault(); setOpen(true); }
       else if (k === "?") { e.preventDefault(); setHelp(true); }
-      else if ((k === "n" || k === "N") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new"); }
+      else if ((k === "n" || k === "N") && can(user, "bookings", "create")) { e.preventDefault(); window.dispatchEvent(new CustomEvent("ah:new-booking")); }
       else if ((k === "p" || k === "P") && can(user, "payments", "create")) { e.preventDefault(); go("/payments?record=1"); }
       else if ((k === "e" || k === "E") && can(user, "expenses", "create")) { e.preventDefault(); go("/expenses?new=1"); }
       else if ((k === "b" || k === "B") && can(user, "bookings", "view") && (can(user, "bills", "view") || can(user, "payments", "create"))) { e.preventDefault(); go("/bill"); }
-      else if ((k === "w" || k === "W") && can(user, "bookings", "create")) { e.preventDefault(); go("/bookings/new?walkin=1"); }
+      else if ((k === "w" || k === "W") && can(user, "bookings", "create")) { e.preventDefault(); window.dispatchEvent(new CustomEvent("ah:new-booking")); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -196,7 +196,7 @@ function Palette({ user, open, onOpenChange, onHelp }: { user: SessionUser; open
                     aria-selected={n === active}
                     onMouseMove={() => setActive(n)}
                     onClick={() => run(i)}
-                    className={cn("flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-body", n === active ? "bg-brand-100 text-brand-600" : "text-ink")}
+                    className={cn("flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-body", n === active ? "bg-brand-100 text-brand-700" : "text-ink")}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0 opacity-80" />
                     <span className="min-w-0 flex-1 truncate font-medium">{i.label}{i.hint ? <span className="font-normal text-ink-3"> · {i.hint}</span> : null}</span>
