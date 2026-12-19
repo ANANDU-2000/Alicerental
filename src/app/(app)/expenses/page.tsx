@@ -124,7 +124,7 @@ function ExpensesInner() {
       {!d ? (
         q.error ? null : <Skeleton className="h-64 rounded-lg" />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-5">
+        <div className="grid gap-5 *:min-w-0 lg:grid-cols-5">
           <div className={d.total === null ? "space-y-5 lg:col-span-5 lg:max-w-3xl" : "space-y-5 lg:col-span-3"}>
             {/* Phones see the total before the list; the side column with it comes after the list there */}
             {d.total !== null ? <div className="lg:hidden"><Stat icon={<IndianRupee />} label={deleted ? "Deleted total" : "Total spent"} value={formatINR(d.total)} sub={`${d.items.length} expense${d.items.length === 1 ? "" : "s"}`} /></div> : null}
