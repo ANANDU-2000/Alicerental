@@ -172,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Desktop top bar */}
         <header className={cn("no-print sticky z-20 hidden h-[52px] items-center justify-between border-b border-line bg-surface/90 px-6 backdrop-blur-md lg:flex xl:px-8", demo ? "top-7" : "top-0")}>
           <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-[34px] w-72 items-center gap-2.5 rounded-md border border-line bg-canvas px-3 text-meta text-ink-3 transition-colors hover:border-line-2 hover:bg-surface" aria-keyshortcuts="Control+K">
-            <ISearch className="h-4 w-4 shrink-0" /> <span className="truncate">Search guest, room or phone</span> <span className="ml-auto flex shrink-0 gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
+            <ISearch className="h-4 w-4 shrink-0" /> <span className="truncate">Search guest or room</span> <span className="ml-auto flex shrink-0 gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
           </button>
           <div className="flex items-center gap-2.5">
             <span className="mr-1 text-meta text-ink-3">{today}</span>
