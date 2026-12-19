@@ -20,3 +20,10 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/src-tauri/tauri.updater.conf.json
 desktop/src-tauri/tauri.next.conf.json
+
+# Android app (android/)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/**/*.keystore

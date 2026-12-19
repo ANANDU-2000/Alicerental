@@ -1,0 +1,96 @@
+name: Android app
+
+on:
+  push:
+    branches: [test/windows-desktop]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_KIND=permanent (from repository secrets)" >> "$GITHUB_ENV"
+          else
+            PW=$(openssl rand -hex 16)
+            echo "::add-mask::$PW"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias alicohaven -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=Alico Haven test build" -noprompt
+            echo "ANDROID_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "KEY_KIND=temporary test key (installing a later build needs an uninstall first)" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: gradle -p android assembleRelease --no-daemon
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/Alico-Haven.apk
+          FP=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias alicohaven | grep -m1 "SHA256:" | sed 's/.*SHA256: //')
+          { echo "Signing key: $KEY_KIND"; echo "Certificate SHA-256: $FP"; sha256sum out/Alico-Haven.apk; } | tee out/apk-info.txt
+          cat out/apk-info.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alico-haven-android
+          path: out/
+
+  emulator:
+    name: Install and open on an Android emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alico-haven-android
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install out/Alico-Haven.apk && echo "PASS install"
+            adb shell dumpsys package com.alicohaven.app | grep -m1 versionName | tee out/version.txt
+            adb shell monkey -p com.alicohaven.app -c android.intent.category.LAUNCHER 1
+            sleep 40
+            adb shell screencap -p /sdcard/open.png && adb pull /sdcard/open.png out/android-open.png
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tee out/resumed.txt
+            adb install -r out/Alico-Haven.apk && echo "PASS reinstall over itself (update with the same key)"
+            adb shell pm list packages | grep -q com.alicohaven.app && echo "PASS still installed after update"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alico-haven-android-emulator
+          path: out/
