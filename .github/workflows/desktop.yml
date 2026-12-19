@@ -165,3 +165,35 @@ jobs:
             e2e-out/
             e2e-driver.log
             e2e-driver.err
+
+  release:
+    name: Publish test release (tags desktop-v*)
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alico-haven-windows
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Test build of Alico Haven for Windows (Windows 10 and 11, 64-bit).
+
+          - **Alico Haven_..._x64-setup.exe**: the installer. Installs for your Windows account, no administrator rights needed.
+          - **Alico-Haven-Portable.exe**: runs without installing.
+          - **SHA256SUMS.txt**: checksums of both files.
+
+          The installer is not code-signed yet, so Windows shows "Windows protected your PC" the first time: click **More info**, then **Run anyway**.
+
+          This is a pre-release: the offline database and sync features need the web app from the test branch on the server, which is not live yet. Guides: docs/windows in the repository.
+          NOTES
+          sed -i 's/^          //' notes.md
+          files=$(ls dist/*.exe dist/SHA256SUMS.txt)
+          gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --prerelease --title "Alico Haven for Windows ${TAG#desktop-v} (test build)" --notes-file notes.md
