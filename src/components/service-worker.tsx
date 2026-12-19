@@ -16,6 +16,7 @@ export function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let onVisible: (() => void) | undefined;
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((reg) => {
       const watch = (w: ServiceWorker | null) => {
         if (!w) return;
@@ -26,6 +27,10 @@ export function ServiceWorker() {
       if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
       reg.addEventListener("updatefound", () => watch(reg.installing));
       timer = setInterval(() => reg.update().catch(() => {}), 30 * 60_000);
+      // Installed apps on phones (iPhone especially) are resumed rather than reopened, so also
+      // look for a new release whenever the app comes back to the front.
+      onVisible = () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); };
+      document.addEventListener("visibilitychange", onVisible);
     }).catch(() => {});
     let reloading = false;
     const onChange = () => {
@@ -36,6 +41,7 @@ export function ServiceWorker() {
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     return () => {
       if (timer) clearInterval(timer);
+      if (onVisible) document.removeEventListener("visibilitychange", onVisible);
       navigator.serviceWorker.removeEventListener("controllerchange", onChange);
     };
   }, []);

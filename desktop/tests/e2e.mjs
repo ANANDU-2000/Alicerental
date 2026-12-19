@@ -425,8 +425,14 @@ if (SETUP_NEXT && existsSync(SETUP_NEXT)) {
     await until(async () => (await url())?.startsWith(BASE), 60_000, "the saved copy");
     await invoke("store_clear", { store: "drafts" });
     upd.e = crypto.randomUUID(); upd.p = crypto.randomUUID();
+    // A booking that still owes money, made on the server before this computer went offline.
+    await startServer();
+    const nb = await owner("POST", "/api/bookings", { clientRef: crypto.randomUUID(), roomId: rooms[3].id, ac: true, adults: 2, checkIn: add(today, 9), checkOut: add(today, 10), guestName: "Update Test Guest" });
+    assert(nb.status === 200, `booking ${nb.status}`);
+    upd.booking = nb.data;
+    await stopServer();
     await invoke("store_set", { store: "drafts", key: upd.e, value: { id: upd.e, kind: "expense", savedAt: Date.now(), status: "pending", payload: { title: "Before update expense", category: "other", amountPaise: 12300, spentOn: today, method: "cash", notes: null } } });
-    await invoke("store_set", { store: "drafts", key: upd.p, value: { id: upd.p, kind: "payment", savedAt: Date.now(), status: "pending", bookingId: booking.id, bookingCode: booking.code ?? "", guestName: "Desktop Online Guest", payload: { kind: "partial", method: "upi", amountPaise: 10000, reference: null, note: null, verified: false } } });
+    await invoke("store_set", { store: "drafts", key: upd.p, value: { id: upd.p, kind: "payment", savedAt: Date.now(), status: "pending", bookingId: upd.booking.id, bookingCode: upd.booking.code ?? "", guestName: "Update Test Guest", payload: { kind: "advance", method: "upi", amountPaise: 10000, reference: null, note: null, verified: false } } });
     await closeApp();
     const n = countDrafts();
     assert(n === 2, `${n} waiting`);
@@ -458,7 +464,11 @@ if (SETUP_NEXT && existsSync(SETUP_NEXT)) {
         const r = await sql`select count(*)::int n from expenses where client_ref = ${upd.e}`;
         const q = await sql`select count(*)::int n from payments where client_ref = ${upd.p} and status = 'pending'`;
         return r[0].n === 1 && q[0].n === 1;
-      }, 150_000, "the updated app to send both items");
+      }, 150_000, "the updated app to send both items").catch(async (e) => {
+        const r = await sql`select count(*)::int n from expenses where client_ref = ${upd.e}`;
+        const q = await sql`select count(*)::int n from payments where client_ref = ${upd.p}`;
+        throw new Error(`${e.message}; on server: expense ${r[0].n}, payment ${q[0].n}; waiting on PC: ${countDrafts()}`);
+      });
     } finally {
       try { execFileSync("taskkill", ["/IM", "alico-haven.exe", "/T", "/F"], { stdio: "ignore" }); } catch {}
       await sleep(2000);
