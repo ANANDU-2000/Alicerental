@@ -5,6 +5,7 @@ import { QrCode } from "lucide-react";
 import { Button, Dialog, Field, Input, MoneyInput, Segmented, Checkbox, ErrorNote, Notice, useToast } from "./ui";
 import { useCan } from "./shell";
 import { api, ApiError, newRef, refreshAll, useApi } from "@/lib/client/api";
+import { saveDraft } from "@/lib/client/drafts";
 import { formatINR, rupees, toPaise } from "@/lib/money";
 import type { Settings } from "@/lib/settings";
 
@@ -76,6 +77,29 @@ export function usePaymentForm({ b, balance, paid, pending = 0, onSaved }: { b: 
       onSaved?.(res.receiptNo);
       return true;
     } catch (e) {
+      // Offline: keep the payment on this device and send it when the server can be reached.
+      // A refund needs the live balance, so it is never saved offline.
+      if ((e as ApiError).status === 0 && kind !== "refund") {
+        try {
+          await saveDraft({
+            id: ref, kind: "payment", savedAt: Date.now(), status: "pending",
+            bookingId: b.id, bookingCode: b.code, guestName: b.guest_name,
+            payload: { kind, method, amountPaise: paise, reference: reference.trim() || null, note: note.trim() || null, verified: method === "cash" ? verified : false },
+          });
+          toast(
+            method === "cash"
+              ? `${formatINR(paise)} cash saved on this device. It is not a receipt until it syncs.`
+              : `${formatINR(paise)} ${method === "upi" ? "UPI" : method} saved on this device. After syncing it waits for verification.`,
+            "info",
+          );
+          setBusy(false);
+          return true;
+        } catch {
+          setError("Couldn't save the payment on this device. Write it down and try again.");
+          setBusy(false);
+          return false;
+        }
+      }
       setError((e as ApiError).message);
       setBusy(false);
       return false;

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "launcher",
+  "description": "The start-up page bundled in the app: picks the server and opens it.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-launch-info", "allow-set-server", "allow-open-server"]
+}

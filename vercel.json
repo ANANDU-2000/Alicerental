@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "design/**": false,
       "feat/**": false,
-      "claude/**": false
+      "claude/**": false,
+      "test/**": false
     }
   }
 }

@@ -13,3 +13,9 @@ screenshots
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Windows app (desktop/)
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/src-tauri/tauri.updater.conf.json

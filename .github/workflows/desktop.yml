@@ -1,0 +1,73 @@
+name: Windows app
+
+on:
+  push:
+    branches: [test/windows-desktop]
+    tags: ["desktop-v*"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "src/**", "scripts/**", "migrations/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and smoke-test the installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install Tauri CLI
+        working-directory: desktop
+        run: npm ci
+
+      - name: Offline database tests (Windows)
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Build installer
+        working-directory: desktop
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if ($env:SIGNING_KEY -and $env:TAURI_UPDATER_PUBKEY) {
+            node scripts/updater-config.mjs
+            npx tauri build --features signed-updates --config src-tauri/tauri.updater.conf.json
+          } else {
+            Write-Host "No updater signing key configured: building without in-app installs of updates."
+            npx tauri build
+          }
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "out/$($setup.Name)"
+          Copy-Item desktop/src-tauri/target/release/alico-haven.exe "out/Alico-Haven-Portable.exe"
+          Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/* -Include *.sig,*.json | Copy-Item -Destination out -ErrorAction SilentlyContinue
+          Get-ChildItem out | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name } | Tee-Object out/SHA256SUMS.txt
+
+      - name: Install, launch, uninstall
+        shell: pwsh
+        run: ./desktop/tests/smoke.ps1 -Setup (Get-ChildItem out/*setup*.exe | Select-Object -First 1).FullName -Out out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alico-haven-windows
+          path: out/
+          if-no-files-found: warn

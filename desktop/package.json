@@ -1,0 +1,15 @@
+{
+  "name": "alico-haven-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows app for Alico Haven (Tauri 2). Loads the same web app and adds an offline database.",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon ../public/icons/icon-512.png",
+    "build": "tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-local"
+description = "Enables the backup_local command without any pre-configured scope."
+commands.allow = ["backup_local"]
+
+[[permission]]
+identifier = "deny-backup-local"
+description = "Denies the backup_local command without any pre-configured scope."
+commands.deny = ["backup_local"]

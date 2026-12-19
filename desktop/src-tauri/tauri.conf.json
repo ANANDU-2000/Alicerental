@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Alico Haven",
+  "version": "1.0.0",
+  "identifier": "com.alicohaven.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Alico Haven",
+    "copyright": "Alico Haven",
+    "category": "Business",
+    "shortDescription": "Alico Haven guest-house bookings, payments and bills",
+    "longDescription": "Bookings, payments, bills and expenses for Alico Haven. Works offline and syncs with the cloud app.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "startMenuFolder": "Alico Haven"
+      }
+    }
+  }
+}

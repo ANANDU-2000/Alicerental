@@ -11,8 +11,9 @@ import { StaffAlerts, SoundToggle } from "./front-desk/alerts";
 import { cn, Button, Dialog, Badge, Notice, useToast } from "./ui";
 import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
-import { useApi, useOnline } from "@/lib/client/api";
-import { useDrafts, syncDrafts, removeDraft, isExpenseDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
+import { useApi, useOnline, refreshAll } from "@/lib/client/api";
+import { useDrafts, syncDrafts, removeDraft, retryDraft, isExpenseDraft, isPaymentDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
+import { isDesktop } from "@/lib/client/platform";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import type { SessionUser } from "@/lib/auth";
@@ -312,8 +313,9 @@ function SyncStatus({ compact }: { compact?: boolean }) {
   const report = (r: SyncResult, manual: boolean) => {
     r.confirmed.forEach((c) => toast(`Booking ${c.code} for ${c.name} is confirmed`));
     if (r.expenses) toast(`${r.expenses} expense${r.expenses === 1 ? "" : "s"} saved`);
+    if (r.payments) toast(`${r.payments} payment${r.payments === 1 ? "" : "s"} saved. Check Payments for any waiting for verification.`);
     if (r.conflicts || r.failed) toast(`${r.conflicts + r.failed} draft(s) need your attention`, "bad");
-    else if (manual && !r.confirmed.length && !r.expenses) toast("Nothing to sync", "info");
+    else if (manual && !r.confirmed.length && !r.expenses && !r.payments) toast("Nothing to sync", "info");
   };
   const run = async (manual: boolean) => {
     setBusy(true);
@@ -328,6 +330,15 @@ function SyncStatus({ compact }: { compact?: boolean }) {
     if (online && pending > 0) run(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, pending]);
+
+  // Bring in changes other staff made on their devices: reload open screens every minute while
+  // this window is in front and the server can be reached.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && online) refreshAll();
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [online]);
 
   if (online && drafts.length === 0) {
     return compact ? null : (
@@ -358,7 +369,7 @@ function SyncStatus({ compact }: { compact?: boolean }) {
         open={open}
         onOpenChange={setOpen}
         title={online ? "Sync" : "You're offline"}
-        description={`${online ? "Drafts saved on this device." : "You can view saved data and save draft bookings and expenses. Nothing is booked until it syncs and the server confirms the room is free. Payments need a connection."}${since ? ` Last synced ${since}.` : ""}`}
+        description={`${online ? `Work saved on this ${isDesktop() ? "computer" : "device"}.` : "You can view saved data and save draft bookings, expenses and payments. Nothing is booked until it syncs and the server confirms the room is free. Offline UPI and bank payments wait for verification after they sync."}${since ? ` Last synced ${since}.` : ""}`}
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
@@ -380,19 +391,27 @@ function SyncStatus({ compact }: { compact?: boolean }) {
                       <p className="truncate font-medium">Expense: {d.payload.title}</p>
                       <p className="text-sm text-ink-3 tabular-nums">{formatINR(d.payload.amountPaise)} · {formatDate(d.payload.spentOn)}</p>
                     </div>
+                  ) : isPaymentDraft(d) ? (
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">Payment: {d.bookingCode} · {d.guestName}</p>
+                      <p className="text-sm text-ink-3 tabular-nums">
+                        {formatINR(d.payload.amountPaise)} · {d.payload.method === "cash" ? "Cash in hand" : `${d.payload.method.toUpperCase()}, will wait for verification`}
+                                              </p>
+                    </div>
                   ) : (
                     <div className="min-w-0">
                       <p className="truncate font-medium">{d.payload.guestName}</p>
                       <p className="text-sm text-ink-3">Room {d.payload.roomNumber} · {formatDate(d.payload.checkIn)} to {formatDate(d.payload.checkOut)}</p>
                     </div>
                   )}
-                  <Badge tone={d.status === "pending" ? "info" : "bad"}>{d.status === "pending" ? "Waiting to sync" : d.status === "conflict" ? "Room taken" : "Not saved"}</Badge>
+                  <Badge tone={d.status === "pending" ? "info" : "bad"}>{d.status === "pending" ? "Waiting to sync" : d.status === "conflict" ? (isPaymentDraft(d) ? "Check amount" : "Room taken") : "Not saved"}</Badge>
                 </div>
                 {d.error ? <p className="mt-1 text-sm text-bad-700">{d.error}</p> : null}
                 {d.status !== "pending" ? (
                   <div className="mt-2 flex gap-2">
-                    {isExpenseDraft(d) ? null : <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>}
-                    <Button size="sm" variant="ghost" onClick={() => removeDraft(d.id)}>Discard</Button>
+                    {isExpenseDraft(d) || isPaymentDraft(d) ? null : <Button size="sm" variant="secondary" onClick={() => { setOpen(false); router.push(`/bookings/new?draft=${d.id}`); }}>Fix and book</Button>}
+                    {d.status === "error" ? <Button size="sm" variant="secondary" disabled={!online} onClick={() => retryDraft(d.id)}><RefreshCw className="h-4 w-4" /> Try again</Button> : null}
+                    <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Discard this item from this device? It has not been saved on the server.")) removeDraft(d.id); }}>Discard</Button>
                   </div>
                 ) : null}
               </li>
