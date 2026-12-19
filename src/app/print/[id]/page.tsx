@@ -11,6 +11,7 @@ import { waLink } from "@/lib/whatsapp";
 import type { Block, DocModel, DocType, PaperSize } from "@/lib/documents";
 import { tableLayout } from "@/lib/doc-layout";
 import type { SessionUser } from "@/lib/auth";
+import { printPage } from "@/lib/client/platform";
 
 const SIZES: { value: PaperSize; label: string }[] = [
   { value: "80", label: "80 mm" },
@@ -83,7 +84,10 @@ function PrintInner({ id }: { id: string }) {
 
   const print = async () => {
     if (!(await ensureNumber())) return;
-    setTimeout(() => window.print(), 150);
+    setTimeout(async () => {
+      const r = await printPage();
+      if (!r.ok) setError(r.error);
+    }, 150);
   };
 
   const sharePdf = async () => {

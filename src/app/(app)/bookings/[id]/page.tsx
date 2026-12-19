@@ -146,7 +146,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <Button onClick={() => setDialog("checkout")} disabled={!online}><LogOut className="h-4 w-4" /> Check out</Button>
         ) : null}
         {canPay ? (
-          <Button variant={b.status === "checked_out" && summary.balance > 0 ? "primary" : "secondary"} onClick={() => setDialog("pay")} disabled={!online}>
+          <Button variant={b.status === "checked_out" && summary.balance > 0 ? "primary" : "secondary"} onClick={() => setDialog("pay")} disabled={!online && summary.balance <= 0} title={!online ? "Offline: the payment is saved on this device and sent when the connection returns" : undefined}>
             <IndianRupee className="h-4 w-4" /> {summary.balance < 0 ? "Record refund" : "Record payment"}
           </Button>
         ) : null}

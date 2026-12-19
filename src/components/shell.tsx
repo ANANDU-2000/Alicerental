@@ -13,7 +13,7 @@ import { InstallButton } from "./service-worker";
 import { Commands, Kbd } from "./command";
 import { useApi, useOnline, refreshAll } from "@/lib/client/api";
 import { useDrafts, syncDrafts, removeDraft, retryDraft, isExpenseDraft, isPaymentDraft, useAutoSync, useLastSync, type SyncResult } from "@/lib/client/drafts";
-import { isDesktop } from "@/lib/client/platform";
+import { isDesktop, desktopInvoke } from "@/lib/client/platform";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import type { SessionUser } from "@/lib/auth";
@@ -330,6 +330,13 @@ function SyncStatus({ compact }: { compact?: boolean }) {
     if (online && pending > 0) run(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, pending]);
+
+  // Windows app: once the offline copy of the screens is in place, the next start without
+  // internet opens it instead of asking to connect.
+  useEffect(() => {
+    if (!isDesktop() || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready.then(() => desktopInvoke("mark_ready")).catch(() => {});
+  }, []);
 
   // Bring in changes other staff made on their devices: reload open screens every minute while
   // this window is in front and the server can be reached.

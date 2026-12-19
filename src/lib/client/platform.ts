@@ -62,3 +62,23 @@ export const desktop = {
 export function logLocal(kind: string, ref: string | null, text: string) {
   if (isDesktop()) void desktop.log(kind, ref, text);
 }
+
+/**
+ * Opens the print dialog. In the Windows app this uses Windows' own print dialog (printer, paper
+ * size, copies); in a browser, the browser's. Printing never marks anything as paid.
+ * Returns false and an explanation when the dialog could not be opened.
+ */
+export async function printPage(): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (isDesktop()) await desktop.print();
+    else window.print();
+    return { ok: true };
+  } catch (e) {
+    try {
+      window.print();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: `Couldn't open the print dialog. Check that a printer is installed in Windows Settings, Printers. ${String(e)}` };
+    }
+  }
+}

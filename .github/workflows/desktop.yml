@@ -71,3 +71,82 @@ jobs:
           name: alico-haven-windows
           path: out/
           if-no-files-found: warn
+
+  e2e:
+    name: End-to-end on Windows (offline, sync, conflicts, backup)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PGPASSWORD: root
+      DATABASE_URL: postgres://postgres:root@localhost:5432/alico_e2e
+      RESTORE_DATABASE_URL: postgres://postgres:root@localhost:5432/alico_restore
+      SETUP_TOKEN: e2e-setup-code
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: alico-haven-windows
+          path: dist
+
+      - name: Throwaway Postgres databases
+        shell: pwsh
+        run: |
+          $svc = Get-Service -Name postgresql*
+          Set-Service -InputObject $svc -Status Running -StartupType Automatic
+          & "$env:PGBIN\pg_isready.exe"
+          & "$env:PGBIN\createdb.exe" -U postgres alico_e2e
+          & "$env:PGBIN\createdb.exe" -U postgres alico_restore
+
+      - name: Build and migrate the server (this branch)
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          $env:MIGRATE_CONFIRM = "alico_e2e"; node scripts/migrate.mjs --apply
+          $env:DATABASE_URL = $env:RESTORE_DATABASE_URL; $env:MIGRATE_CONFIRM = "alico_restore"; node scripts/migrate.mjs --apply
+
+      - name: WebDriver for the app window
+        shell: pwsh
+        run: |
+          cargo install tauri-driver --locked
+          cargo install msedgedriver-tool --locked
+          New-Item -ItemType Directory -Force drivers | Out-Null
+          Push-Location drivers; msedgedriver-tool; Pop-Location
+          Get-ChildItem drivers
+
+      - name: Install the app and point it at the test server
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/*setup*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $cfg = Join-Path $env:APPDATA "com.alicohaven.desktop"
+          New-Item -ItemType Directory -Force $cfg | Out-Null
+          '{ "server": "http://localhost:3000/" }' | Set-Content (Join-Path $cfg "config.json") -Encoding utf8
+          "APP=$env:LOCALAPPDATA\Alico Haven\alico-haven.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run the end-to-end test
+        shell: pwsh
+        run: |
+          $driver = (Get-ChildItem drivers/msedgedriver.exe).FullName
+          $td = Start-Process tauri-driver -ArgumentList "--native-driver", $driver -PassThru -RedirectStandardOutput e2e-driver.log -RedirectStandardError e2e-driver.err
+          Start-Sleep -Seconds 3
+          $env:OUT = "e2e-out"
+          node desktop/tests/e2e.mjs
+          $code = $LASTEXITCODE
+          Stop-Process -Id $td.Id -Force -ErrorAction SilentlyContinue
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alico-haven-e2e-report
+          path: |
+            e2e-out/
+            e2e-driver.log
+            e2e-driver.err

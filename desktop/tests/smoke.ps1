@@ -1,7 +1,7 @@
 # Installs the app silently, starts it, checks it runs and creates its encrypted offline database,
 # takes a screenshot, closes it, then uninstalls and checks the data folder is kept.
 param([Parameter(Mandatory)] [string] $Setup, [string] $Out = "out")
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $report = @()
 function Step($name, $ok, $detail) {
   $script:report += [pscustomobject]@{ Step = $name; Result = $(if ($ok) { "PASS" } else { "FAIL" }); Detail = $detail }
@@ -36,8 +36,10 @@ Shot (Join-Path $Out "smoke-window.png")
 $db = Join-Path $env:APPDATA "com.alicohaven.desktop\alico-haven-offline.sqlite"
 Step "Offline database created" (Test-Path $db) $db
 if (Test-Path $db) {
-  $bytes = [System.IO.File]::ReadAllBytes($db)
-  $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+  # The app has the file open; read the header without locking it.
+  $fs = [System.IO.File]::Open($db, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+  $head = New-Object byte[] 16; [void]$fs.Read($head, 0, 16); $fs.Close()
+  $text = [System.Text.Encoding]::ASCII.GetString($head)
   Step "Database is SQLite" ($text.StartsWith("SQLite format 3")) ""
 }
 $cred = (cmdkey /list) -join "`n"

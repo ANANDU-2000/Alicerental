@@ -1,6 +1,7 @@
 "use client";
 
 import { forgetSavedScreens } from "@/components/service-worker";
+import { DesktopPanel } from "@/components/desktop-panel";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -45,6 +46,7 @@ export default function SettingsPage() {
             {canSettings ? <UpiSettings initial={s.data.payments} /> : null}
           </>
         )}
+        <DesktopPanel isOwner={isOwner} />
         {isOwner ? <Backup /> : null}
         {isOwner && demo ? <DemoReset /> : null}
         {isOwner && !demo ? <EraseAll /> : null}
