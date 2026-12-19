@@ -100,7 +100,10 @@ export function FloorPlan({ rooms, layout, floors, selectedId, onSelect, dimmed,
                       <span className={cn("font-semibold tracking-[-0.01em] text-ink tabular", compact ? "text-[1rem]" : "text-[1.125rem]")}>{r.number}</span>
                       <Icon className={cn("h-4 w-4 shrink-0", WORD[r.state])} aria-hidden />
                     </span>
-                    <span className={cn("truncate font-semibold", WORD[r.state], compact ? "text-[10.5px]" : "text-xs")}>{st.short}</span>
+                    <span className="min-w-0">
+                      {!compact && r.sub ? <span className="block truncate text-meta font-medium text-ink-2">{r.sub}</span> : null}
+                      <span className={cn("block truncate font-semibold", WORD[r.state], compact ? "text-[10.5px]" : "text-xs")}>{st.short}</span>
+                    </span>
                     <span className="sr-only">. {r.ariaLabel}</span>
                   </span>
                 </button>

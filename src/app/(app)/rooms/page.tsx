@@ -87,7 +87,8 @@ export default function RoomsPage() {
 
   const mapRooms: MapRoom[] = active.map((r) => {
     const k = states.get(r.id)!;
-    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: roomAriaLabel(r, k) };
+    const sub = r.occupant ? r.occupant.guest_name : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : null;
+    return { id: r.id, number: r.number, floor: r.floor, state: k, ariaLabel: roomAriaLabel(r, k), sub };
   });
   const shownFloors = floors.filter((f) => active.some((r) => r.floor === f));
   const floorLine = shownFloors.map((f) => {

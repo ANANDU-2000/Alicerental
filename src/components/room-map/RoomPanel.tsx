@@ -142,7 +142,7 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, onAction, hi
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-ink-3">{FLOOR[r.floor]} · {occ ? (occ.ac ? "AC stay" : "Non-AC stay") : "AC and non-AC"}</p>
-          {hideTitle ? null : <h2 className="mt-1 font-display text-display text-ink lg:text-display-lg">Room {r.number}</h2>}
+          {hideTitle ? null : <h2 className="mt-0.5 font-display text-page text-ink lg:text-page-lg">Room {r.number}</h2>}
         </div>
         {onClose ? (
           <button onClick={onClose} className="-mr-2 rounded-md p-2 text-ink-3 transition-colors hover:bg-sand-100 hover:text-ink" aria-label="Close room panel"><X className="h-5 w-5" /></button>
@@ -154,17 +154,17 @@ export function RoomPanel({ room: r, state, today, onClose, onEdit, onAction, hi
         <dl className="mt-5 grid grid-cols-2 gap-x-4">
           <div>
             <dt className="text-xs font-semibold text-ink-3">{occ.status === "checked_in" ? "Checked in" : "Arrival"}</dt>
-            <dd className="mt-1 font-display text-[1.75rem] leading-8 text-ink">{occ.status === "checked_in" ? formatDate(occ.check_in, { day: "numeric", month: "short" }) : occ.arrival_time ?? formatDate(occ.check_in, { day: "numeric", month: "short" })}</dd>
+            <dd className="mt-0.5 text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] text-ink">{occ.status === "checked_in" ? formatDate(occ.check_in, { day: "numeric", month: "short" }) : occ.arrival_time ?? formatDate(occ.check_in, { day: "numeric", month: "short" })}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold text-ink-3">Leaves</dt>
-            <dd className="mt-1 font-display text-[1.75rem] leading-8 text-ink">{occ.check_out <= today ? "Today" : formatDate(occ.check_out, { day: "numeric", month: "short" })}</dd>
+            <dd className="mt-0.5 text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] text-ink">{occ.check_out <= today ? "Today" : formatDate(occ.check_out, { day: "numeric", month: "short" })}</dd>
           </div>
         </dl>
       ) : r.next_arrival ? (
         <dl className="mt-5">
           <dt className="text-xs font-semibold text-ink-3">Next arrival</dt>
-          <dd className="mt-1 font-display text-[1.75rem] leading-8 text-ink">{formatDate(r.next_arrival.check_in, { weekday: "short", day: "numeric", month: "short" })}</dd>
+          <dd className="mt-0.5 text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] text-ink">{formatDate(r.next_arrival.check_in, { weekday: "short", day: "numeric", month: "short" })}</dd>
           <dd className="text-meta text-ink-3">{r.next_arrival.guest_name}</dd>
         </dl>
       ) : null}

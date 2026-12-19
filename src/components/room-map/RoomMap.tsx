@@ -7,7 +7,7 @@ import { ROOM_STATE, type RoomStateKey } from "@/lib/room-state";
 import { iso, poly, planFloor, floorBox, WALL, UNIT, type PlacedRoom, type FloorPlan } from "./geometry";
 import type { RoomLayout } from "@/lib/settings";
 
-export interface MapRoom { id: number; number: string; floor: number; state: RoomStateKey; ariaLabel: string }
+export interface MapRoom { id: number; number: string; floor: number; state: RoomStateKey; ariaLabel: string; /** Guest or next arrival, shown on the floor plan. */ sub?: string | null }
 
 /* Literal class names, so Tailwind generates them. Status tints are pale; the tag carries the word and icon. */
 const FLOOR_FILL: Record<RoomStateKey, string> = {
