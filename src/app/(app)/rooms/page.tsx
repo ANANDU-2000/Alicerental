@@ -130,7 +130,7 @@ export default function RoomsPage() {
             </div>
             {allFloors.length > 1 ? <Segmented ariaLabel="Floor" value={effectivePick} onChange={setFloorPick} options={[{ value: "both" as FloorPick, label: "All floors" }, ...[...allFloors].reverse().map((f) => ({ value: String(f) as FloorPick, label: floorName(f).replace(" floor", "") }))]} /> : null}
           </div>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid gap-4 *:min-w-0 xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="rounded-lg border border-line bg-surface p-2.5 sm:p-4">
               <FloorPlan rooms={mapRooms} layout={layout} floors={floors} selectedId={selected} onSelect={(id) => setSelected(id === selected && wide ? null : id)} dimmed={dimmed} compact={!wide} subtitle={floorSub} />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

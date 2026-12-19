@@ -114,9 +114,9 @@ export function FloorPlan({ rooms, layout, floors, selectedId, onSelect, dimmed,
         const sub = subtitle?.(plan.floor);
         return (
           <section key={plan.floor} aria-label={floorName(plan.floor)} className="rounded-lg border border-line bg-canvas/60 p-2.5 sm:p-3">
-            <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
-              <h3 className="text-meta font-semibold text-ink">{floorName(plan.floor)}</h3>
-              {sub ? <p className="truncate text-xs text-ink-3">{sub}</p> : null}
+            <div className="mb-2 flex min-w-0 items-baseline justify-between gap-3 px-0.5">
+              <h3 className="shrink-0 text-meta font-semibold text-ink">{floorName(plan.floor)}</h3>
+              {sub ? <p className="min-w-0 truncate text-xs text-ink-3">{sub}</p> : null}
             </div>
             {back.length ? row(back) : null}
             <div className="my-1.5 flex h-6 items-center justify-center rounded-sm border border-dashed border-line-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-3" aria-hidden>
