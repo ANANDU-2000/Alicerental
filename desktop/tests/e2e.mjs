@@ -211,17 +211,26 @@ await check("2", "Launch the installed app and sign in", async () => {
   await until(async () => (await url()).includes("/login"), 30_000, "the sign-in page");
   await shot("02a-sign-in");
   assert(await js("return !!window.__TAURI_INTERNALS__"), "the Windows app bridge is missing on the page");
-  await type(await css("#username"), OWNER.username);
-  await type(await css("#password"), OWNER.password);
-  await click(await css("button[type=submit]"));
-  await until(async () => (await js("const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); return r.status")) === 200, 45_000, "sign-in to finish");
+  const signedIn = async () => (await js("const r = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }); return r.status")) === 200;
+  let how = "the sign-in form";
+  for (let attempt = 1; attempt <= 3 && !(await signedIn()); attempt++) {
+    await until(() => css("#username"), 20_000, "the username box");
+    await type("#username", OWNER.username);
+    await type("#password", OWNER.password);
+    // The button is enabled once both boxes have text.
+    await until(() => js("const b = document.querySelector('button[type=submit]'); return !!b && !b.disabled"), 10_000, "the Sign in button to be enabled");
+    await click("button[type=submit]");
+    await until(signedIn, 20_000, "sign-in to finish").catch(() => {});
+    if (attempt === 3 && !(await signedIn())) how = "";
+  }
+  if (!(await signedIn())) throw new Error(`still signed out; page says: ${(await text()).slice(0, 200)}`);
   await sleep(3000);
   await until(async () => /Online|Today|Rooms/.test(await text()), 30_000, "the home screen");
   // Let the service worker save the main screens for offline use.
   await jsAsync("await navigator.serviceWorker.ready; return true;");
   await sleep(15_000);
   await shot("02b-signed-in");
-  return `signed in at ${await url()}`;
+  return `signed in through ${how}, now at ${await url()}`;
 });
 
 await check("3", "Create a booking online", async () => {
