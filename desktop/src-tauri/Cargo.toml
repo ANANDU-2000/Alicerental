@@ -16,6 +16,9 @@ tauri-build = { version = "2", features = [] }
 [features]
 # Signed in-app updates. CI turns this on only when the updater signing key is configured.
 signed-updates = ["dep:tauri-plugin-updater"]
+# Test builds only: opens WebView2's debugging port 9222 so CI can drive the window.
+# Never used for the installer people download.
+e2e = []
 
 [dependencies]
 tauri = { version = "2", features = [] }

@@ -381,7 +381,7 @@ await check("13b", "Cloud backup restored into an isolated test database", async
   const res = await owner("GET", "/api/backup");
   assert(res.status === 200, `backup download ${res.status}`);
   const file = join(OUT, "cloud-backup-test.json");
-  writeFileSync(file, res.data);
+  writeFileSync(file, Buffer.isBuffer(res.data) ? res.data : JSON.stringify(res.data));
   const restoreUrl = process.env.RESTORE_DATABASE_URL;
   execFileSync("node", ["scripts/restore-backup.mjs", file], { env: { ...process.env, DATABASE_URL: restoreUrl, DATABASE_URL_UNPOOLED: "", RESTORE_OWNER_PASSWORD: "restored-owner-1" }, stdio: "inherit" });
   const dst = postgres(restoreUrl, { max: 1, onnotice: () => {} });

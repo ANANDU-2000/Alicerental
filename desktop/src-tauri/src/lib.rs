@@ -466,7 +466,10 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let handle = app.clone();
     let nav_handle = app.clone();
     let dl_handle = app.clone();
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+    #[cfg(feature = "e2e")]
+    let builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222");
+    builder
         .title("Alico Haven")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)

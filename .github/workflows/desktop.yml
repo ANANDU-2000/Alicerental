@@ -117,6 +117,19 @@ jobs:
           $env:MIGRATE_CONFIRM = "alico_e2e"; node scripts/migrate.mjs --apply
           $env:DATABASE_URL = $env:RESTORE_DATABASE_URL; $env:MIGRATE_CONFIRM = "alico_restore"; node scripts/migrate.mjs --apply
 
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          key: e2e
+
+      - name: Test build of the app with the debugging port (for driving the window only)
+        shell: pwsh
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release --features e2e --manifest-path desktop/src-tauri/Cargo.toml
+
       - name: Install the app and point it at the test server
         shell: pwsh
         run: |
@@ -125,6 +138,8 @@ jobs:
           $cfg = Join-Path $env:APPDATA "com.alicohaven.desktop"
           New-Item -ItemType Directory -Force $cfg | Out-Null
           '{ "server": "http://localhost:3000/" }' | Set-Content (Join-Path $cfg "config.json") -Encoding utf8
+          # Same installed app; only the program file is swapped for the test build with the debugging port.
+          Copy-Item desktop/src-tauri/target/release/alico-haven.exe "$env:LOCALAPPDATA\Alico Haven\alico-haven.exe" -Force
           "APP=$env:LOCALAPPDATA\Alico Haven\alico-haven.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Run the end-to-end test
