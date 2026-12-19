@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Skeleton, ErrorNote, EmptyState, cn } from "@/components/ui";
 import { CachedNote } from "@/components/cached-note";
 import { useCan } from "@/components/shell";
-import { useSheets } from "@/components/front-desk/context";
 import { IChevron } from "@/components/icons";
 import { useRoomMap } from "@/components/room-map/use-rooms";
 import { useApi } from "@/lib/client/api";
@@ -41,7 +40,6 @@ export default function OwnerPage() {
   const m = useApi<Month>(canReports ? "/api/reports/monthly" : null);
   const day = useApi<Day>(canReports && canClosing && q.data ? `/api/closing?day=${q.data.today}` : null);
   const map = useRoomMap(canReports);
-  const sheets = useSheets();
 
   if (!canReports) return <EmptyState title="The overview isn't available for your account">Ask the owner if you need to see the figures.</EmptyState>;
 
@@ -121,7 +119,6 @@ export default function OwnerPage() {
               ["Booked tonight", `${bookedTonight} of ${sellable}${sellable ? ` · ${Math.round((bookedTonight / sellable) * 100)}%` : ""}`, true],
             ]} />
           )}
-          <button onClick={() => sheets.openBooking()} className="press mt-3 inline-flex h-9 items-center rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Quick booking</button>
         </Block>
 
         <Block title="Cash drawer" link={canClosing ? { href: "/reports", label: "Close day" } : undefined}>
@@ -165,7 +162,7 @@ function Big({ label, value, sub, tone, href }: { label: string; value: string |
   return (
     <Link href={href} className="group block sm:px-8 sm:first:pl-0">
       <p className="text-body text-ink-3">{label}</p>
-      <p className={cn("mt-1 text-[2.5rem] font-semibold leading-[2.75rem] tracking-[-0.03em] tabular", tone === "bad" ? "text-bad-700" : "text-ink")}>{value ?? <Skeleton className="h-11 w-32" />}</p>
+      <p className={cn("mt-1 text-[1.75rem] font-semibold leading-9 tracking-[-0.02em] tabular", tone === "bad" ? "text-bad-700" : "text-ink")}>{value ?? <Skeleton className="h-11 w-32" />}</p>
       <p className="mt-1 truncate text-meta text-ink-3 group-hover:text-ink-2">{sub}</p>
     </Link>
   );

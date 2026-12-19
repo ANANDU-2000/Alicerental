@@ -85,7 +85,6 @@ export function FloorPlan({ rooms, layout, floors, selectedId, onSelect, dimmed,
                     if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(r.id, 1); }
                     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(r.id, -1); }
                   }}
-                  aria-label={r.ariaLabel}
                   aria-pressed={sel}
                   style={{ flexGrow: p.w, flexBasis: 0 }}
                   className={cn(
@@ -102,6 +101,7 @@ export function FloorPlan({ rooms, layout, floors, selectedId, onSelect, dimmed,
                       <Icon className={cn("h-4 w-4 shrink-0", WORD[r.state])} aria-hidden />
                     </span>
                     <span className={cn("truncate font-semibold", WORD[r.state], compact ? "text-[10.5px]" : "text-xs")}>{st.short}</span>
+                    <span className="sr-only">. {r.ariaLabel}</span>
                   </span>
                 </button>
               );

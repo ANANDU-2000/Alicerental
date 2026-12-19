@@ -105,12 +105,12 @@ export default function TodayPage() {
 
       {/* The four numbers reception asks first, then the money, in one strip */}
       <section aria-label="At a glance" className="overflow-hidden rounded-lg border border-line bg-surface">
-        <dl className={cn("grid", glance.length > 4 ? "grid-cols-3" : "grid-cols-2", ({ 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" } as Record<number, string>)[glance.length])}>
+        <div className={cn("grid", glance.length > 4 ? "grid-cols-3" : "grid-cols-2", ({ 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" } as Record<number, string>)[glance.length])}>
           {glance.map((s, i) => {
             const body = (
               <>
-                <dt className="truncate text-xs font-medium text-ink-3">{s.l}</dt>
-                <dd className={cn("mt-0.5 truncate text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] tabular", s.tone ?? "text-ink")}>{s.n === null ? <Skeleton className="h-7 w-8" /> : s.n}</dd>
+                <p className="truncate text-xs font-medium text-ink-3">{s.l}</p>
+                <div className={cn("mt-0.5 truncate text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] tabular", s.tone ?? "text-ink")}>{s.n === null ? <Skeleton className="h-7 w-8" /> : s.n}</div>
               </>
             );
             const per = glance.length > 4 ? 3 : 2;
@@ -119,7 +119,7 @@ export default function TodayPage() {
               ? <div key={s.l} className={edge}><Link href={s.href} className="block px-4 py-2.5 transition-colors hover:bg-raised">{body}</Link></div>
               : <div key={s.l} className={cn(edge, "px-4 py-2.5")}>{body}</div>;
           })}
-        </dl>
+        </div>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">

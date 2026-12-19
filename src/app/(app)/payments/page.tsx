@@ -296,7 +296,7 @@ function MoneyByMethod({ label, net, note, parts }: { label: string; net: number
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:items-end">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-ink-3">{label}</p>
-          <p className="tabular mt-1 text-[2rem] font-semibold leading-10 tracking-[-0.02em] text-ink">{formatINR(net)}</p>
+          <p className="tabular mt-1 text-[1.625rem] font-semibold leading-8 tracking-[-0.02em] text-ink">{formatINR(net)}</p>
           <p className="text-xs text-ink-3">{note}</p>
         </div>
         <div className="min-w-0">
