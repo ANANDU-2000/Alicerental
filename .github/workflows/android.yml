@@ -4,6 +4,8 @@ on:
   push:
     branches: [test/windows-desktop]
     paths: ["android/**", ".github/workflows/android.yml"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 concurrency:
@@ -97,3 +99,21 @@ jobs:
         with:
           name: alico-haven-android-emulator
           path: out/
+
+  attach:
+    name: Attach the APK to the release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alico-haven-android
+          path: out
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" out/Alico-Haven.apk out/apk-info.txt --repo "$GITHUB_REPOSITORY" --clobber
