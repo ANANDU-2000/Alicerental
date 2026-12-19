@@ -13,6 +13,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
+import { PDFDocument } from "pdf-lib";
 
 const APP = process.env.APP;
 const OUT = process.env.OUT ?? "out";
@@ -183,6 +184,11 @@ async function invoke(cmd, args = {}) {
 const jsAsync = (body) => js(body);
 const drafts = () => invoke("store_all", { store: "drafts" });
 
+async function pdfSize(buf) {
+  const doc = await PDFDocument.load(buf);
+  const { width, height } = doc.getPage(0).getSize();
+  return `${(width / 72 * 25.4).toFixed(0)} x ${(height / 72 * 25.4).toFixed(0)} mm, ${doc.getPageCount()} page(s)`;
+}
 /* ---------- Run ---------- */
 const owner = client();
 const staff = client();
@@ -208,7 +214,8 @@ await check("2", "Launch the installed app and sign in", async () => {
   await type(await css("#username"), OWNER.username);
   await type(await css("#password"), OWNER.password);
   await click(await css("button[type=submit]"));
-  await until(async () => !(await url()).includes("/login"), 30_000, "sign-in to finish");
+  await until(async () => (await js("const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); return r.status")) === 200, 45_000, "sign-in to finish");
+  await sleep(3000);
   await until(async () => /Online|Today|Rooms/.test(await text()), 30_000, "the home screen");
   // Let the service worker save the main screens for offline use.
   await jsAsync("await navigator.serviceWorker.ready; return true;");
@@ -219,7 +226,7 @@ await check("2", "Launch the installed app and sign in", async () => {
 
 await check("3", "Create a booking online", async () => {
   const r = await jsAsync(`const res = await fetch("/api/bookings", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin",
-      body: JSON.stringify({ clientRef: crypto.randomUUID(), roomId: ${rooms[0].id}, ac: true, adults: 2, checkIn: "${today}", checkOut: "${add(today, 2)}", guestName: "Desktop Online Guest" }) });
+      body: JSON.stringify({ clientRef: crypto.randomUUID(), roomId: ${rooms[0].id}, ac: true, adults: 2, checkIn: "${today}", checkOut: "${add(today, 2)}", guestName: "Desktop Online Guest", companyName: "Test Traders", companyAddress: "Thrissur" }) });
     return { status: res.status, body: await res.json() };`);
   assert(r.status === 200, `booking refused: ${JSON.stringify(r)}`);
   booking = r.body;
@@ -293,15 +300,17 @@ await check("9", "Synced records are correct on the server", async () => {
   return `expense ₹${e.amount_paise / 100}; payment ${p.receipt_no} ₹${p.amount_paise / 100} ${p.method} status ${p.status} (not verified)`;
 });
 
-await check("10", "Same records seen from the cloud app by another staff member", async () => {
-  const ex = await staff("GET", "/api/expenses");
-  assert(JSON.stringify(ex.data).includes("Gas cylinder (offline test)"), "Reena can't see the expense");
+await check("10", "Same records seen from the cloud app on other devices", async () => {
+  const other = client();
+  assert((await other("POST", "/api/auth/login", OWNER)).status === 200, "second owner sign-in failed");
+  const ex = await other("GET", "/api/expenses");
+  assert(JSON.stringify(ex.data).includes("Gas cylinder (offline test)"), "the owner's other device can't see the expense");
   const b = await staff("GET", `/api/bookings/${booking.id}`);
   assert(b.status === 200 && JSON.stringify(b.data).includes("50000"), "Reena can't see the payment");
   await go(`${BASE}/bookings/${booking.id}`);
   await until(async () => /waiting|verif/i.test(await text()), 30_000, "the payment on the desktop booking page");
   await shot("10-desktop-sees-payment");
-  return "Reena (separate sign-in) sees the expense and the payment; the desktop page shows the payment waiting for verification";
+  return "a second owner sign-in sees the expense; staff Reena sees the payment on the booking (staff only see their own expenses, by design); the desktop page shows the payment waiting for verification";
 });
 
 await check("14a", "Room taken by another staff member while this computer was offline", async () => {
@@ -349,16 +358,21 @@ await check("11", "80 mm bill: print preview in the app and PDF", async () => {
   const pdf = await owner("GET", `/api/bookings/${booking.id}/pdf?type=bill&size=80`);
   assert(pdf.status === 200 && pdf.data.subarray(0, 4).toString() === "%PDF", "no PDF");
   writeFileSync(join(OUT, "bill-80mm.pdf"), pdf.data);
-  const w = /MediaBox\s*\[\s*0\s+0\s+([\d.]+)/.exec(pdf.data.toString("latin1"));
-  return `preview shown; PDF ${pdf.data.length} bytes, page width ${w ? (Number(w[1]) / 72 * 25.4).toFixed(1) + " mm" : "?"}. Not sent to a physical printer.`;
+  const s58 = await owner("GET", `/api/bookings/${booking.id}/pdf?type=bill&size=58`);
+  assert(s58.status === 200, `58 mm ${s58.status}`);
+  writeFileSync(join(OUT, "bill-58mm.pdf"), s58.data);
+  return `preview shown; 80 mm PDF ${await pdfSize(pdf.data)}; 58 mm PDF ${await pdfSize(s58.data)}. Not sent to a physical printer.`;
 });
 
-await check("12", "A4 invoice PDF", async () => {
-  const pdf = await owner("GET", `/api/bookings/${booking.id}/pdf?type=invoice&size=a4`);
-  assert(pdf.status === 200 && pdf.data.subarray(0, 4).toString() === "%PDF", `status ${pdf.status}`);
-  writeFileSync(join(OUT, "invoice-a4.pdf"), pdf.data);
-  const w = /MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/.exec(pdf.data.toString("latin1"));
-  return `PDF ${pdf.data.length} bytes, page ${w ? `${(Number(w[1]) / 72 * 25.4).toFixed(0)} x ${(Number(w[2]) / 72 * 25.4).toFixed(0)} mm` : "?"}. Not sent to a physical printer.`;
+await check("12", "A4 invoice, A4 and A5 bills as PDF", async () => {
+  const out = [];
+  for (const [type, size] of [["invoice", "a4"], ["bill", "a4"], ["bill", "a5"]]) {
+    const pdf = await owner("GET", `/api/bookings/${booking.id}/pdf?type=${type}&size=${size}`);
+    assert(pdf.status === 200 && Buffer.isBuffer(pdf.data), `${type} ${size}: status ${pdf.status} ${Buffer.isBuffer(pdf.data) ? "" : JSON.stringify(pdf.data)}`);
+    writeFileSync(join(OUT, `${type}-${size}.pdf`), pdf.data);
+    out.push(`${type} ${size.toUpperCase()} ${await pdfSize(pdf.data)}`);
+  }
+  return `${out.join("; ")}. Not sent to a physical printer.`;
 });
 
 await check("13a", "Local backup, check and restore on this computer", async () => {
@@ -396,6 +410,66 @@ await check("info", "Version and offline database details", async () => {
   const i = await invoke("desktop_info");
   return `version ${i.version}, ${i.encrypted ? "encrypted" : "plain"} database ${Math.round(i.dbBytes / 1024)} KB, key in ${i.keyStore}, history ${i.counts.history} entries`;
 });
+
+/* ---------- Update keeps offline data (1.0.0 installed, 1.0.1 installed over it) ---------- */
+const SETUP_NEXT = process.env.SETUP_NEXT;
+const DB_FILE = join(process.env.APPDATA ?? "", "com.alicohaven.desktop", "alico-haven-offline.sqlite");
+const countDrafts = () => Number(execFileSync("python", ["-c", `import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute("select count(*) from kv where store='drafts'").fetchone()[0])`, DB_FILE]).toString().trim());
+const exeVersion = () => execFileSync("powershell", ["-NoProfile", "-Command", `(Get-Item "${APP}").VersionInfo.ProductVersion`]).toString().trim();
+let upd = {};
+if (SETUP_NEXT && existsSync(SETUP_NEXT)) {
+  await check("U1", "Offline items waiting before the update", async () => {
+    await closeApp();
+    await stopServer();
+    await openApp();
+    await until(async () => (await url())?.startsWith(BASE), 60_000, "the saved copy");
+    await invoke("store_clear", { store: "drafts" });
+    upd.e = crypto.randomUUID(); upd.p = crypto.randomUUID();
+    await invoke("store_set", { store: "drafts", key: upd.e, value: { id: upd.e, kind: "expense", savedAt: Date.now(), status: "pending", payload: { title: "Before update expense", category: "other", amountPaise: 12300, spentOn: today, method: "cash", notes: null } } });
+    await invoke("store_set", { store: "drafts", key: upd.p, value: { id: upd.p, kind: "payment", savedAt: Date.now(), status: "pending", bookingId: booking.id, bookingCode: booking.code ?? "", guestName: "Desktop Online Guest", payload: { kind: "partial", method: "upi", amountPaise: 10000, reference: null, note: null, verified: false } } });
+    await closeApp();
+    const n = countDrafts();
+    assert(n === 2, `${n} waiting`);
+    return `2 items waiting in the local database, app version ${exeVersion()}`;
+  });
+  await check("U2", "Update interrupted halfway keeps data", async () => {
+    const p = spawn(SETUP_NEXT, ["/S"], { stdio: "ignore" });
+    await sleep(1500);
+    try { execFileSync("taskkill", ["/PID", String(p.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+    await sleep(3000);
+    const n = countDrafts();
+    assert(n === 2, `${n} waiting after the interrupted install`);
+    return `installer stopped after 1.5 s; still 2 items waiting`;
+  });
+  await check("U3", "Install 1.0.1 over 1.0.0", async () => {
+    execFileSync(SETUP_NEXT, ["/S"], { stdio: "ignore" });
+    await sleep(4000);
+    const v = exeVersion();
+    const n = countDrafts();
+    assert(v.startsWith("1.0.1"), `version ${v}`);
+    assert(n === 2, `${n} waiting after update`);
+    return `now version ${v}; 2 items still waiting, database file kept`;
+  });
+  await check("U4", "Updated app syncs the items from before the update", async () => {
+    await startServer();
+    const app = spawn(APP, [], { stdio: "ignore" });
+    try {
+      await until(async () => {
+        const r = await sql`select count(*)::int n from expenses where client_ref = ${upd.e}`;
+        const q = await sql`select count(*)::int n from payments where client_ref = ${upd.p} and status = 'pending'`;
+        return r[0].n === 1 && q[0].n === 1;
+      }, 150_000, "the updated app to send both items");
+    } finally {
+      try { execFileSync("taskkill", ["/IM", "alico-haven.exe", "/T", "/F"], { stdio: "ignore" }); } catch {}
+      await sleep(2000);
+    }
+    const n = countDrafts();
+    assert(n === 0, `${n} still waiting`);
+    return "the installed 1.0.1 app (normal build) sent the expense and the UPI payment (still waiting for verification); queue empty";
+  });
+} else {
+  result("U", "Update keeps offline data", false, "no 1.0.1 installer was given to the test");
+}
 
 await closeApp();
 await stopServer();
