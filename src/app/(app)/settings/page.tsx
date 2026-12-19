@@ -26,7 +26,7 @@ export default function SettingsPage() {
 
   return (
     <div className="animate-rise">
-      <PageHeader title={canSettings ? "Admin & settings" : "My account"} subtitle={canSettings ? "Business settings, staff, reports and your account." : "Your login and the guest house's stay rules."} />
+      <PageHeader title={canSettings ? "Business settings" : "My account"} subtitle={canSettings ? "Business settings, staff, reports and your account." : "Your login and the guest house's stay rules."} />
       {isOwner ? <DatabaseUpdate /> : null}
       {canStaff || canReports || canClosing ? (
         <div className="mb-5 grid gap-3 sm:grid-cols-2">

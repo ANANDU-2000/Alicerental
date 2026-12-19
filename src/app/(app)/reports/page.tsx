@@ -69,8 +69,11 @@ function DailyClosing() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-[1.75rem] leading-9 text-ink">{formatDate(d.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+            <h2 className="text-section text-ink">{formatDate(d.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
             {d.closed ? <Badge tone="ok"><Lock className="mr-1 inline h-3 w-3" />Closed</Badge> : <Badge tone="warn">Open</Badge>}
+            {!d.closed && canClose ? (
+              <Button className="no-print ml-auto" onClick={() => setDialog("close")} disabled={!online}><Lock className="h-4 w-4" /> Close {d.day === todayIST() ? "today" : "this day"}</Button>
+            ) : null}
           </div>
           {d.closed ? (
             <p className="-mt-3 text-sm text-ink-3">Closed {formatDateTime(d.closed.at)}{d.closed.by ? ` by ${d.closed.by}` : ""}{d.closed.note ? ` · ${d.closed.note}` : ""}. Corrections are recorded as cash adjustments.</p>
@@ -145,11 +148,6 @@ function DailyClosing() {
             ) : <p className="border-t border-line px-5 py-4 text-sm text-ink-3">None.</p>}
           </Card>
 
-          {!d.closed && canClose ? (
-            <div className="no-print">
-              <Button size="lg" onClick={() => setDialog("close")} disabled={!online}><Lock className="h-4 w-4" /> Close {d.day === todayIST() ? "today" : "this day"}</Button>
-            </div>
-          ) : null}
         </>
       )}
       {dialog && d ? <ClosingDialog kind={dialog} d={d} onClose={() => setDialog(null)} /> : null}
@@ -288,7 +286,7 @@ function Monthly() {
         q.error ? null : <Skeleton className="h-80 rounded-lg" />
       ) : (
         <>
-          <h2 className="font-display text-[1.75rem] leading-9 text-ink">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>
+          <h2 className="text-section text-ink">{formatDate(monthStart, { month: "long", year: "numeric" })}</h2>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat icon={<Wallet />} label="Money in (net of refunds)" value={formatINR(d.collections.net)} tone="ok" />
             <Stat icon={<Receipt />} label="Expenses" value={formatINR(d.expenses.total)} sub={`${d.expenses.count} entries`} />

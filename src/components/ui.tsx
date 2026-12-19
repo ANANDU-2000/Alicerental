@@ -386,12 +386,12 @@ export function useToast() {
 
 export function Stat({ label, value, sub, tone, icon }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "bad" | "ok"; icon?: React.ReactNode }) {
   return (
-    <div className="relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface px-4 py-3.5">
+    <div className="relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-overline uppercase tracking-[0.08em] text-ink-3">{label}</p>
+        <p className="truncate text-xs font-medium text-ink-3">{label}</p>
         {icon ? <span className="flex shrink-0 text-ink-3 [&_svg]:h-3.5 [&_svg]:w-3.5" aria-hidden>{icon}</span> : null}
       </div>
-      <p className={cn("tabular mt-2 truncate text-figure tracking-[-0.02em]", tone === "bad" ? "text-bad-700" : tone === "ok" ? "text-ok-700" : "text-ink")}>{value}</p>
+      <p className={cn("tabular mt-1 truncate text-[1.375rem] font-semibold leading-7 tracking-[-0.015em]", tone === "bad" ? "text-bad-700" : tone === "ok" ? "text-ok-700" : "text-ink")}>{value}</p>
       {sub ? <p className="mt-0.5 truncate text-xs text-ink-3">{sub}</p> : null}
     </div>
   );

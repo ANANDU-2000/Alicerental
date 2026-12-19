@@ -34,8 +34,8 @@ export default function StaffPage() {
           <div className="space-y-3 p-4">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
         ) : q.data.users.length ? (
           <ul className="divide-y divide-line">
-            {q.data.users.map((u) => (
-              <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5", !u.active && "opacity-60")}>
+            {[...q.data.users].sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner")).map((u) => (
+              <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5", !u.active && "opacity-60")}>
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <Avatar name={u.name} />
                   <div className="min-w-0">

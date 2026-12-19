@@ -11,11 +11,11 @@ import type { RoomView } from "@/app/api/rooms/route";
 
 type Clean = RoomView["cleaning_status"];
 
-const COLUMNS: { key: Clean; title: string; next?: { to: Clean; label: string }; back?: { to: Clean; label: string }; tone: string }[] = [
-  { key: "needs_cleaning", title: "To clean", next: { to: "in_progress", label: "Start cleaning" }, tone: "border-t-warn-500" },
-  { key: "in_progress", title: "Cleaning", next: { to: "inspection", label: "Done, check it" }, back: { to: "needs_cleaning", label: "Not started" }, tone: "border-t-plum-700" },
-  { key: "inspection", title: "Check", next: { to: "ready", label: "Ready for guests" }, back: { to: "in_progress", label: "Needs more work" }, tone: "border-t-info-500" },
-  { key: "ready", title: "Ready", back: { to: "needs_cleaning", label: "Needs cleaning" }, tone: "border-t-ok-500" },
+const COLUMNS: { key: Clean; title: string; next?: { to: Clean; label: string }; back?: { to: Clean; label: string }; dot: string }[] = [
+  { key: "needs_cleaning", title: "To clean", next: { to: "in_progress", label: "Start cleaning" }, dot: "bg-warn-500" },
+  { key: "in_progress", title: "Cleaning", next: { to: "inspection", label: "Done, check it" }, back: { to: "needs_cleaning", label: "Not started" }, dot: "bg-plum-500" },
+  { key: "inspection", title: "Check", next: { to: "ready", label: "Ready for guests" }, back: { to: "in_progress", label: "Needs more work" }, dot: "bg-info-500" },
+  { key: "ready", title: "Ready", back: { to: "needs_cleaning", label: "Needs cleaning" }, dot: "bg-ok-500" },
 ];
 
 /** What matters to whoever is cleaning: is someone arriving, is someone still inside. */
@@ -85,20 +85,20 @@ export default function HousekeepingPage() {
           options={COLUMNS.map((c) => ({ value: c.key, label: <span>{c.title} <span className="tabular text-ink-3">{grouped.get(c.key)!.length}</span></span> }))} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid items-start gap-3 lg:grid-cols-4">
         {COLUMNS.map((c) => {
           const list = grouped.get(c.key)!;
           return (
-            <section key={c.key} aria-labelledby={`hk-${c.key}`} className={cn("min-w-0 rounded-lg border border-t-4 border-line bg-surface", c.tone, col === c.key ? "block" : "hidden lg:block")}>
-              <h2 id={`hk-${c.key}`} className="flex items-center justify-between px-3 pb-1 pt-2.5 text-meta font-semibold text-ink">{c.title}<span className="tabular text-ink-3">{q.data ? list.length : ""}</span></h2>
-              <ul className="space-y-2 p-2 pt-1">
+            <section key={c.key} aria-labelledby={`hk-${c.key}`} className={cn("min-w-0 rounded-lg border border-line bg-surface", col === c.key ? "block" : "hidden lg:block")}>
+              <h2 id={`hk-${c.key}`} className="flex items-center justify-between border-b border-line px-3 py-2 text-meta font-semibold text-ink"><span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", c.dot)} aria-hidden />{c.title}</span><span className="tabular text-ink-3">{q.data ? list.length : ""}</span></h2>
+              <ul className="space-y-2 p-2">
                 {!q.data ? <li><Skeleton className="h-24" /></li> : list.length ? list.map((r) => {
                   const s = situation(r, today);
                   const Icon = s.icon;
                   return (
-                    <li key={r.id} className={cn("rounded-md border bg-raised p-3", s.urgent ? "border-warn-500" : "border-line")}>
+                    <li key={r.id} className={cn("rounded-md border bg-surface p-3", s.urgent ? "border-warn-500 shadow-[inset_3px_0_0_var(--color-warn-500)]" : "border-line")}>
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="tabular text-lg font-semibold text-ink">Room {r.number}</p>
+                        <p className="tabular text-body font-semibold text-ink">Room {r.number}</p>
                         <p className="text-xs text-ink-3">{r.floor === 0 ? "Ground floor" : r.floor === 1 ? "First floor" : `Floor ${r.floor}`}</p>
                       </div>
                       <p className={cn("mt-0.5 flex items-center gap-1.5 text-meta", s.urgent ? "font-semibold text-warn-800" : "text-ink-2")}>
@@ -107,13 +107,13 @@ export default function HousekeepingPage() {
                       {r.cleaning_at ? <p className="mt-0.5 text-xs text-ink-3">Updated {formatDateTime(r.cleaning_at)}{r.cleaning_by_name ? ` by ${r.cleaning_by_name}` : ""}</p> : null}
                       {canEdit ? (
                         <div className="mt-2.5 flex flex-wrap gap-2">
-                          {c.next ? <Button size="sm" className="min-h-11 flex-1 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.next!.to)}>{c.next.label}<ArrowRight className="h-4 w-4" aria-hidden /></Button> : null}
-                          {c.back ? <Button size="sm" variant="secondary" className="min-h-11 lg:min-h-10" disabled={busy === r.id} onClick={() => move(r, c.back!.to)}><Undo2 className="h-4 w-4" aria-hidden />{c.back.label}</Button> : null}
+                          {c.next ? <Button size="sm" className="flex-1" disabled={busy === r.id} onClick={() => move(r, c.next!.to)}>{c.next.label}<ArrowRight className="h-4 w-4" aria-hidden /></Button> : null}
+                          {c.back ? <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => move(r, c.back!.to)}><Undo2 className="h-4 w-4" aria-hidden />{c.back.label}</Button> : null}
                         </div>
                       ) : null}
                     </li>
                   );
-                }) : <li className="px-1 py-3 text-meta text-ink-3">No rooms here.</li>}
+                }) : <li className="px-1 py-1.5 text-meta text-ink-3">No rooms here.</li>}
               </ul>
             </section>
           );

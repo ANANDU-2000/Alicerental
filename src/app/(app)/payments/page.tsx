@@ -162,8 +162,8 @@ function PaymentsInner() {
             note={d.totals.refunded ? `${formatINR(d.totals.received)} in, ${formatINR(d.totals.refunded)} refunded` : "Verified payments only"}
             parts={[
               { key: "cash", label: "Cash", value: d.totals.cash, cls: "bg-brand-600" },
-              { key: "upi", label: "UPI", value: d.totals.upi, cls: "bg-terra-500" },
-              { key: "bank", label: "Bank", value: d.totals.bank, cls: "bg-sand-700" },
+              { key: "upi", label: "UPI", value: d.totals.upi, cls: "bg-info-500" },
+              { key: "bank", label: "Bank", value: d.totals.bank, cls: "bg-ink-3" },
               { key: "other", label: "Other", value: d.totals.other, cls: "bg-line-control" },
             ]}
           />
@@ -174,7 +174,7 @@ function PaymentsInner() {
               {d.payments.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {d.payments.map((p) => (
-                    <li key={p.id} className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
+                    <li key={p.id} className={`flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-canvas sm:px-5 ${p.voided || p.status === "not_received" ? "opacity-60" : ""}`}>
                       <MethodIcon method={p.method} refund={p.kind === "refund"} />
                       <Link href={`/bookings/${p.booking_id}`} className="min-w-0 flex-1 text-sm">
                         <span className="block truncate font-semibold">{p.guest_name} <span className="font-normal text-ink-3">· Room {p.room_number}</span></span>

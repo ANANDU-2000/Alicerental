@@ -152,7 +152,7 @@ function ExpensesInner() {
                           <span className="tabular font-medium">{formatINR(c.total)}</span>
                         </div>
                         <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken">
-                          <div className="h-full rounded-full bg-terra-500/80" style={{ width: `${(c.total / max) * 100}%` }} />
+                          <div className="h-full rounded-full bg-brand-500/70" style={{ width: `${(c.total / max) * 100}%` }} />
                         </div>
                       </li>
                     );
@@ -201,21 +201,20 @@ function ExpenseItem({ e, onEdit, onRemove }: { e: Expense; onEdit: () => void; 
   const canEdit = (useCan("expenses", "edit") && full) || (!full && ownToday);
   const canDelete = useCan("expenses", "delete");
   return (
-    <li className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${e.deleted_at ? "opacity-70" : ""}`}>
+    <li className={`flex items-center gap-3 px-4 py-2.5 sm:px-5 ${e.deleted_at ? "opacity-70" : ""}`}>
       <CategoryIcon category={e.category} />
       <div className="min-w-0 flex-1 text-sm">
-        <p className="truncate font-medium">{e.title} {e.deleted_at ? <Badge tone="bad" className="ml-1">Deleted</Badge> : null}</p>
-        <p className="text-ink-3">{formatDate(e.spent_on, { day: "numeric", month: "short" })} · {CATEGORY_LABEL[e.category]} · {METHOD_LABEL[e.method]}</p>
-        {e.notes ? <p className="text-ink-3">{e.notes}</p> : null}
-        <p className="text-xs text-ink-3">
-          Added by {e.created_by_name ?? "—"}{e.created_by_staff ? ` (${e.created_by_staff})` : ""}
+        <p className="truncate font-semibold text-ink">{e.title} {e.deleted_at ? <Badge tone="bad" className="ml-1">Deleted</Badge> : null}</p>
+        <p className="truncate text-meta text-ink-3">
+          {formatDate(e.spent_on, { day: "numeric", month: "short" })} · {CATEGORY_LABEL[e.category]} · {METHOD_LABEL[e.method]} · {e.created_by_name ?? "—"}{e.created_by_staff ? ` (${e.created_by_staff})` : ""}
           {e.updated_by_name && e.updated_at !== e.created_at ? ` · edited by ${e.updated_by_name}` : ""}
+          {e.notes ? ` · ${e.notes}` : ""}
         </p>
         {e.deleted_at ? <p className="text-xs text-bad-700">Deleted {formatDateTime(e.deleted_at)}{e.deleted_by_name ? ` by ${e.deleted_by_name}` : ""}{e.delete_reason ? ` · ${e.delete_reason}` : ""}</p> : null}
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <span className="tabular font-semibold">{formatINR(e.amount_paise)}</span>
-        <span className="-mr-2 flex items-center gap-0.5">
+      <div className="flex shrink-0 flex-col items-end gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+        <span className="tabular font-semibold sm:order-2 sm:w-24 sm:text-right">{formatINR(e.amount_paise)}</span>
+        <span className="-mr-2 flex items-center gap-0.5 sm:mr-0">
           {e.receipt_file ? (
             <a href={`/api/files/${e.receipt_file}`} target="_blank" rel="noopener" className="flex h-10 w-10 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-sand-100 lg:h-8 lg:w-8 hover:text-ink" aria-label="Open receipt" title="Receipt"><Paperclip className="h-4 w-4" /></a>
           ) : null}
