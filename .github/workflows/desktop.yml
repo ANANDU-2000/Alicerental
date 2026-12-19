@@ -5,6 +5,8 @@ on:
     branches: [test/windows-desktop]
     tags: ["desktop-v*"]
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/**", "scripts/**", "migrations/**"]
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish:
@@ -138,7 +140,7 @@ jobs:
 
   release:
     name: Publish test release (tags desktop-v*)
-    if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -151,7 +153,7 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-v1.0.0-test.{0}', github.run_number) }}
+          TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || format('desktop-v1.0.0-test.{0}', github.run_number) }}
         run: |
           cat > notes.md <<'NOTES'
           Test build of Alico Haven for Windows (Windows 10 and 11, 64-bit).
