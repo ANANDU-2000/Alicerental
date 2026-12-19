@@ -19,8 +19,8 @@
   /* Named roles. Use these, not raw sizes. Weights: 400, 500, 600 only. */
   --text-display: 2rem;    --text-display--line-height: 2.25rem;   /* 32 serif, 40 from lg */
   --text-display-lg: 2.5rem; --text-display-lg--line-height: 2.75rem;
-  --text-page: 1.625rem;   --text-page--line-height: 2rem;         /* 26 serif, 30 from sm */
-  --text-page-lg: 1.875rem; --text-page-lg--line-height: 2.25rem;
+  --text-page: 1.375rem;   --text-page--line-height: 1.75rem;         /* 26 serif, 30 from sm */
+  --text-page-lg: 1.5rem; --text-page-lg--line-height: 2rem;
   --text-section: 1.0625rem; --text-section--line-height: 1.5rem; --text-section--font-weight: 600; /* 17 */
   --text-card: 0.9375rem;  --text-card--line-height: 1.375rem;   --text-card--font-weight: 600;  /* 15 */
   --text-body: 0.875rem;   --text-body--line-height: 1.375rem;   /* 14 */
@@ -32,33 +32,33 @@
   --text-tiny: 0.6875rem;  --text-tiny--line-height: 0.875rem;   /* 11, nav labels */
 
   /* Neutrals: clean white and cool greys, like macOS and iOS. */
-  --color-canvas: #fafafb;
+  --color-canvas: #f6f6f3;
   --color-surface: #ffffff;
-  --color-raised: #f4f4f6;        /* sidebar, table headers */
-  --color-sunken: #efeff2;        /* wells, segmented controls */
+  --color-raised: #fbfbf9;        /* sidebar, table headers */
+  --color-sunken: #eeeeea;        /* wells, segmented controls */
   --color-ink: #1d1d1f;           /* 16.1 on white */
   --color-ink-2: #48484d;         /* secondary text, 9.0 */
   --color-ink-3: #636366;         /* captions, 5.0 on white */
-  --color-line: #e8e8ec;          /* dividers */
-  --color-line-2: #dadade;        /* stronger dividers */
+  --color-line: #e6e5e0;          /* dividers */
+  --color-line-2: #d6d5cf;        /* stronger dividers */
   --color-line-control: #8e8e93;  /* input and checkbox borders, 3.3 on white */
 
   /* Brand: one calm green for the main action and the selected item (white on 600: 5.3). */
-  --color-brand-50: #eef7f1;
-  --color-brand-100: #dcefe3;
-  --color-brand-200: #b9dfc7;
-  --color-brand-300: #86c4a0;
-  --color-brand-500: #2a8a5a;     /* focus ring */
-  --color-brand-600: #1e7a4c;     /* primary buttons */
-  --color-brand-700: #17643e;     /* hover, links */
-  --color-brand-800: #124f31;
+  --color-brand-50: #eef3f0;
+  --color-brand-100: #dce7e1;
+  --color-brand-200: #bcd0c5;
+  --color-brand-300: #8eae9d;
+  --color-brand-500: #2f6f58;     /* focus ring */
+  --color-brand-600: #1f5644;     /* primary buttons (white on it 8.4:1) */
+  --color-brand-700: #184536;     /* hover, links */
+  --color-brand-800: #13392c;
   --color-brand-900: #0e3d26;
   --color-brand-950: #0a2b1b;
 
   /* Accent: warm coral, for the logo lamp and rare highlights only. */
   --color-terra-50: #fdf0ec;
   --color-terra-100: #fbe3dc;
-  --color-terra-500: #e0694a;
+  --color-terra-500: #b95d40;
   --color-terra-600: #b04a30;
   --color-terra-700: #a8432c;
   --color-sand-100: #f2f2f4;
@@ -68,38 +68,38 @@
   --color-gold-500: #d99a1e;
 
   /* Room and money states. Soft fills, strong text: free green, in house blue, arriving purple, to clean amber, owed red. */
-  --color-ok-50: #e9f6ee;
+  --color-ok-50: #edf5f0;
   --color-ok-200: #bfe3cc;
-  --color-ok-500: #2e9a5b;
-  --color-ok-700: #1e7a4c;        /* 5.0 on its tint */
+  --color-ok-500: #3c8c63;
+  --color-ok-700: #22663f;        /* 6.3 on its tint */
   --color-warn-50: #fdf3e1;
   --color-warn-200: #f3d9a6;
-  --color-warn-500: #d48a0b;
+  --color-warn-500: #c98a1a;
   --color-warn-700: #8a5200;      /* 5.6 on its tint */
   --color-warn-800: #6b3f00;
   --color-bad-50: #fdecea;
   --color-bad-200: #f5c2bd;
-  --color-bad-500: #d93b30;
+  --color-bad-500: #c9473c;
   --color-bad-600: #c42b20;
   --color-bad-700: #a52219;       /* 6.3 on its tint */
   --color-info-50: #eaf1fd;
   --color-info-100: #dbe7fb;
   --color-info-200: #bcd3f6;
-  --color-info-500: #2f6fd6;
+  --color-info-500: #3f6fb8;
   --color-info-700: #1f55b0;      /* 6.1 on its tint */
   --color-info-800: #18448c;
   --color-plum-50: #f2ecfb;
   --color-plum-100: #e6dcf7;
-  --color-plum-500: #8b63d6;
+  --color-plum-500: #7a62b8;
   --color-plum-700: #6a42b8;      /* 6.4 on its tint */
 
   /* Radius: 8 small, 10 controls, 14 panels, 20 sheets. */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-card: 16px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-card: 12px;
   /* Depth: flat panels with a hairline; sheets and popovers float with a soft shadow. */
   --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.02);
   --shadow-raise: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.14);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Printer, FileText, FileCheck2, Receipt, Pencil, X } from "lucide-react";
+import { Search, Printer, FileText, FileCheck2, Receipt, Pencil, X, UserPlus } from "lucide-react";
 import { Button, Input, Skeleton, ErrorNote, Notice, EmptyState, useToast, cn } from "@/components/ui";
 import { StatusBadge, dueOf, type BookingListItem } from "@/components/booking-bits";
 import { usePaymentForm } from "@/components/payment-dialog";
@@ -48,18 +48,22 @@ function QuickBill() {
   const canBill = useCan("bills", "view");
   const canPay = useCan("payments", "create");
   const canSeeBookings = useCan("bookings", "view");
+  const canWalkIn = useCan("bookings", "create");
   if (!canSeeBookings || (!canBill && !canPay)) {
     return <EmptyState title="Quick bill isn't part of your account">Ask the owner to give you bills or payments in Staff.</EmptyState>;
   }
   const pick = (bid: number | null) => router.replace(bid ? `/bill?booking=${bid}` : "/bill", { scroll: false });
   return (
     <div className="animate-rise">
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-display text-[2rem] leading-9 text-ink">Quick bill</h1>
-          <p className="text-meta text-ink-3">Pick the guest, check the charges, then print the bill or take a payment. Printing never marks a bill as paid.</p>
+          <h1 className="font-display text-page lg:text-page-lg text-ink">Quick bill</h1>
+          <p className="mt-0.5 text-meta text-ink-3">Pick the guest, check the charges, then print or take a payment. Printing never marks a bill as paid.</p>
         </div>
-        {id ? <Button variant="secondary" onClick={() => pick(null)}><X className="h-4 w-4" /> Another guest</Button> : null}
+        <div className="flex flex-wrap gap-2">
+          {id ? <Button variant="secondary" onClick={() => pick(null)}><X className="h-4 w-4" /> Another guest</Button> : null}
+          {canWalkIn ? <Button variant={id ? "secondary" : "primary"} onClick={() => router.push("/bookings/new?walkin=1")} title="Walk-in guest (W)"><UserPlus className="h-4 w-4" /> Walk-in guest</Button> : null}
+        </div>
       </header>
       {id ? <BillWorkspace id={id} /> : <Picker onPick={pick} />}
     </div>
@@ -82,7 +86,7 @@ function Picker({ onPick }: { onPick: (id: number) => void }) {
   }, [term, search.data, active.data, owed.data, today]);
   const loading = term.length >= 2 ? !search.data : !active.data;
   return (
-    <section className="max-w-3xl rounded-lg border border-line bg-surface" aria-label="Choose a booking">
+    <section className="rounded-lg border border-line bg-surface" aria-label="Choose a booking">
       <div className="border-b border-line p-3">
         <label htmlFor="bill-q" className="sr-only">Search guest, phone, room, booking ID or receipt</label>
         <div className="relative">
@@ -91,13 +95,13 @@ function Picker({ onPick }: { onPick: (id: number) => void }) {
         </div>
       </div>
       {loading ? <div className="space-y-2 p-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div> : list.length ? (
-        <ul className="max-h-[60dvh] divide-y divide-line overflow-y-auto">
+        <ul className="divide-y divide-line">
           {list.map((b) => {
             const owe = dueOf(b) - b.paid_paise;
             return (
               <li key={b.id}>
                 <button onClick={() => onPick(b.id)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-raised focus-visible:bg-raised">
-                  <span className="w-9 shrink-0 font-display text-[1.375rem] leading-none text-ink">{b.room_number}</span>
+                  <span className="w-9 shrink-0 text-[1.0625rem] font-semibold tabular leading-none text-ink">{b.room_number}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink">{b.guest_name}</span>
                     <span className="block truncate text-xs text-ink-3">{b.code} · {short(b.check_in)} → {short(b.check_out)}{b.guest_phone ? ` · ${b.guest_phone}` : ""}</span>

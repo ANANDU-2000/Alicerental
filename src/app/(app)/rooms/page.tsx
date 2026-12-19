@@ -13,7 +13,8 @@ import { formatDate, formatDateTime } from "@/lib/time";
 import type { RoomView } from "@/app/api/rooms/route";
 import type { Settings, RoomLayout } from "@/lib/settings";
 import { roomState, needsAction, ROOM_STATE, type RoomStateKey } from "@/lib/room-state";
-import { RoomMap, type MapRoom } from "@/components/room-map/RoomMap";
+import { type MapRoom } from "@/components/room-map/RoomMap";
+import { FloorPlan, floorName } from "@/components/room-map/FloorPlan";
 import { RoomPanel, RoomStateBadge } from "@/components/room-map/RoomPanel";
 import { effectiveLayout } from "@/components/room-map/geometry";
 import { roomAriaLabel } from "@/components/room-map/use-rooms";
@@ -21,7 +22,7 @@ import { roomAriaLabel } from "@/components/room-map/use-rooms";
 type Cleaning = RoomView["cleaning_status"];
 
 type View = "map" | "list";
-type FloorPick = "both" | "0" | "1";
+type FloorPick = string; // "both" or a floor number
 
 function useWide() {
   const [wide, setWide] = useState(true);
@@ -63,8 +64,9 @@ export default function RoomsPage() {
   }, [states]);
   const needYou = [...states.values()].filter(needsAction).length;
   const layout = useMemo(() => effectiveLayout(active, settings.data?.layout), [active, settings.data?.layout]);
-  const floors = floorPick === "both" ? (wide ? [1, 0] : [0]) : [Number(floorPick)];
-  const effectivePick: FloorPick = floorPick === "both" && !wide ? "0" : floorPick;
+  const allFloors = [...new Set(active.map((r) => r.floor))].sort((a, b) => b - a);
+  const floors = floorPick === "both" || !allFloors.includes(Number(floorPick)) ? allFloors : [Number(floorPick)];
+  const effectivePick: FloorPick = floors.length > 1 ? "both" : (String(floors[0] ?? 0) as FloorPick);
   const dimmed = useMemo(() => new Set(filter === "all" ? [] : active.filter((r) => states.get(r.id) !== filter).map((r) => r.id)), [filter, active, states]);
   const selectedRoom = active.find((r) => r.id === selected) ?? null;
 
@@ -76,7 +78,7 @@ export default function RoomsPage() {
       if (e.key === "Escape") setSelected(null);
       if (/^[1-9]$/.test(e.key)) {
         const r = active.find((x) => Number(x.number) === Number(e.key));
-        if (r) { setSelected(r.id); setView("map"); if (!wide) setFloorPick(String(r.floor) as FloorPick); }
+        if (r) { setSelected(r.id); setView("map"); }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -93,6 +95,11 @@ export default function RoomsPage() {
     const n = list.filter((r) => needsAction(states.get(r.id)!)).length;
     return `${f === 0 ? "Ground" : "First"} floor, ${list.length} room${list.length === 1 ? "" : "s"}${n ? `, ${n} need${n === 1 ? "s" : ""} you` : ""}`;
   }).join(" · ");
+  const floorSub = (f: number) => {
+    const list = active.filter((r) => r.floor === f);
+    const n = list.filter((r) => needsAction(states.get(r.id)!)).length;
+    return `${list.length} room${list.length === 1 ? "" : "s"}${n ? ` · ${n} need${n === 1 ? "s" : ""} you` : ""}`;
+  };
 
   return (
     <div className="animate-rise">
@@ -101,7 +108,7 @@ export default function RoomsPage() {
         subtitle={q.data ? `${active.length} rooms · ${needYou ? `${needYou} need${needYou === 1 ? "s" : ""} you today` : "nothing needs you right now"}` : "\u00a0"}
         actions={
           <>
-            <Segmented ariaLabel="View" value={view} onChange={setView} options={[{ value: "map", label: "Map" }, { value: "list", label: "List" }]} />
+            <Segmented ariaLabel="View" value={view} onChange={setView} options={[{ value: "map", label: "Floor plan" }, { value: "list", label: "List" }]} />
             {canLayout && view === "map" ? <Button variant="secondary" onClick={() => setLayoutOpen(true)}><LayoutGrid className="h-4 w-4" /> Edit layout</Button> : null}
             {canCreate ? <Button variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add room</Button> : null}
           </>
@@ -113,20 +120,20 @@ export default function RoomsPage() {
         <Skeleton className="h-[420px] rounded-lg" />
       ) : view === "map" ? (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <div className="-mx-4 flex min-w-0 basis-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:basis-0 sm:flex-1 sm:px-0 [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Show rooms">
               <Chip active={filter === "all"} onClick={() => setFilter("all")} label="All" count={active.length} />
               {(Object.keys(ROOM_STATE) as RoomStateKey[]).filter((k) => counts.get(k)).sort((x, y) => ROOM_STATE[x].order - ROOM_STATE[y].order).map((k) => (
                 <Chip key={k} active={filter === k} onClick={() => setFilter(filter === k ? "all" : k)} label={ROOM_STATE[k].short} count={counts.get(k)!} urgent={k === "needs_you"} />
               ))}
             </div>
-            <Segmented ariaLabel="Floor" value={effectivePick} onChange={setFloorPick} options={[...(wide ? [{ value: "both" as FloorPick, label: "Both" }] : []), { value: "0" as FloorPick, label: "Ground" }, { value: "1" as FloorPick, label: "First" }]} />
+            {allFloors.length > 1 ? <Segmented ariaLabel="Floor" value={effectivePick} onChange={setFloorPick} options={[{ value: "both" as FloorPick, label: "All floors" }, ...[...allFloors].reverse().map((f) => ({ value: String(f) as FloorPick, label: floorName(f).replace(" floor", "") }))]} /> : null}
           </div>
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="rounded-xl border border-line bg-surface p-3 sm:p-5">
-              <RoomMap rooms={mapRooms} layout={layout} floors={floors} selectedId={selected} onSelect={(id) => setSelected(id === selected && wide ? null : id)} dimmed={dimmed} compact={!wide} />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="rounded-lg border border-line bg-surface p-2.5 sm:p-4">
+              <FloorPlan rooms={mapRooms} layout={layout} floors={floors} selectedId={selected} onSelect={(id) => setSelected(id === selected && wide ? null : id)} dimmed={dimmed} compact={!wide} subtitle={floorSub} />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                <p className="text-meta text-ink-3">{floorLine}</p>
+                <p className="sr-only">{floorLine}</p>
                 {!settings.data?.layout.confirmed ? (
                   <p className="text-meta text-ink-3">Layout not confirmed yet: rooms sit in number order.{canLayout ? <> <button onClick={() => setLayoutOpen(true)} className="font-semibold text-brand-700 underline-offset-2 hover:underline">Edit layout</button></> : null}</p>
                 ) : null}
@@ -136,7 +143,7 @@ export default function RoomsPage() {
                   {active.filter((r) => floors.includes(r.floor)).sort((a, b) => ROOM_STATE[states.get(a.id)!].order - ROOM_STATE[states.get(b.id)!].order).map((r) => (
                     <li key={r.id}>
                       <button onClick={() => setSelected(r.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                        <span className="font-display w-9 text-[1.375rem] text-ink">{r.number}</span>
+                        <span className="w-9 text-[1.0625rem] font-semibold tabular text-ink">{r.number}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-body font-medium text-ink">{r.occupant ? r.occupant.guest_name : r.next_arrival ? `Next: ${r.next_arrival.guest_name}` : "No guest"}</span>
                           <span className="block text-xs text-ink-3">{r.occupant ? `Leaves ${r.occupant.check_out <= today ? "today" : formatDate(r.occupant.check_out, { day: "numeric", month: "short" })}` : r.next_arrival ? formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" }) : CLEAN_LABEL[r.cleaning_status]}</span>
@@ -149,9 +156,9 @@ export default function RoomsPage() {
               ) : null}
             </div>
             {wide ? (
-              <aside className="xl:sticky xl:top-24 xl:self-start">
+              <aside className="xl:sticky xl:top-[76px] xl:self-start">
                 {selectedRoom ? (
-                  <div key={selectedRoom.id} className="animate-fade-in rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-raise)]">
+                  <div key={selectedRoom.id} className="animate-side-in rounded-lg border border-line bg-surface p-5 shadow-[var(--shadow-raise)]">
                     <RoomPanel room={selectedRoom} state={states.get(selectedRoom.id)!} today={today} onClose={() => setSelected(null)} onEdit={canEdit ? () => setEditing(selectedRoom) : undefined} />
                   </div>
                 ) : (
@@ -171,12 +178,12 @@ export default function RoomsPage() {
           {settings.data && !settings.data.stay.floorsConfirmed ? (
             <Notice tone="warn">Room numbers, floors and prices are starting values. The owner can confirm them in Admin &amp; settings once they match the building.</Notice>
           ) : null}
-          {[0, 1].map((floor) => {
+          {[...allFloors].reverse().map((floor) => {
             const list = active.filter((r) => r.floor === floor);
             if (!list.length) return null;
             return (
               <section key={floor} aria-labelledby={`floor-${floor}`}>
-                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-overline uppercase tracking-[0.08em] text-ink-3">{floor === 0 ? "Ground floor" : "First floor"} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
+                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-overline uppercase tracking-[0.08em] text-ink-3">{floorName(floor)} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {list.map((r) => <RoomCard key={r.id} room={r} today={today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
                 </div>

@@ -50,8 +50,8 @@ const NAV_GROUPS: { label: string | null; hrefs: string[] }[] = [
   { label: "Management", hrefs: ["/staff", "/history"] },
   { label: "Settings", hrefs: ["/settings"] },
 ];
-/** Phone tab bar: Today, Bookings, a big New booking button, Money and More. Money opens whichever money page this person may see. */
-const TAB_HREFS = ["/", "/bookings"];
+/** Phone tab bar: Today, Rooms, a big New booking button, Bookings and More. Money pages are first under More. */
+const TAB_HREFS = ["/", "/rooms", "/bookings"];
 const MONEY_HREFS = ["/payments", "/expenses", "/reports"];
 
 function isAdmin(path: string) {
@@ -83,12 +83,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const blocked = pageBlockedFor(user, path);
   // Cleaning staff (no bookings) get Housekeeping as a tab; everyone else finds it under More.
   const tabHrefs = user && !can(user, "bookings", "view") ? [...TAB_HREFS, "/housekeeping"] : TAB_HREFS;
-  const tabs = NAV.filter((n) => tabHrefs.includes(n.href));
-  const money = NAV.find((n) => MONEY_HREFS.includes(n.href));
-  const moreItems = NAV.filter((n) => !tabHrefs.includes(n.href) && n !== money);
-  const moneyActive = MONEY_HREFS.some((h) => isActive(path, h));
-  // Expenses and Reports live under the Money tab when it is shown, so only one tab lights up.
-  const moreActive = isAdmin(path) || moreItems.some((n) => isActive(path, n.href) && !(money && MONEY_HREFS.includes(n.href)));
+  const tabOrder = (h: string) => tabHrefs.indexOf(h);
+  const tabs = NAV.filter((n) => tabHrefs.includes(n.href)).sort((a, b) => tabOrder(a.href) - tabOrder(b.href));
+  const leftTabs = tabs.slice(0, 2), rightTabs = tabs.slice(2);
+  // Money pages lead the More sheet: they are what reception opens most after the tabs.
+  const moreItems = NAV.filter((n) => !tabHrefs.includes(n.href)).sort((a, b) => Number(!MONEY_HREFS.includes(a.href) && a.href !== "/bill") - Number(!MONEY_HREFS.includes(b.href) && b.href !== "/bill"));
+  const moreActive = isAdmin(path) || moreItems.some((n) => isActive(path, n.href));
   const spring = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 520, damping: 40 };
   const today = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
@@ -103,19 +103,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           TEST COPY for practice. Nothing here is real or affects the real guest house.
         </div>
       ) : null}
-      <div className={cn("min-h-dvh print:pl-0", rail ? "lg:pl-16" : "lg:pl-[232px]")}>
+      <div className={cn("min-h-dvh print:pl-0", rail ? "lg:pl-16" : "lg:pl-[216px]")}>
         {/* Desktop sidebar: light, collapsible to an icon rail */}
-        <aside className={cn("no-print fixed bottom-0 left-0 z-30 hidden flex-col border-r border-line bg-raised lg:flex", rail ? "w-16" : "w-[232px]", demo ? "top-7" : "top-0")}>
-          <div className={cn("flex h-16 items-center", rail ? "justify-center" : "px-5")}>
+        <aside className={cn("no-print fixed bottom-0 left-0 z-30 hidden flex-col border-r border-line bg-raised lg:flex", rail ? "w-16" : "w-[216px]", demo ? "top-7" : "top-0")}>
+          <div className={cn("flex h-14 shrink-0 items-center", rail ? "justify-center" : "px-4")}>
             <Link href="/" aria-label="Alico Haven, today" className="flex items-center gap-2.5">
-              <Logo />
-              {rail ? null : <span className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">Alico Haven</span>}
+              <Logo small />
+              {rail ? null : <span className="text-[15px] font-semibold leading-none tracking-[-0.015em] text-ink">Alico Haven</span>}
             </Link>
           </div>
-          <nav className={cn("flex-1 space-y-6 overflow-y-auto pt-3", rail ? "px-2" : "px-3")} aria-label="Main">
+          <nav className={cn("flex-1 space-y-4 overflow-y-auto pt-1", rail ? "px-2" : "px-2.5")} aria-label="Main">
             {groups.map((g) => (
               <div key={g.label ?? "main"}>
-                {g.label && groups.length > 1 && !rail ? <p className="px-3 pb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{g.label}</p> : g.label && groups.length > 1 ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
+                {g.label && groups.length > 1 && !rail ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-3/90">{g.label}</p> : g.label && groups.length > 1 ? <div className="mx-3 mb-3 border-t border-line" aria-hidden /> : null}
                 <div className="space-y-0.5">
                   {g.items.map(({ href, label, icon: Icon }) => {
                     const active = isActive(path, href);
@@ -125,10 +125,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         href={href}
                         aria-current={active ? "page" : undefined}
                         title={rail ? label : undefined}
-                        className={cn("relative flex h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150", rail ? "justify-center" : "px-3", active ? "text-ink" : "text-ink-2 hover:bg-black/[0.04] hover:text-ink")}
+                        className={cn("relative flex h-8 items-center gap-2.5 rounded-sm text-meta font-medium transition-colors duration-150", rail ? "justify-center" : "px-2.5", active ? "text-ink" : "text-ink-2 hover:bg-black/[0.04] hover:text-ink")}
                       >
-                        {active ? <motion.span layoutId="side-active" transition={spring} className="absolute inset-0 rounded-md bg-black/[0.07]" aria-hidden /> : null}
-                        <Icon className={cn("relative h-[19px] w-[19px]", active ? "text-brand-600" : "text-ink-3")} />
+                        {active ? <motion.span layoutId="side-active" transition={spring} className="absolute inset-0 rounded-sm bg-brand-600/[0.08] shadow-[inset_2px_0_0_var(--color-brand-600)]" aria-hidden /> : null}
+                        <Icon className={cn("relative h-[17px] w-[17px]", active ? "text-brand-600" : "text-ink-3")} />
                         {rail ? <span className="sr-only">{label}</span> : <span className="relative">{label}</span>}
                       </Link>
                     );
@@ -137,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </nav>
-          <div className={cn("space-y-1 border-t border-line py-3", rail ? "px-2" : "px-3")}>
+          <div className={cn("space-y-0.5 border-t border-line py-2", rail ? "px-2" : "px-2.5")}>
             {rail ? null : <SyncStatus />}
             {rail ? null : <InstallButton className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-sand-100 hover:text-ink" />}
             {user && !can(user, "settings", "edit") ? (
@@ -150,38 +150,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <IAccount className="h-[19px] w-[19px] text-ink-3" />{rail ? <span className="sr-only">My account</span> : "My account"}
               </Link>
             ) : null}
-            {user ? (
-              <div className={cn("flex items-center gap-3 rounded-md py-2", rail ? "justify-center" : "px-3")} title={rail ? `${user.name} · ${user.staff_id}` : undefined}>
-                <Avatar name={user.name} />
-                {rail ? null : (
-                  <div className="min-w-0 leading-tight">
-                    <p className="truncate text-meta font-semibold text-ink">{user.name}</p>
-                    <p className="truncate text-xs text-ink-3">{user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p>
-                  </div>
-                )}
-              </div>
-            ) : <div className="h-12" />}
-            <button onClick={toggleRail} className={cn("flex h-9 w-full items-center gap-3 rounded-md text-sm font-medium text-ink-3 transition-colors hover:bg-sand-100 hover:text-ink", rail ? "justify-center" : "px-3")} aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!rail}>
-              {rail ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <><PanelLeftClose className="h-[18px] w-[18px]" /> Collapse</>}
-            </button>
+            <div className={cn("flex items-center gap-2.5 py-1.5", rail ? "flex-col" : "px-1.5")}>
+              {user ? (
+                <div className={cn("flex min-w-0 flex-1 items-center gap-2.5", rail && "justify-center")} title={rail ? `${user.name} · ${user.staff_id}` : undefined}>
+                  <Avatar name={user.name} />
+                  {rail ? null : (
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-meta font-semibold text-ink">{user.name}</p>
+                      <p className="truncate text-xs text-ink-3">{user.staff_id} · {user.role === "owner" ? "Owner" : "Staff"}</p>
+                    </div>
+                  )}
+                </div>
+              ) : <div className="h-8 flex-1" />}
+              <button onClick={toggleRail} title={rail ? "Expand sidebar" : "Collapse sidebar"} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-ink-3 transition-colors hover:bg-black/[0.05] hover:text-ink" aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!rail}>
+                {rail ? <PanelLeftOpen className="h-[17px] w-[17px]" /> : <PanelLeftClose className="h-[17px] w-[17px]" />}
+              </button>
+            </div>
           </div>
         </aside>
 
         {/* Desktop top bar */}
-        <header className={cn("no-print sticky z-20 hidden h-14 items-center justify-between border-b border-line bg-canvas/90 px-10 backdrop-blur-md lg:flex", demo ? "top-7" : "top-0")}>
-          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-9 w-80 items-center gap-2.5 rounded-[10px] bg-black/[0.045] px-3 text-meta text-ink-3 transition-colors hover:bg-black/[0.07]" aria-keyshortcuts="Control+K">
+        <header className={cn("no-print sticky z-20 hidden h-[52px] items-center justify-between border-b border-line bg-surface/90 px-6 backdrop-blur-md lg:flex xl:px-8", demo ? "top-7" : "top-0")}>
+          <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))} className="flex h-[34px] w-72 items-center gap-2.5 rounded-md border border-line bg-canvas px-3 text-meta text-ink-3 transition-colors hover:border-line-2 hover:bg-surface" aria-keyshortcuts="Control+K">
             <ISearch className="h-4 w-4" /> Search guest, room or phone <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
           </button>
           <div className="flex items-center gap-2.5">
             <span className="mr-1 text-meta text-ink-3">{today}</span>
             {user ? <SoundToggle /> : null}
             {canBill && path !== "/bill" ? (
-              <Link href="/bill" title="Quick bill (B)" className="press inline-flex h-9 items-center gap-2 rounded-[10px] border border-line-2 bg-surface px-3.5 text-button text-ink transition-colors hover:bg-raised">
+              <Link href="/bill" title="Quick bill (B)" className="press inline-flex h-[34px] items-center gap-2 rounded-md border border-line-2 bg-surface px-3 text-button text-ink transition-colors hover:bg-raised">
                 <IBill className="h-4 w-4 text-ink-3" /> Quick bill
               </Link>
             ) : null}
             {canBook ? (
-              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} title="New booking (N)" className="press inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-600 px-4 text-button text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-brand-700">
+              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} title="New booking (N)" className="press inline-flex h-[34px] items-center gap-1.5 rounded-md bg-brand-600 px-3.5 text-button text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-brand-700">
                 <IPlus className="h-4 w-4" strokeWidth={2.25} /> New booking <Kbd className="ml-1 h-5 min-w-5 border-white/25 bg-white/10 text-white/80">N</Kbd>
               </button>
             ) : null}
@@ -189,10 +191,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Phone top bar */}
-        <header className={cn("no-print sticky z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden", demo ? "top-7" : "top-0")}>
+        <header className={cn("no-print sticky z-30 flex h-[52px] items-center justify-between border-b border-line bg-surface/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden", demo ? "top-7" : "top-0")}>
           <Link href="/" className="flex items-center gap-2.5">
             <Logo small />
-            <span className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">Alico Haven</span>
+            <span className="text-[16px] font-semibold leading-none tracking-[-0.015em] text-ink">Alico Haven</span>
           </Link>
           <div className="flex items-center gap-1">
             <SyncStatus compact />
@@ -201,7 +203,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1600px] px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pt-8 lg:pb-14">
+        <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1480px] px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-6 lg:pb-12">
           {blocked ? (
             <div className="mx-auto mt-8 max-w-md space-y-3">
               <Notice tone="warn">You don&apos;t have access to {blocked}. Ask the owner if you need it.</Notice>
@@ -212,20 +214,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Phone tab bar: Today, Bookings, New booking, Money, More */}
         <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-surface/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 lg:hidden">
-          <div className="mx-auto grid min-h-16 max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length + (canBook ? 1 : 0) + (money ? 1 : 0) + (user ? 1 : 0), 1)}, minmax(0, 1fr))` }}>
-            {tabs.map(({ href, short, icon: Icon }) => {
-              const active = isActive(path, href);
-              return <TabLink key={href} href={href} label={short} active={active} spring={spring}><Icon className="relative h-[22px] w-[22px]" /></TabLink>;
-            })}
+          <div className="mx-auto grid min-h-[60px] max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length + (canBook ? 1 : 0) + (user ? 1 : 0), 1)}, minmax(0, 1fr))` }}>
+            {leftTabs.map(({ href, short, icon: Icon }) => (
+              <TabLink key={href} href={href} label={short} active={isActive(path, href)} spring={spring}><Icon className="relative h-[22px] w-[22px]" /></TabLink>
+            ))}
             {canBook ? (
-              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} className="group relative flex h-16 flex-col items-center justify-end gap-0.5 pb-2 text-[10.5px] font-semibold text-brand-700">
-                <span className="press absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_6px_16px_-4px_rgba(30,122,76,0.55)] group-active:scale-95"><IPlus className="h-6 w-6" strokeWidth={2.25} /></span>
-                New booking
+              <button onClick={() => window.dispatchEvent(new CustomEvent("ah:new-booking"))} aria-label="New booking" className="group relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-brand-700">
+                <span className="press flex h-9 w-12 items-center justify-center rounded-md bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgba(31,86,68,0.55)] group-active:scale-95"><IPlus className="h-5 w-5" strokeWidth={2.25} /></span>
+                Book
               </button>
             ) : null}
-            {money ? <TabLink href={money.href} label="Money" active={moneyActive} spring={spring}><IPayments className="relative h-[22px] w-[22px]" /></TabLink> : null}
+            {rightTabs.map(({ href, short, icon: Icon }) => (
+              <TabLink key={href} href={href} label={short} active={isActive(path, href)} spring={spring}><Icon className="relative h-[22px] w-[22px]" /></TabLink>
+            ))}
             {user ? (
-              <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex h-16 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", moreActive ? "text-brand-600" : "text-ink-3")}>
+              <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", moreActive ? "text-brand-600" : "text-ink-3")}>
                 <IMore className="h-[22px] w-[22px]" />
                 More
               </button>
@@ -261,7 +264,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function TabLink({ href, label, active, children }: { href: string; label: string; active: boolean; spring: object; children: React.ReactNode }) {
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={cn("press relative flex h-16 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", active ? "text-brand-600" : "text-ink-3 hover:text-ink-2")}>
+    <Link href={href} aria-current={active ? "page" : undefined} className={cn("press relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors", active ? "text-brand-600" : "text-ink-3 hover:text-ink-2")}>
       {children}
       {label}
     </Link>

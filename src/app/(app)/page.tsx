@@ -76,17 +76,26 @@ export default function TodayPage() {
   const toClean = map.rooms.filter((r) => CLEANING.includes(map.states.get(r.id)!) && !r.occupant);
   const loading = !d || !map.q.data;
   const pendingTotal = d?.money?.pendingVerify.reduce((s, p) => s + p.amount_paise, 0) ?? 0;
+  type Glance = { n: string | null; l: string; tone?: string; href?: string };
+  const glance: Glance[] = [
+    { n: loading ? null : String(freeTonight), l: "Free tonight", tone: freeTonight ? "text-ok-700" : undefined },
+    { n: loading ? null : String(inHouse), l: "In house" },
+    { n: loading ? null : String(d?.arrivals.length ?? 0), l: "Arriving" },
+    { n: loading ? null : String(d?.departures.length ?? 0), l: "Leaving" },
+    ...(d?.money && d.pending ? [{ n: formatINR(d.pending.total), l: "Due from guests", tone: d.pending.total ? "text-bad-700" : undefined, href: "/payments" }] : []),
+    ...(d?.money ? [{ n: formatINR(d.money.net), l: "Collected today", href: "/payments" }] : []),
+  ];
 
   return (
-    <div className="animate-rise space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <div>
-          <h1 className="font-display text-[2rem] leading-9 text-ink">Today</h1>
+    <div className="animate-rise space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 className="font-display text-page text-ink lg:text-page-lg">Today</h1>
           <p className="text-meta text-ink-3">{today ? formatDate(today, { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}</p>
         </div>
-        <nav className="flex gap-1 text-meta font-semibold" aria-label="Other views">
-          <Link href="/bookings?view=calendar" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Calendar</Link>
-          <Link href="/rooms" className="rounded-md px-2.5 py-1.5 text-brand-700 hover:bg-brand-50">Floor map</Link>
+        <nav className="flex gap-2" aria-label="Other views">
+          <Link href="/bookings?view=calendar" className="press inline-flex h-8 items-center rounded-md border border-line-2 bg-surface px-3 text-meta font-semibold text-ink-2 hover:bg-raised hover:text-ink">Calendar</Link>
+          <Link href="/rooms" className="press inline-flex h-8 items-center rounded-md border border-line-2 bg-surface px-3 text-meta font-semibold text-ink-2 hover:bg-raised hover:text-ink">Floor plan</Link>
         </nav>
       </header>
       <CachedNote show={q.fromCache} at={q.cachedAt} updating={q.updating} />
@@ -94,39 +103,27 @@ export default function TodayPage() {
 
       {map.q.data && map.rooms.length === 0 ? <FirstRun /> : null}
 
-      {/* The four numbers reception asks first, and the money in one corner */}
-      <section aria-label="At a glance" className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line pb-5">
-        <dl className="grid w-full grid-cols-4 sm:flex sm:w-auto sm:gap-0 sm:divide-x sm:divide-line">
-          {[
-            { n: freeTonight, l: "Free tonight", ok: true },
-            { n: inHouse, l: "In house" },
-            { n: d?.arrivals.length ?? 0, l: "Arriving" },
-            { n: d?.departures.length ?? 0, l: "Leaving" },
-          ].map((s) => (
-            <div key={s.l} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 sm:px-6 sm:first:pl-0">
-              <dt className="order-2 text-meta font-medium text-ink-3 sm:text-body">{s.l}</dt>
-              <dd className={cn("order-1 text-[1.75rem] font-semibold leading-8 tracking-[-0.02em] tabular sm:text-[2rem]", s.ok && s.n ? "text-ok-700" : "text-ink")}>{loading ? <Skeleton className="h-8 w-8" /> : s.n}</dd>
-            </div>
-          ))}
+      {/* The four numbers reception asks first, then the money, in one strip */}
+      <section aria-label="At a glance" className="overflow-hidden rounded-lg border border-line bg-surface">
+        <dl className={cn("grid", glance.length > 4 ? "grid-cols-3" : "grid-cols-2", ({ 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" } as Record<number, string>)[glance.length])}>
+          {glance.map((s, i) => {
+            const body = (
+              <>
+                <dt className="truncate text-xs font-medium text-ink-3">{s.l}</dt>
+                <dd className={cn("mt-0.5 truncate text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] tabular", s.tone ?? "text-ink")}>{s.n === null ? <Skeleton className="h-7 w-8" /> : s.n}</dd>
+              </>
+            );
+            const per = glance.length > 4 ? 3 : 2;
+            const edge = cn("min-w-0 border-line", i % per ? "border-l" : "", i >= per ? "border-t sm:border-t-0" : "", i && !(i % per) ? "sm:border-l" : "");
+            return s.href
+              ? <div key={s.l} className={edge}><Link href={s.href} className="block px-4 py-2.5 transition-colors hover:bg-raised">{body}</Link></div>
+              : <div key={s.l} className={cn(edge, "px-4 py-2.5")}>{body}</div>;
+          })}
         </dl>
-        {d?.money ? (
-          <div className="flex gap-7 sm:text-right">
-            {d.pending ? (
-              <Link href="/payments" className="group">
-                <p className="text-meta text-ink-3">Due from guests</p>
-                <p className={cn("tabular text-xl font-semibold", d.pending.total ? "text-bad-700" : "text-ink")}>{formatINR(d.pending.total)}</p>
-              </Link>
-            ) : null}
-            <Link href="/payments" className="group">
-              <p className="text-meta text-ink-3">Collected today</p>
-              <p className="tabular text-xl font-semibold text-ink">{formatINR(d.money.net)}</p>
-            </Link>
-          </div>
-        ) : null}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
           <RoomBoard rooms={map.rooms} states={map.states} today={today} stays={stayByRoom} loading={loading} showMoney={canSeeMoney} onOpen={sheets.openRoom} />
           {today ? <NextNights today={today} total={map.rooms.filter((r) => r.status === "active").length} /> : null}
           {canSeeMoney ? <PaymentsToday q={pays} pendingTotal={pendingTotal} /> : null}
@@ -139,27 +136,29 @@ export default function TodayPage() {
 
 /* ---------- Room board ---------- */
 
+const floorName = (f: number) => (f === 0 ? "Ground floor" : f === 1 ? "First floor" : f === 2 ? "Second floor" : `Floor ${f}`);
+
 function RoomBoard({ rooms, states, today, stays, loading, showMoney, onOpen }: { rooms: RoomView[]; states: Map<number, RoomStateKey>; today: string; stays: Map<number, BookingListItem>; loading: boolean; showMoney: boolean; onOpen: (id: number) => void }) {
-  const floors = [...new Set(rooms.map((r) => r.floor))].sort();
+  const floors = [...new Set(rooms.map((r) => r.floor))].sort((a, b) => a - b);
   return (
-    <section aria-label="Rooms">
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <h2 className="text-section text-ink">Rooms</h2>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Colours">
-          {LEGEND.map((l) => <li key={l.key} className="flex items-center gap-1.5 text-meta text-ink-3"><span className={cn("h-2 w-2 rounded-full", ROOM_TONE[l.key].dot)} aria-hidden />{l.word}</li>)}
+    <section aria-label="Rooms" className="rounded-lg border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-line px-4 py-2.5">
+        <h2 className="text-card text-ink">Rooms</h2>
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1" aria-label="Colours">
+          {LEGEND.map((l) => <li key={l.key} className="flex items-center gap-1.5 text-xs text-ink-3"><span className={cn("h-2 w-2 rounded-full", ROOM_TONE[l.key].dot)} aria-hidden />{l.word}</li>)}
         </ul>
       </div>
       {loading ? (
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-[16px]" />)}</div>
+        <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-[72px] rounded-md" />)}</div>
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className="divide-y divide-line">
           {floors.map((f) => {
             const list = rooms.filter((r) => r.floor === f);
             return (
-              <div key={f} className="min-w-0">
-                <p className="mb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{f === 0 ? "Ground floor" : f === 1 ? "First floor" : `Floor ${f}`}</p>
-                <ul className="grid grid-cols-3 gap-2 sm:gap-2.5 md:grid-cols-4">
-                  {list.map((r) => <li key={r.id}><RoomTile r={r} k={states.get(r.id)!} today={today} stay={stays.get(r.id)} showMoney={showMoney} onOpen={onOpen} /></li>)}
+              <div key={f} className="min-w-0 px-3 pt-2.5 pb-3">
+                <p className="mb-2 px-1 text-xs font-semibold text-ink-2">{floorName(f)} <span className="font-normal text-ink-3">· {list.length} room{list.length === 1 ? "" : "s"}</span></p>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  {list.map((r) => <li key={r.id} className="min-w-0"><RoomTile r={r} k={states.get(r.id)!} today={today} stay={stays.get(r.id)} showMoney={showMoney} onOpen={onOpen} /></li>)}
                 </ul>
               </div>
             );
@@ -181,20 +180,20 @@ function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: Ro
       : occ.arrival_time ? `Arrives ${hm12(occ.arrival_time)}` : "Arrives today"
     : k === "out_of_service" ? (r.maintenance_note || "Out of service")
     : k === "needs_cleaning" ? "Needs cleaning" : k === "cleaning" ? "Cleaning now" : k === "inspection" ? "To check"
-    : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean · ready";
+    : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean, ready";
   return (
     <button onClick={() => onOpen(r.id)}
-      className={cn("press group flex h-full min-h-[108px] w-full flex-col rounded-[16px] p-2.5 sm:min-h-[124px] sm:p-3.5 text-left transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]", tone.tile)}>
-      <span className="flex items-baseline justify-between gap-2">
-        <span className={cn("text-[1.375rem] font-semibold leading-7 tracking-[-0.03em] tabular sm:text-[1.625rem]", tone.text)}><span className="sr-only">Room </span>{r.number}</span>
-        <span className={cn("truncate whitespace-nowrap rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-[11px]", tone.text)}>{tone.word}</span>
-      </span>
-      <span className="mt-auto pt-2 sm:pt-3">
-        <span className="block truncate text-meta font-semibold text-ink sm:text-body">{name}</span>
-        <span className="block truncate text-xs text-ink-2">{line}</span>
-        <span className="mt-1.5 flex items-center justify-between text-xs">
-          {due ? <span className="tabular font-semibold text-bad-700">{formatINR(due)}<span className="sr-only"> due</span></span> : <span aria-hidden />}
-          {occ ? <span className={cn("whitespace-nowrap text-[11px] font-semibold", tone.text)}>{occ.ac ? "AC" : "Non-AC"}</span> : null}
+      className="press group relative flex h-full min-h-[72px] w-full overflow-hidden rounded-md border border-line bg-surface text-left transition-[border-color,box-shadow] duration-150 hover:border-line-2 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]">
+      <span className={cn("w-1 shrink-0", tone.dot)} aria-hidden />
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-[1.0625rem] font-semibold leading-6 tracking-[-0.01em] text-ink tabular"><span className="sr-only">Room </span>{r.number}</span>
+          <span className={cn("truncate text-[11px] font-semibold", tone.text)}>{tone.word}</span>
+        </span>
+        <span className="truncate text-meta font-semibold text-ink">{name}</span>
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-xs text-ink-3">{line}</span>
+          {due ? <span className="shrink-0 text-xs font-semibold text-bad-700 tabular">{formatINR(due)}<span className="sr-only"> due</span></span> : occ ? <span className="shrink-0 text-[11px] font-medium text-ink-3">{occ.ac ? "AC" : "Non-AC"}</span> : null}
         </span>
       </span>
     </button>
@@ -209,9 +208,9 @@ function NextNights({ today, total }: { today: string; total: number }) {
   const sheets = useSheets();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   return (
-    <section aria-label="Free rooms, next 7 nights">
+    <section aria-label="Free rooms, next 7 nights" className="rounded-lg border border-line bg-surface px-4 py-3">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-meta font-semibold text-ink">Free rooms, next 7 nights</h2>
+        <h2 className="text-card text-ink">Free rooms, next 7 nights</h2>
         <Link href="/bookings?view=calendar" className="inline-flex items-center text-meta font-semibold text-brand-700 hover:underline">Calendar<IChevron className="h-4 w-4" /></Link>
       </div>
       {!q.data ? <Skeleton className="h-14" /> : (
@@ -221,7 +220,7 @@ function NextNights({ today, total }: { today: string; total: number }) {
             const free = Math.max(0, total - taken);
             return (
               <li key={day}>
-                <button onClick={() => sheets.openBooking({ from: day })} disabled={!free} className={cn("press flex w-full flex-col items-center rounded-[12px] py-2 transition-colors disabled:cursor-default", free ? "bg-sunken hover:bg-line" : "bg-bad-50")}>
+                <button onClick={() => sheets.openBooking({ from: day })} disabled={!free} className={cn("press flex w-full flex-col items-center rounded-md border py-1.5 transition-colors disabled:cursor-default", free ? "border-line bg-canvas hover:border-line-2 hover:bg-surface" : "border-bad-200 bg-bad-50")}>
                   <span className="text-[11px] text-ink-3">{formatDate(day, { weekday: "short" })} {formatDate(day, { day: "numeric" })}</span>
                   <span className={cn("tabular text-body font-semibold", free ? "text-ink" : "text-bad-700")}>{free}<span className="sr-only"> of {total} rooms free</span></span>
                 </button>
@@ -239,9 +238,9 @@ function NextNights({ today, total }: { today: string; total: number }) {
 function PaymentsToday({ q, pendingTotal }: { q: ReturnType<typeof useApi<Payments>>; pendingTotal: number }) {
   const list = (q.data?.payments ?? []).filter((p) => !p.voided).slice(0, 5);
   return (
-    <section aria-label="Payments today">
+    <section aria-label="Payments today" className="rounded-lg border border-line bg-surface px-4 pt-3 pb-2">
       <div className="mb-1 flex items-center justify-between">
-        <h2 className="text-meta font-semibold text-ink">Payments today</h2>
+        <h2 className="text-card text-ink">Payments today</h2>
         <Link href="/payments" className="inline-flex items-center text-meta font-semibold text-brand-700 hover:underline">All payments<IChevron className="h-4 w-4" /></Link>
       </div>
       {!q.data ? <Skeleton className="h-24" /> : list.length === 0 ? <p className="border-t border-line py-3 text-meta text-ink-3">No payments yet today.</p> : (
@@ -296,17 +295,17 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
   const empty = d && !d.arrivals.length && !d.departures.length && !toClean.length;
 
   return (
-    <aside aria-label="Today's moves" className="order-first h-fit rounded-[20px] border border-line bg-surface p-4 sm:p-5 lg:order-none lg:sticky lg:top-24">
-      <h2 className="text-section text-ink">Today&apos;s moves</h2>
+    <aside aria-label="Today's moves" className="order-first h-fit rounded-lg border border-line bg-surface p-4 lg:order-none lg:sticky lg:top-[76px]">
+      <h2 className="text-card text-ink">Today&apos;s moves</h2>
       {loading ? <div className="mt-4 space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : empty ? (
         <p className="mt-3 text-meta text-ink-3">Nothing to do right now.{arrived ? ` ${arrived} checked in today.` : ""}</p>
       ) : (
-        <div className="mt-2 space-y-5">
+        <div className="mt-2 space-y-4">
           <Group id="arrivals" title="Arriving" count={d!.arrivals.length} icon={<ICheckIn className="h-4 w-4" />}>
             {d!.arrivals.map((b) => (
               <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.arrival_time ? ` · ${hm12(b.arrival_time)}` : ""}`}
                 warn={states.get(b.room_id) === "needs_you" ? "Room not clean yet" : null}
-                action={canCheck ? <button onClick={() => sheets.openCheckIn(b.id)} className="press h-9 rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Check in</button> : null} />
+                action={canCheck ? <button onClick={() => sheets.openCheckIn(b.id)} className="press h-8 rounded-md bg-brand-600 px-3 text-meta font-semibold text-white">Check in</button> : null} />
             ))}
           </Group>
           <Group id="departures" title="Leaving" count={d!.departures.length} icon={<ICheckOut className="h-4 w-4" />}>
@@ -314,15 +313,15 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
               <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.check_out_time ? ` · by ${hm12(b.check_out_time)}` : ""}`}
                 warn={canSeeMoney && owing(b) ? `${formatINR(owing(b))} to settle` : b.check_out < d!.today ? `Was due ${formatDate(b.check_out, { day: "numeric", month: "short" })}` : null}
                 action={<span className="flex items-center gap-1.5">
-                  {canSeeMoney && owing(b) && remind(b) ? <a href={remind(b)!} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guest_name} a payment reminder on WhatsApp`} title="Payment reminder on WhatsApp" className="press flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#e8f8ee] text-[#128c4a]"><WhatsAppIcon /></a> : null}
-                  <Link href={`/bookings/${b.id}?action=checkout`} className="press inline-flex h-9 items-center rounded-[10px] bg-brand-600 px-3.5 text-meta font-semibold text-white">Check out</Link>
+                  {canSeeMoney && owing(b) && remind(b) ? <a href={remind(b)!} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guest_name} a payment reminder on WhatsApp`} title="Payment reminder on WhatsApp" className="press flex h-8 w-8 items-center justify-center rounded-md bg-[#e8f8ee] text-[#128c4a]"><WhatsAppIcon /></a> : null}
+                  <Link href={`/bookings/${b.id}?action=checkout`} className="press inline-flex h-8 items-center rounded-md bg-brand-600 px-3 text-meta font-semibold text-white">Check out</Link>
                 </span>} />
             ))}
           </Group>
           <Group title="To clean" count={toClean.length} icon={<IClean className="h-4 w-4" />}>
             {toClean.map((r) => (
               <MoveRow key={r.id} name={`Room ${r.number}`} sub={r.cleaning_status === "in_progress" ? "Cleaning now" : r.cleaning_status === "inspection" ? "Waiting for a check" : "Needs cleaning"}
-                action={canClean ? <button onClick={() => markClean(r)} disabled={!online || busy === r.id} className="press h-9 rounded-[10px] border border-line-2 bg-surface px-3.5 text-meta font-semibold text-ink hover:bg-raised disabled:opacity-50">{busy === r.id ? "Saving…" : "Mark clean"}</button> : null} />
+                action={canClean ? <button onClick={() => markClean(r)} disabled={!online || busy === r.id} className="press h-8 rounded-md border border-line-2 bg-surface px-3 text-meta font-semibold text-ink hover:bg-raised disabled:opacity-50">{busy === r.id ? "Saving…" : "Mark clean"}</button> : null} />
             ))}
           </Group>
           {arrived ? <p className="text-xs text-ink-3">{arrived} guest{arrived === 1 ? "" : "s"} checked in today.</p> : null}

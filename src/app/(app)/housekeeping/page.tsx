@@ -67,7 +67,7 @@ export default function HousekeepingPage() {
     <div className="animate-rise space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <div>
-          <h1 className="font-display text-[2rem] leading-9 tracking-[-0.01em] text-ink">Housekeeping</h1>
+          <h1 className="font-display text-page lg:text-page-lg text-ink">Housekeeping</h1>
           <p className="text-meta text-ink-3">{today ? formatDate(today, { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}</p>
         </div>
         {q.data ? <p className="text-meta text-ink-2"><span className="tabular font-semibold text-ink">{grouped.get("ready")!.length}</span> of {q.data.rooms.filter((r) => !r.archived).length} rooms ready</p> : null}

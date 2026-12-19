@@ -74,7 +74,7 @@ export default function OwnerPage() {
     <div className="animate-rise space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <div>
-          <h1 className="font-display text-[2rem] leading-9 text-ink">Overview</h1>
+          <h1 className="font-display text-page lg:text-page-lg text-ink">Overview</h1>
           <p className="text-meta text-ink-3">{d ? formatDate(d.today, { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}</p>
         </div>
         <nav className="flex gap-1 text-meta font-semibold" aria-label="Reports">

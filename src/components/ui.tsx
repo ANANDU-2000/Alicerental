@@ -153,7 +153,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardHeader({ title, action, subtitle, icon }: { title: React.ReactNode; action?: React.ReactNode; subtitle?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-5">
+    <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
         {icon ? <span className="mt-[3px] flex shrink-0 text-ink-3 [&_svg]:h-4 [&_svg]:w-4" aria-hidden>{icon}</span> : null}
         <div className="min-w-0">
@@ -251,10 +251,10 @@ export function Notice({ tone = "info", children, className }: { tone?: Tone; ch
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <h1 className="font-display text-page text-ink sm:text-page-lg">{title}</h1>
-        {subtitle ? <p className="mt-1.5 text-sm text-ink-3">{subtitle}</p> : null}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <h1 className="font-display text-page text-ink lg:text-page-lg">{title}</h1>
+        {subtitle ? <p className="mt-0.5 text-meta text-ink-3">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
