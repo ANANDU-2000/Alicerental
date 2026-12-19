@@ -67,7 +67,7 @@ Web app unit tests (vitest): 41 passed, including the offline queue (payments, c
 
 | Platform | State |
 |---|---|
-| Android APK | Built on GitHub (Trusted Web Activity: the same web app full screen in Chrome). Installed and launched on an Android 14 emulator; it hands over to Chrome. Signed with a temporary test key until you add a permanent one, so each new test build needs an uninstall first. Not tested on a real phone. |
+| Android APK | Built on GitHub (Trusted Web Activity: the same web app full screen in Chrome). On an Android 14 emulator it installs, opens the live site in Chrome, and installs again over itself. Signed with a temporary test key until you add a permanent one, so each new test build needs an uninstall first. Not tested on a real phone. |
 | Mobile PWA (Android, iPhone) | Existing web app, installable. Now checks for a new version whenever it is reopened. Not tested on a real iPhone here. |
 | Mac | PWA recommended (free). A native Mac app from the same Tauri code needs an Apple Developer account (US$99/year) for signing and notarisation. |
 | iPhone native app | Not built: needs an Apple Developer account and a Mac. The PWA covers it. |
