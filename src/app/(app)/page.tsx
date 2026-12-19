@@ -335,7 +335,7 @@ function Group({ id, title, count, icon, children }: { id?: string; title: strin
   if (!count) return null;
   return (
     <section id={id} aria-label={title}>
-      <h3 className="mb-1 flex items-center gap-1.5 text-overline uppercase tracking-[0.08em] text-ink-3">{icon}{title} · {count}</h3>
+      <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-3">{icon}{title} · {count}</h3>
       <ul className="divide-y divide-line">{children}</ul>
     </section>
   );

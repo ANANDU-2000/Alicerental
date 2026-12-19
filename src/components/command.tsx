@@ -188,7 +188,7 @@ function Palette({ user, open, onOpenChange, onHelp }: { user: SessionUser; open
               const Icon = i.icon;
               return (
                 <li key={i.id} role="presentation">
-                  {header ? <p className="px-3 pt-3 pb-1 text-overline uppercase tracking-[0.08em] text-ink-3">{header}</p> : null}
+                  {header ? <p className="px-3 pt-3 pb-1 text-xs font-semibold text-ink-3">{header}</p> : null}
                   <button
                     id={`cmd-${i.id}`}
                     data-i={n}

@@ -295,7 +295,7 @@ function MoneyByMethod({ label, net, note, parts }: { label: string; net: number
     <section aria-label="Totals" className="rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(36,41,35,0.04)] sm:p-5">
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:items-end">
         <div className="min-w-0">
-          <p className="text-overline uppercase tracking-[0.08em] text-ink-3">{label}</p>
+          <p className="text-xs font-semibold text-ink-3">{label}</p>
           <p className="tabular mt-1 text-[2rem] font-semibold leading-10 tracking-[-0.02em] text-ink">{formatINR(net)}</p>
           <p className="text-xs text-ink-3">{note}</p>
         </div>

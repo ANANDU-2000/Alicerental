@@ -233,12 +233,12 @@ export function BookingForm({
 
   return (
     <>
-      <form onSubmit={submit} noValidate className="grid gap-5 pb-16 lg:grid-cols-[1fr_340px] lg:items-start lg:pb-0">
-        <div className="space-y-5">
+      <form onSubmit={submit} noValidate className="grid gap-4 pb-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:pb-0">
+        <div className="space-y-4">
           {serverError ? <ErrorNote>{serverError}</ErrorNote> : null}
 
-          <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">1</span><span className="text-card text-ink">Dates</span></h2>
+          <Card className="p-4">
+            <h2 className="mb-3 flex items-center gap-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink-2">1</span><span className="text-card text-ink">Dates</span></h2>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Check-in" htmlFor="f-checkIn" required error={errors.checkIn}>
                 <Input id="f-checkIn" type="date" value={v.checkIn} disabled={lockCheckIn} onChange={(e) => setCheckIn(e.target.value)} aria-invalid={!!errors.checkIn} />
@@ -255,9 +255,9 @@ export function BookingForm({
             ) : null}
           </Card>
 
-          <Card className="p-4 sm:p-5" id="f-roomId">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">2</span><span className="text-card text-ink">Room</span></h2>
+          <Card className="p-4" id="f-roomId">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink-2">2</span><span className="text-card text-ink">Room</span></h2>
               {avail.loading && rooms ? <Spinner className="h-4 w-4" /> : null}
             </div>
             <Field label="AC or Non-AC" className="mb-4">
@@ -313,10 +313,10 @@ export function BookingForm({
             {errors.roomId ? <p className="mt-3 text-sm text-bad-700" role="alert">{errors.roomId}</p> : null}
           </Card>
 
-          <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">3</span><span className="text-card text-ink">Guest</span></h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Guest name" htmlFor="f-guestName" required error={errors.guestName} className="sm:col-span-2">
+          <Card className="p-4">
+            <h2 className="mb-3 flex items-center gap-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink-2">3</span><span className="text-card text-ink">Guest</span></h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.9fr)]">
+              <Field label="Guest name" htmlFor="f-guestName" required error={errors.guestName} className="sm:col-span-2 xl:col-span-1">
                 <Input id="f-guestName" autoComplete="off" value={v.guestName} onChange={(e) => set("guestName", e.target.value)} maxLength={100} aria-invalid={!!errors.guestName} />
               </Field>
               <Field label="Phone" htmlFor="f-guestPhone" error={errors.guestPhone} hint="Used for WhatsApp messages">
@@ -326,7 +326,7 @@ export function BookingForm({
                 <Input id="f-arrivalTime" type="time" value={v.arrivalTime} onChange={(e) => set("arrivalTime", e.target.value)} />
               </Field>
             </div>
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-3 grid grid-cols-3 gap-3">
               <Field label="Adults" htmlFor="f-adults"><Stepper id="f-adults" label="adults" value={v.adults} min={1} max={10} onChange={(n) => set("adults", n)} /></Field>
               <Field label="Children" htmlFor="f-children"><Stepper id="f-children" label="children" value={v.children} min={0} max={10} onChange={(n) => set("children", n)} /></Field>
               <Field label="Extra beds" htmlFor="f-extraBeds"><Stepper id="f-extraBeds" label="extra beds" value={v.extraBeds} min={0} max={4} onChange={(n) => set("extraBeds", n)} /></Field>
@@ -364,7 +364,7 @@ export function BookingForm({
 
           {mode === "new" ? (
             <Card className="space-y-4 p-4 sm:p-5">
-              <h2 className="flex items-baseline gap-2.5"><span className="font-display text-[1.5rem] leading-none text-ink-3">4</span><span className="text-card text-ink">Payment and check-in</span></h2>
+              <h2 className="flex items-center gap-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink-2">4</span><span className="text-card text-ink">Payment and check-in</span></h2>
               {canPay ? (
                 <>
                   <Checkbox id="adv-on" checked={adv.on && online} onChange={(on) => setAdv((a) => ({ ...a, on }))} label="Record an advance payment" description={online ? "UPI and bank payments you haven't seen arrive yet are saved as waiting for verification." : "Payments can't be recorded offline. Record the advance after the booking syncs."} />
@@ -390,9 +390,9 @@ export function BookingForm({
           ) : null}
         </div>
 
-        <div className="lg:sticky lg:top-24">
-          <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-overline uppercase tracking-[0.08em] text-ink-3">Price summary</h2>
+        <div className="lg:sticky lg:top-[76px]">
+          <Card className="p-4">
+            <h2 className="mb-3 text-card text-ink">Price summary</h2>
             <Field
               label={`Price per ${unitWord}${v.ac ? " (AC)" : " (Non-AC)"}`}
               htmlFor="f-rate"

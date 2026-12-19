@@ -183,7 +183,7 @@ export default function RoomsPage() {
             if (!list.length) return null;
             return (
               <section key={floor} aria-labelledby={`floor-${floor}`}>
-                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-overline uppercase tracking-[0.08em] text-ink-3">{floorName(floor)} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
+                <h2 id={`floor-${floor}`} className="mb-3 flex items-center gap-3 text-xs font-semibold text-ink-3">{floorName(floor)} <span className="font-medium normal-case tracking-normal text-ink-3">{list.length} rooms</span><span className="h-px flex-1 bg-line" aria-hidden /></h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {list.map((r) => <RoomCard key={r.id} room={r} today={today} canEdit={canEdit} onEdit={() => setEditing(r)} />)}
                 </div>
@@ -222,7 +222,7 @@ function NeedsList({ rooms, states, today, onPick }: { rooms: RoomView[]; states
   const list = rooms.filter((r) => needsAction(states.get(r.id)!)).sort((a, b) => ROOM_STATE[states.get(a.id)!].order - ROOM_STATE[states.get(b.id)!].order);
   return (
     <div className="rounded-xl border border-line bg-surface p-5">
-      <p className="text-overline uppercase tracking-[0.08em] text-ink-3">Rooms that need you</p>
+      <p className="text-xs font-semibold text-ink-3">Rooms that need you</p>
       {list.length ? (
         <ul className="mt-3 divide-y divide-line">
           {list.map((r) => (
@@ -283,7 +283,7 @@ function LayoutDialog({ rooms, layout, confirmed, onClose, onSaved }: { rooms: R
         if (!list.length) return null;
         return (
           <section key={floor} className="mb-5">
-            <h3 className="mb-2 text-overline uppercase tracking-[0.08em] text-ink-3">{floor === 0 ? "Ground floor" : "First floor"}</h3>
+            <h3 className="mb-2 text-xs font-semibold text-ink-3">{floor === 0 ? "Ground floor" : "First floor"}</h3>
             <ul className="divide-y divide-line rounded-lg border border-line">
               {list.map((r) => {
                 const l = draft[r.id]!;
