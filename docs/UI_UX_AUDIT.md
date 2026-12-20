@@ -27,6 +27,10 @@ Booking and check-in pass:
 6. New booking: removed the duplicate Review button on phones (the sticky total bar already has it); guest name capitalises words.
 7. Check-in sheet (Guest ID, then Payment) already follows the iOS sheet pattern; left unchanged.
 
+Payment and checkout pass:
+8. Record payment sheet: quick amount chips (Full, Half) under the amount field; saves typing at the desk.
+9. Checkout sheet already shows final bill, paid, balance and a clear Record payment path; left unchanged. Note: the first open is slow in dev only because the route compiles on demand.
+
 Next (not done yet): bookings tab strip needs a fade/scroll hint; check-in, payment and checkout flows as bottom sheets on phones; housekeeping tablet layout; sound settings; icon audit; full Playwright viewport sweep with before/after screenshots.
 
 ## Limits

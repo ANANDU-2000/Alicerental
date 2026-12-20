@@ -121,6 +121,16 @@ export function usePaymentForm({ b, balance, paid, pending = 0, onSaved }: { b: 
       </Field>
       <Field label="Amount" htmlFor="pay-amt" required error={amountError ?? undefined}>
         <MoneyInput id="pay-amt" value={amount} onChange={setAmount} autoFocus />
+        {kind !== "refund" && openDue > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Quick amounts">
+            {[{ label: "Full", p: openDue }, ...(openDue >= 20000 ? [{ label: "Half", p: Math.round(openDue / 2 / 100) * 100 }] : [])].map((c) => (
+              <button key={c.label} type="button" onClick={() => { setAmount(rupees(c.p)); setAmountError(null); }} aria-pressed={paise === c.p}
+                className={"press h-8 rounded-full border px-3 text-meta font-semibold tabular " + (paise === c.p ? "border-brand-600 bg-brand-100 text-brand-800" : "border-line-2 bg-surface text-ink-2 hover:bg-raised")}>
+                {c.label} {formatINR(c.p)}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </Field>
       <Field label={kind === "refund" ? "Paid back by" : "Paid by"}>
         <Segmented
