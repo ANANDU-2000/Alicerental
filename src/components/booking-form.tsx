@@ -317,7 +317,7 @@ export function BookingForm({
             <h2 className="mb-3 flex items-center gap-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink-2">3</span><span className="text-card text-ink">Guest</span></h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.9fr)]">
               <Field label="Guest name" htmlFor="f-guestName" required error={errors.guestName} className="sm:col-span-2 xl:col-span-1">
-                <Input id="f-guestName" autoComplete="off" value={v.guestName} onChange={(e) => set("guestName", e.target.value)} maxLength={100} aria-invalid={!!errors.guestName} />
+                <Input id="f-guestName" autoComplete="off" autoCapitalize="words" enterKeyHint="next" value={v.guestName} onChange={(e) => set("guestName", e.target.value)} maxLength={100} aria-invalid={!!errors.guestName} />
               </Field>
               <Field label="Phone" htmlFor="f-guestPhone" error={errors.guestPhone} hint="Used for WhatsApp messages">
                 <Input id="f-guestPhone" type="tel" inputMode="tel" autoComplete="off" value={v.guestPhone} onChange={(e) => set("guestPhone", e.target.value)} maxLength={20} aria-invalid={!!errors.guestPhone} />
@@ -431,7 +431,7 @@ export function BookingForm({
 
             <div className="mt-5 space-y-2">
               {online ? (
-                <Button type="submit" size="lg" className="w-full" loading={busy}>{mode === "new" ? "Review booking" : submitLabel}</Button>
+                <Button type="submit" size="lg" className="w-full max-lg:hidden" loading={busy}>{mode === "new" ? "Review booking" : submitLabel}</Button>
               ) : mode === "new" && onSaveDraft ? (
                 <>
                   <Button size="lg" className="w-full" onClick={saveDraft}>Save as offline draft</Button>

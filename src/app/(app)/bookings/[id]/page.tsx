@@ -136,7 +136,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
       <StayTimeline b={b} paid={summary.balance <= 0 && due > 0} />
 
-      <div className="no-print flex flex-wrap gap-2">
+      <div className="no-print grid grid-cols-2 gap-2 *:w-full sm:flex sm:flex-wrap sm:*:w-auto">
         {b.status === "confirmed" && canCheck ? (
           <Button onClick={doCheckIn} disabled={!canCheckInNow || !online || roomNotReady || b.room_status !== "active"} title={!canCheckInNow ? `Check-in opens on ${formatDate(b.check_in)}` : undefined}>
             <LogIn className="h-4 w-4" /> Check in
@@ -163,17 +163,17 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <LinkButton href={`/print/${b.id}?type=invoice`}><Building2 className="h-4 w-4" /> Invoice</LinkButton>
         ) : null}
         {waConfirm && b.status !== "cancelled" ? (
-          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+          <a href={waConfirm} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center justify-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </a>
         ) : null}
         {waRemind ? (
-          <a href={waRemind} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
-            <MessageCircle className="h-4 w-4" /> Payment reminder
+          <a href={waRemind} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 lg:h-9 items-center justify-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+            <MessageCircle className="h-4 w-4" /> <span className="sm:hidden">Reminder</span><span className="hidden sm:inline">Payment reminder</span>
           </a>
         ) : null}
         {b.status === "confirmed" && canCancel ? (
-          <div className="flex gap-2 sm:ml-auto">
+          <div className="col-span-2 grid grid-cols-2 gap-2 *:w-full sm:ml-auto sm:flex sm:*:w-auto">
             {today >= b.check_in ? (
               <Button variant="secondary" onClick={() => setDialog("noshow")} disabled={!online}><UserX className="h-4 w-4" /> No-show</Button>
             ) : null}
@@ -340,7 +340,7 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
 
 function LinkButton({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 lg:h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
+    <Link href={href} className="inline-flex h-11 lg:h-9 items-center justify-center gap-2 rounded-md border border-line-2 bg-surface px-4 text-sm font-medium shadow-sm hover:bg-canvas">
       {children}
     </Link>
   );

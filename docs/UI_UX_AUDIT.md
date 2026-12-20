@@ -22,6 +22,11 @@ Fixed on this branch:
 3. Booking rows cut the booking code mid-text on phones: code shown from `sm`.
 4. `DESIGN.md` described Manrope and ivory colours that the code no longer uses.
 
+Booking and check-in pass:
+5. Booking detail: eight loose action buttons became a two-column grid on phones (primary actions first, short "Reminder" label).
+6. New booking: removed the duplicate Review button on phones (the sticky total bar already has it); guest name capitalises words.
+7. Check-in sheet (Guest ID, then Payment) already follows the iOS sheet pattern; left unchanged.
+
 Next (not done yet): bookings tab strip needs a fade/scroll hint; check-in, payment and checkout flows as bottom sheets on phones; housekeeping tablet layout; sound settings; icon audit; full Playwright viewport sweep with before/after screenshots.
 
 ## Limits
