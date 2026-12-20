@@ -100,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {demo ? (
         <div className="no-print sticky top-0 z-40 flex h-7 items-center justify-center gap-2 truncate bg-warn-50 px-4 text-center text-xs font-semibold text-warn-800 shadow-[inset_0_-1px_0_var(--color-warn-200)]">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-500" aria-hidden />
-          TEST COPY for practice. Nothing here is real or affects the real guest house.
+          <span className="truncate"><span className="sm:hidden">TEST COPY · nothing here is real</span><span className="hidden sm:inline">TEST COPY for practice. Nothing here is real or affects the real guest house.</span></span>
         </div>
       ) : null}
       <div className={cn("min-h-dvh print:pl-0", rail ? "lg:pl-16" : "lg:pl-[216px]")}>

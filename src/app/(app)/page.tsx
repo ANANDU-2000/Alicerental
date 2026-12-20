@@ -76,14 +76,14 @@ export default function TodayPage() {
   const toClean = map.rooms.filter((r) => CLEANING.includes(map.states.get(r.id)!) && !r.occupant);
   const loading = !d || !map.q.data;
   const pendingTotal = d?.money?.pendingVerify.reduce((s, p) => s + p.amount_paise, 0) ?? 0;
-  type Glance = { n: string | null; l: string; tone?: string; href?: string };
+  type Glance = { n: string | null; l: string; short?: string; tone?: string; href?: string };
   const glance: Glance[] = [
     { n: loading ? null : String(freeTonight), l: "Free tonight", tone: freeTonight ? "text-ok-700" : undefined },
     { n: loading ? null : String(inHouse), l: "In house" },
     { n: loading ? null : String(d?.arrivals.length ?? 0), l: "Arriving" },
     { n: loading ? null : String(d?.departures.length ?? 0), l: "Leaving" },
-    ...(d?.money && d.pending ? [{ n: formatINR(d.pending.total), l: "Due from guests", tone: d.pending.total ? "text-bad-700" : undefined, href: "/payments" }] : []),
-    ...(d?.money ? [{ n: formatINR(d.money.net), l: "Collected today", href: "/payments" }] : []),
+    ...(d?.money && d.pending ? [{ n: formatINR(d.pending.total), l: "Due from guests", short: "Due", tone: d.pending.total ? "text-bad-700" : undefined, href: "/payments" }] : []),
+    ...(d?.money ? [{ n: formatINR(d.money.net), l: "Collected today", short: "Collected", href: "/payments" }] : []),
   ];
 
   return (
@@ -109,7 +109,7 @@ export default function TodayPage() {
           {glance.map((s, i) => {
             const body = (
               <>
-                <p className="truncate text-xs font-medium text-ink-3">{s.l}</p>
+                <p className="truncate text-xs font-medium text-ink-3">{s.short ? <><span className="sm:hidden">{s.short}</span><span className="hidden sm:inline">{s.l}</span></> : s.l}</p>
                 <div className={cn("mt-0.5 truncate text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] tabular", s.tone ?? "text-ink")}>{s.n === null ? <Skeleton className="h-7 w-8" /> : s.n}</div>
               </>
             );

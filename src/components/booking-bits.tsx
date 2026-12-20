@@ -91,7 +91,7 @@ export function BookingRow({ b, right }: { b: BookingListItem; right?: React.Rea
             <span className="truncate font-semibold text-ink">{b.guest_name}</span>
           </span>
           <span className="tabular mt-0.5 block truncate text-meta text-ink-3">
-            {formatDate(b.check_in, { day: "numeric", month: "short" })} → {formatDate(b.check_out, { day: "numeric", month: "short" })} · {b.code}
+            {formatDate(b.check_in, { day: "numeric", month: "short" })} → {formatDate(b.check_out, { day: "numeric", month: "short" })}<span className="hidden sm:inline"> · {b.code}</span>
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">

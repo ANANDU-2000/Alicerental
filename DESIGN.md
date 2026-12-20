@@ -25,9 +25,8 @@ Status tints (ok, warn, bad, info, plum) are near the canvas in lightness, so a 
 
 ## Type
 
-- Manrope (self-hosted, @fontsource-variable/manrope) for everything people read and type. Weights 400, 500, 600 only.
-- Instrument Serif (self-hosted, @fontsource/instrument-serif, SIL OFL) via the `font-display` class, for page titles, room names and large times only. Never for money.
-- Roles: `text-display`, `text-page`, `text-section`, `text-card`, `text-body`, `text-meta`, `text-overline` (uppercase, +0.08em), `text-button`, `text-figure` (tabular money).
+- System font stack: San Francisco on Apple devices, Inter Variable elsewhere (`--font-sans`, `--font-display`). One family for text, titles and figures.
+- Roles: `text-display`, `text-page`, `text-section`, `text-card`, `text-body`, `text-meta`, `text-overline`, `text-button`, `text-figure` (tabular money). Weights 400, 500, 600.
 
 ## Sizes
 
