@@ -80,16 +80,16 @@ export default function HousekeepingPage() {
         </p>
       ) : null}
 
-      <div className="lg:hidden">
+      <div className="md:hidden">
         <Segmented ariaLabel="Cleaning column" value={col} onChange={setCol} className="w-full *:flex-1"
           options={COLUMNS.map((c) => ({ value: c.key, label: <span>{c.title} <span className="tabular text-ink-3">{grouped.get(c.key)!.length}</span></span> }))} />
       </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-4">
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((c) => {
           const list = grouped.get(c.key)!;
           return (
-            <section key={c.key} aria-labelledby={`hk-${c.key}`} className={cn("min-w-0 rounded-lg border border-line bg-surface", col === c.key ? "block" : "hidden lg:block")}>
+            <section key={c.key} aria-labelledby={`hk-${c.key}`} className={cn("min-w-0 rounded-lg border border-line bg-surface", col === c.key ? "block" : "hidden md:block")}>
               <h2 id={`hk-${c.key}`} className="flex items-center justify-between border-b border-line px-3 py-2 text-meta font-semibold text-ink"><span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", c.dot)} aria-hidden />{c.title}</span><span className="tabular text-ink-3">{q.data ? list.length : ""}</span></h2>
               <ul className="space-y-2 p-2">
                 {!q.data ? <li><Skeleton className="h-24" /></li> : list.length ? list.map((r) => {

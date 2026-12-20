@@ -31,6 +31,10 @@ Payment and checkout pass:
 8. Record payment sheet: quick amount chips (Full, Half) under the amount field; saves typing at the desk.
 9. Checkout sheet already shows final bill, paid, balance and a clear Record payment path; left unchanged. Note: the first open is slow in dev only because the route compiles on demand.
 
+Housekeeping and tablet pass:
+10. Housekeeping board shows all four columns as a 2x2 board from 768 px (tablet) instead of a stretched phone list; 4 columns from xl.
+11. Overflow check: no horizontal scroll at 360 px on Today, Rooms, Bookings, Payments, Expenses, Reports, Staff, Settings, History, Quick bill, and none at 768 px on Rooms, Payments, Housekeeping (measured with scrollWidth in the browser).
+
 Next (not done yet): bookings tab strip needs a fade/scroll hint; check-in, payment and checkout flows as bottom sheets on phones; housekeeping tablet layout; sound settings; icon audit; full Playwright viewport sweep with before/after screenshots.
 
 ## Limits
