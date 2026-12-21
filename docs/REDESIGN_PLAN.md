@@ -1,5 +1,7 @@
 # Alico Haven: premium glass redesign plan
 
+> **Replaced by `docs/DESIGN_SYSTEM.md` (light "Haven" system).** The dark emerald glass direction below was rejected.
+
 Status: plan only. No code changed yet. Work happens on `design/ios-premium-rebuild`, never straight on `main`.
 
 ## 1. What is wrong today (from the screenshots and your notes)
