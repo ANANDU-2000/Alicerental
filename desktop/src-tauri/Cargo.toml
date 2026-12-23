@@ -1,6 +1,6 @@
 [package]
 name = "alico-haven"
-version = "1.0.0"
+version = "1.1.0"
 description = "Alico Haven guest-house app for Windows"
 authors = ["HexaStack Solutions"]
 edition = "2021"

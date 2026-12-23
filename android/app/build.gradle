@@ -12,7 +12,7 @@ android {
         minSdk 24
         targetSdk 35
         versionCode code
-        versionName "1.0.0"
+        versionName "1.1.0"
         manifestPlaceholders = [launchUrl: launchUrl, host: launchHost]
         resValue "string", "launchUrl", launchUrl
         // Lets the site prove it belongs to this app (served at /.well-known/assetlinks.json),
