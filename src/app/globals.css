@@ -193,9 +193,16 @@
   100% { box-shadow: 0 0 0 10px rgba(30, 122, 76, 0); }
 }
 .animate-changed { animation: ah-changed 700ms var(--ease-out) 1; }
+/* POS: a finished job pops in. */
+@keyframes ah-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: ah-pop 420ms var(--ease-out) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in, .animate-rise, .animate-overlay-in, .animate-sheet-in, .animate-side-in, .animate-changed { animation: none; }
+  .animate-fade-in, .animate-rise, .animate-overlay-in, .animate-sheet-in, .animate-side-in, .animate-changed, .animate-pop { animation: none; }
   .press:active { transform: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }

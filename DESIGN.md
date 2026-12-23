@@ -40,3 +40,19 @@ Durations 120 / 200 / 280 ms, easing `--ease-out`. Only opacity and transform an
 ## Icons
 
 Lucide, mapped by meaning in `src/lib/icons.ts`. No icons in tinted squares.
+
+## Front desk, POS style (Dec 2026)
+
+Today and the front-desk sheets work like a shop till: big buttons, one colour per job, one button to finish.
+
+| Job | Colour | White text contrast |
+| --- | --- | --- |
+| New booking / selected tile | #2563D9 | 5.4:1 |
+| Check in / money received | #1A7F45 | 5.0:1 |
+| Collect money | #B35A00 | 4.8:1 |
+| Check out | #26272B | 14.9:1 |
+
+- Today: four action tiles (New booking, Check in, Collect, Check out) with counts, then one card per room with its next job on a big button, then Today's moves.
+- Tiles are 104 px tall on phones, 118 px from `sm`. Big buttons are 48 px, sheet footers 56 px.
+- Pieces live in `src/components/front-desk/pos.tsx`: `ActionTile`, `BigButton`, `BigLink`, `PickTile`, `PayPanel` (how much, how, one button), `CollectSheet`, `PickSheet`.
+- Money rules are unchanged: cash counts when the button is pressed; UPI and bank count only when someone ticks that the money arrived, otherwise they wait in Payments.

@@ -8,6 +8,8 @@ import { RoomPanel } from "@/components/room-map/RoomPanel";
 import { UpiQrDialog } from "@/components/payment-dialog";
 import { useRoomMap } from "@/components/room-map/use-rooms";
 import { SheetsCtx, type BookingInit } from "./context";
+import { CollectSheet, PickSheet, PickTile, BigButton, type PickKind } from "./pos";
+import type { BookingListItem } from "@/components/booking-bits";
 import { ICamera, ICheck, IClose, IChevronDown, IDoc, IGlobe, IIdCard } from "@/components/icons";
 import { useApi, api, refreshAll, newRef, uploadFile, useOnline, ApiError } from "@/lib/client/api";
 import { billableUnits, charges, extraGuestCount } from "@/lib/pricing";
@@ -15,7 +17,8 @@ import { formatINR, toPaise, rupees } from "@/lib/money";
 import { addDays, daysBetween, formatDate, isDate, todayIST } from "@/lib/time";
 import type { Settings } from "@/lib/settings";
 
-type Open = { kind: "booking"; init: BookingInit; key: number } | { kind: "checkin"; id: number; key: number } | { kind: "room"; id: number; key: number } | null;
+type Open = { kind: "booking"; init: BookingInit; key: number } | { kind: "checkin"; id: number; key: number } | { kind: "room"; id: number; key: number }
+  | { kind: "collect"; id: number; key: number } | { kind: "pick"; pick: PickKind; list: BookingListItem[]; key: number } | null;
 
 /** Holds the one open front-desk sheet. Lives in the app shell, so any page can open one. */
 export function SheetsProvider({ children }: { children: React.ReactNode }) {
@@ -25,6 +28,8 @@ export function SheetsProvider({ children }: { children: React.ReactNode }) {
     openBooking: (init: BookingInit = {}) => setOpen({ kind: "booking", init, key: Date.now() }),
     openCheckIn: (id: number) => setOpen({ kind: "checkin", id, key: Date.now() }),
     openRoom: (id: number) => setOpen({ kind: "room", id, key: Date.now() }),
+    openCollect: (id: number) => setOpen({ kind: "collect", id, key: Date.now() }),
+    openPick: (pick: PickKind, list: BookingListItem[]) => setOpen({ kind: "pick", pick, list, key: Date.now() }),
   }), []);
   useEffect(() => {
     const on = () => { if (canBook) api_.openBooking(); };
@@ -35,9 +40,11 @@ export function SheetsProvider({ children }: { children: React.ReactNode }) {
   return (
     <SheetsCtx.Provider value={api_}>
       {children}
-      {open?.kind === "booking" ? <BookingSheet key={open.key} init={open.init} onClose={close} onCheckIn={api_.openCheckIn} /> : null}
+      {open?.kind === "booking" ? <BookingSheet key={open.key} init={open.init} onClose={close} onCheckIn={api_.openCheckIn} onCollect={api_.openCollect} /> : null}
       {open?.kind === "checkin" ? <CheckInSheet key={open.key} id={open.id} onClose={close} /> : null}
       {open?.kind === "room" ? <RoomSheet key={open.key} id={open.id} onClose={close} /> : null}
+      {open?.kind === "collect" ? <CollectSheet key={open.key} id={open.id} onClose={close} /> : null}
+      {open?.kind === "pick" ? <PickSheet key={open.key} kind={open.pick} list={open.list} onClose={close} onPick={(b) => open.pick === "checkin" ? api_.openCheckIn(b.id) : api_.openCollect(b.id)} /> : null}
     </SheetsCtx.Provider>
   );
 }
@@ -75,7 +82,7 @@ function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: str
   return <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-semibold text-ink-2">{children}</label>;
 }
 
-function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose: () => void; onCheckIn: (id: number) => void }) {
+function BookingSheet({ init, onClose, onCheckIn, onCollect }: { init: BookingInit; onClose: () => void; onCheckIn: (id: number) => void; onCollect: (id: number) => void }) {
   const today = todayIST();
   const start = init.from && isDate(init.from) && init.from >= today ? init.from : today;
   const [checkIn, setCheckIn] = useState(start);
@@ -100,6 +107,7 @@ function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose
   const online = useOnline();
   const toast = useToast();
   const canCheck = useCan("checkin", "edit");
+  const canPay = useCan("payments", "create");
   const nameRef = useRef<HTMLInputElement>(null);
 
   const datesOk = isDate(checkIn) && isDate(checkOut) && checkOut > checkIn;
@@ -158,12 +166,13 @@ function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose
       <Sheet open onOpenChange={(v) => !v && onClose()} title="Booked" label="Booking saved"
         footer={
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            {done.today && canCheck ? <Button size="lg" className="w-full sm:flex-1" onClick={() => onCheckIn(done.id)}>Check in now</Button> : null}
-            <Link href={`/bookings/${done.id}`} onClick={onClose} className="press inline-flex h-12 w-full items-center justify-center rounded-md border border-line-2 bg-surface px-4 text-button text-ink hover:bg-raised sm:h-10 sm:flex-1">Open booking</Link>
+            {done.today && canCheck ? <BigButton tone="checkin" className="h-14 sm:flex-1" onClick={() => onCheckIn(done.id)}>Check in now</BigButton> : null}
+            {canPay ? <BigButton tone="collect" className="h-14 sm:flex-1" onClick={() => onCollect(done.id)}>Take payment</BigButton> : null}
+            <Link href={`/bookings/${done.id}`} onClick={onClose} className="press inline-flex h-14 w-full items-center justify-center rounded-[14px] border-2 border-line-2 bg-surface px-4 text-[1rem] font-bold text-ink hover:bg-raised sm:flex-1">Open booking</Link>
           </div>
         }>
         <div className="flex flex-col items-center py-6 text-center animate-fade-in">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ok-50 text-ok-700"><ICheck className="h-7 w-7" /></span>
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ok-50 text-ok-700 animate-pop"><ICheck className="h-10 w-10" /></span>
           <p className="mt-4 font-display text-xl text-ink">{name.trim()}</p>
           <p className="mt-1 text-body text-ink-2">Room {done.room} · {formatDate(checkIn, { day: "numeric", month: "short" })} to {formatDate(checkOut, { day: "numeric", month: "short" })}</p>
           <p className="mt-1 text-meta text-ink-3">Booking {done.code}{done.today ? ". The ID photo and payment are taken at check-in." : ""}</p>
@@ -182,7 +191,7 @@ function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose
               <span className="tabular text-lg font-semibold text-ink">{formatINR(quote.total)}</span>
             </p>
           ) : null}
-          <Button size="lg" className="w-full" onClick={save} loading={busy} disabled={!online}>Save booking</Button>
+          <Button size="lg" className="h-14 w-full rounded-[14px] text-[1.0625rem]" onClick={save} loading={busy} disabled={!online}>Save booking</Button>
           {!online ? <p className="mt-2 text-center text-xs text-ink-3">You&apos;re offline. <Link href="/bookings/new" className="font-semibold text-brand-700 underline" onClick={onClose}>Save a draft instead</Link></p> : null}
         </div>
       }>
@@ -196,6 +205,14 @@ function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose
             <input aria-label="Check-out date" type="date" min={isDate(checkIn) ? addDays(checkIn, 1) : today} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className="h-10 min-w-0 flex-1 rounded-md bg-surface px-2.5 text-body font-semibold text-ink shadow-[var(--shadow-raise)] focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
           </div>
           <p className={cn("mt-1.5 text-xs", errors.dates ? "text-bad-700" : "text-ink-3")}>{errors.dates ?? (datesOk ? `${nights} ${unit}${nights === 1 ? "" : "s"}` : "")}</p>
+          {isDate(checkIn) ? (
+            <div role="radiogroup" aria-label={`How many ${unit}s`} className="mt-2 grid grid-cols-6 gap-1.5">
+              {[1, 2, 3, 4, 5, 7].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={nights === n} aria-label={`${n} ${unit}${n === 1 ? "" : "s"}`} onClick={() => setCheckOut(addDays(checkIn, n))}
+                  className={cn("press h-12 rounded-[12px] border-2 text-lg font-bold tabular transition-colors", nights === n ? "border-[#2563D9] bg-[#EAF1FE] text-[#2563D9]" : "border-line bg-surface text-ink hover:border-line-2")}>{n}</button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div>
@@ -212,11 +229,11 @@ function BookingSheet({ init, onClose, onCheckIn }: { init: BookingInit; onClose
                 const price = ac ? r.rate_ac_paise : r.rate_nonac_paise;
                 return (
                   <button key={r.id} type="button" role="radio" aria-checked={sel} onClick={() => { setRoomId(r.id); setErrors((x) => ({ ...x, room: "" })); }}
-                    className={cn("press relative flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors", sel ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-line-2 bg-surface hover:border-line-control")}>
-                    <span className={cn("text-lg font-semibold leading-6 tabular", sel ? "text-brand-700" : "text-ink")}><span className="sr-only">Room </span>{r.number}</span>
+                    className={cn("press relative flex min-h-[78px] flex-col items-start justify-between rounded-[16px] border-2 px-3.5 py-3 text-left transition-colors", sel ? "border-[#2563D9] bg-[#EAF1FE]" : "border-line bg-surface hover:border-line-2")}>
+                    <span className={cn("text-2xl font-bold leading-7 tracking-[-0.02em] tabular", sel ? "text-[#2563D9]" : "text-ink")}><span className="sr-only">Room </span>{r.number}</span>
                     <span className="text-xs text-ink-3">{price ? formatINR(price) : "No price"}</span>
                     {r.cleaning_status !== "ready" && r.id && checkIn === today ? <span className="mt-0.5 text-[11px] font-semibold text-warn-700">To clean</span> : null}
-                    {sel ? <ICheck className="absolute right-2 top-2 h-4 w-4 text-brand-600" /> : null}
+                    {sel ? <ICheck className="absolute right-2.5 top-2.5 h-5 w-5 text-[#2563D9]" /> : null}
                   </button>
                 );
               })}
@@ -397,7 +414,7 @@ function CheckInSheet({ id, onClose }: { id: number; onClose: () => void }) {
     <Sheet open onOpenChange={(v) => !v && onClose()} label="Check in"
       title={d ? `Check in ${d.booking.guest_name}` : "Check in"}
       subtitle={d ? `Room ${d.booking.room_number} · ${d.booking.ac ? "AC" : "Non-AC"} · ${formatDate(d.booking.check_in, { day: "numeric", month: "short" })} to ${formatDate(d.booking.check_out, { day: "numeric", month: "short" })}` : undefined}
-      footer={<Button size="lg" className="w-full" onClick={go} loading={busy} disabled={!d || !online || uploading !== null}>{d ? `Check in · Room ${d.booking.room_number}` : "Check in"}</Button>}>
+      footer={<Button size="lg" className="h-14 w-full rounded-[14px] !bg-[#1A7F45] text-[1.0625rem] hover:!bg-[#156B3A]" onClick={go} loading={busy} disabled={!d || !online || uploading !== null}>{d ? `Check in · Room ${d.booking.room_number}` : "Check in"}</Button>}>
       {!d ? <div className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-10" /><Skeleton className="h-24" /></div> : (
         <div className="space-y-6">
           {error ? <Notice tone="bad">{error}</Notice> : null}
@@ -448,7 +465,16 @@ function CheckInSheet({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
             {!canPay ? <p className="text-meta text-ink-3">Payments are taken by someone with payment access.</p> : balance <= 0 ? <p className="text-meta text-ok-700">Fully paid.</p> : (
               <div className="space-y-3">
-                <Segmented ariaLabel="Payment method" value={method} onChange={(m) => { setMethod(m); setSeen(false); }} options={[{ value: "cash", label: "Cash" }, { value: "upi", label: "UPI" }, { value: "bank", label: "Bank" }, { value: "later", label: "Later" }]} className="w-full" />
+                <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-4 gap-2">
+                  {([["cash", "Cash"], ["upi", "UPI"], ["bank", "Bank"], ["later", "Later"]] as const).map(([v, l]) => <PickTile key={v} label={l} on={method === v} onClick={() => { setMethod(v); setSeen(false); }} title={l} />)}
+                </div>
+                {method !== "later" && balance > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {[{ l: "Full", v: balance }, ...(balance > 1000_00 ? [{ l: "Half", v: Math.round(balance / 2 / 100_00) * 100_00 }, { l: "₹1,000", v: 1000_00 }] : [])].map((o) => (
+                      <button key={o.l} type="button" onClick={() => setAmount(rupees(o.v))} className="press h-10 rounded-full border-2 border-line bg-surface px-4 text-meta font-bold text-ink hover:border-line-2">{o.l} · {formatINR(o.v)}</button>
+                    ))}
+                  </div>
+                ) : null}
                 {method !== "later" ? (
                   <>
                     <div><Label htmlFor="ci-amt">Amount</Label><MoneyInput id="ci-amt" value={amt} onChange={setAmount} /></div>

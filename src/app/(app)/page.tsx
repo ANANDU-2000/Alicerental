@@ -8,7 +8,8 @@ import { CachedNote } from "@/components/cached-note";
 import { useCan, useUser } from "@/components/shell";
 import { useSheets } from "@/components/front-desk/context";
 import { ROOM_TONE, LEGEND } from "@/components/front-desk/tones";
-import { ICheckIn, ICheckOut, IClean, IChevron } from "@/components/icons";
+import { ICheckIn, ICheckOut, IClean, IChevron, IPlus, IRupee, ICheck } from "@/components/icons";
+import { ActionTile, BigButton, BigLink } from "@/components/front-desk/pos";
 import { useApi, api, refreshAll, ApiError, useOnline } from "@/lib/client/api";
 import { useRoomMap } from "@/components/room-map/use-rooms";
 import { formatINR } from "@/lib/money";
@@ -76,13 +77,25 @@ export default function TodayPage() {
   const toClean = map.rooms.filter((r) => CLEANING.includes(map.states.get(r.id)!) && !r.occupant);
   const loading = !d || !map.q.data;
   const pendingTotal = d?.money?.pendingVerify.reduce((s, p) => s + p.amount_paise, 0) ?? 0;
+  const canBook = useCan("bookings", "create");
+  const canCheck = useCan("checkin", "edit");
+  const canPay = useCan("payments", "create");
+  // Guests who still owe money (not counting UPI waiting to be checked): the Collect button's list.
+  const owingList = useMemo(() => {
+    const seen = new Set<number>();
+    return [...(d?.departures ?? []), ...(d?.inHouse ?? []), ...(d?.arrivals ?? [])].filter((b) => {
+      if (seen.has(b.id)) return false;
+      seen.add(b.id);
+      return dueOf(b) - b.paid_paise - (b.pending_paise ?? 0) > 0;
+    });
+  }, [d]);
+  const dueTotal = owingList.reduce((s, b) => s + Math.max(0, dueOf(b) - b.paid_paise - (b.pending_paise ?? 0)), 0);
   type Glance = { n: string | null; l: string; tone?: string; href?: string };
   const glance: Glance[] = [
     { n: loading ? null : String(freeTonight), l: "Free tonight", tone: freeTonight ? "text-ok-700" : undefined },
     { n: loading ? null : String(inHouse), l: "In house" },
     { n: loading ? null : String(d?.arrivals.length ?? 0), l: "Arriving" },
     { n: loading ? null : String(d?.departures.length ?? 0), l: "Leaving" },
-    ...(d?.money && d.pending ? [{ n: formatINR(d.pending.total), l: "Due from guests", tone: d.pending.total ? "text-bad-700" : undefined, href: "/payments" }] : []),
     ...(d?.money ? [{ n: formatINR(d.money.net), l: "Collected today", href: "/payments" }] : []),
   ];
 
@@ -103,23 +116,20 @@ export default function TodayPage() {
 
       {map.q.data && map.rooms.length === 0 ? <FirstRun /> : null}
 
-      {/* The four numbers reception asks first, then the money, in one strip */}
-      <section aria-label="At a glance" className="overflow-hidden rounded-lg border border-line bg-surface">
-        <div className={cn("grid", glance.length > 4 ? "grid-cols-3" : "grid-cols-2", ({ 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" } as Record<number, string>)[glance.length])}>
-          {glance.map((s, i) => {
-            const body = (
-              <>
-                <p className="truncate text-xs font-medium text-ink-3">{s.l}</p>
-                <div className={cn("mt-0.5 truncate text-[1.25rem] font-semibold leading-7 tracking-[-0.015em] tabular", s.tone ?? "text-ink")}>{s.n === null ? <Skeleton className="h-7 w-8" /> : s.n}</div>
-              </>
-            );
-            const per = glance.length > 4 ? 3 : 2;
-            const edge = cn("min-w-0 border-line", i % per ? "border-l" : "", i >= per ? "border-t sm:border-t-0" : "", i && !(i % per) ? "sm:border-l" : "");
-            return s.href
-              ? <div key={s.l} className={edge}><Link href={s.href} className="block px-4 py-2.5 transition-colors hover:bg-raised">{body}</Link></div>
-              : <div key={s.l} className={cn(edge, "px-4 py-2.5")}>{body}</div>;
-          })}
+      {/* POS: the four jobs of the front desk as big buttons, with how many are waiting */}
+      <section aria-label="At a glance">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {canBook ? <ActionTile tone="book" icon={<IPlus />} title="New booking" line="Phone or walk-in" onClick={() => sheets.openBooking()} /> : null}
+          {canCheck ? <ActionTile tone="checkin" icon={<ICheckIn />} title="Check in" count={d?.arrivals.length || undefined} line={loading ? "\u00a0" : `${d?.arrivals.length ?? 0} arriving today`}
+            onClick={() => { const l = d?.arrivals ?? []; if (l.length === 1) sheets.openCheckIn(l[0].id); else sheets.openPick("checkin", l); }} /> : null}
+          {canPay ? <ActionTile tone="collect" icon={<IRupee />} title="Collect" count={owingList.length || undefined} line={loading ? "\u00a0" : canSeeMoney && dueTotal ? `${formatINR(dueTotal)} due` : `${owingList.length} to pay`}
+            onClick={() => { if (owingList.length === 1) sheets.openCollect(owingList[0].id); else sheets.openPick("collect", owingList); }} /> : null}
+          {canCheck ? <ActionTile tone="checkout" icon={<ICheckOut />} title="Check out" count={d?.departures.length || undefined} line={loading ? "\u00a0" : `${d?.departures.length ?? 0} leaving today`}
+            onClick={() => sheets.openPick("checkout", [...(d?.departures ?? []), ...(d?.inHouse ?? []).filter((b) => !d?.departures.some((x) => x.id === b.id))])} /> : null}
         </div>
+        <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-3">
+          {glance.map((g) => <span key={g.l}>{g.l} <span className={cn("font-semibold tabular", g.tone ?? "text-ink")}>{g.n ?? "…"}</span></span>)}
+        </p>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -141,23 +151,23 @@ const floorName = (f: number) => (f === 0 ? "Ground floor" : f === 1 ? "First fl
 function RoomBoard({ rooms, states, today, stays, loading, showMoney, onOpen }: { rooms: RoomView[]; states: Map<number, RoomStateKey>; today: string; stays: Map<number, BookingListItem>; loading: boolean; showMoney: boolean; onOpen: (id: number) => void }) {
   const floors = [...new Set(rooms.map((r) => r.floor))].sort((a, b) => a - b);
   return (
-    <section aria-label="Rooms" className="rounded-lg border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-line px-4 py-2.5">
-        <h2 className="text-card text-ink">Rooms</h2>
+    <section aria-label="Rooms">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
+        <h2 className="text-section text-ink">Rooms</h2>
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1" aria-label="Colours">
           {LEGEND.map((l) => <li key={l.key} className="flex items-center gap-1.5 text-xs text-ink-3"><span className={cn("h-2 w-2 rounded-full", ROOM_TONE[l.key].dot)} aria-hidden />{l.word}</li>)}
         </ul>
       </div>
       {loading ? (
-        <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-[72px] rounded-md" />)}</div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[148px] rounded-[20px]" />)}</div>
       ) : (
-        <div className="divide-y divide-line">
+        <div className="space-y-4">
           {floors.map((f) => {
             const list = rooms.filter((r) => r.floor === f);
             return (
-              <div key={f} className="min-w-0 px-3 pt-2.5 pb-3">
-                <p className="mb-2 px-1 text-xs font-semibold text-ink-2">{floorName(f)} <span className="font-normal text-ink-3">· {list.length} room{list.length === 1 ? "" : "s"}</span></p>
-                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              <div key={f} className="min-w-0">
+                {floors.length > 1 ? <p className="mb-2 px-1 text-xs font-semibold text-ink-2">{floorName(f)} <span className="font-normal text-ink-3">· {list.length} room{list.length === 1 ? "" : "s"}</span></p> : null}
+                <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
                   {list.map((r) => <li key={r.id} className="min-w-0"><RoomTile r={r} k={states.get(r.id)!} today={today} stay={stays.get(r.id)} showMoney={showMoney} onOpen={onOpen} /></li>)}
                 </ul>
               </div>
@@ -169,9 +179,18 @@ function RoomBoard({ rooms, states, today, stays, loading, showMoney, onOpen }: 
   );
 }
 
+/** One room as a POS card: what it is, who is in it, and the next job on one big button. */
 function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: RoomStateKey; today: string; stay?: BookingListItem; showMoney: boolean; onOpen: (id: number) => void }) {
   const tone = ROOM_TONE[k];
   const occ = r.occupant;
+  const sheets = useSheets();
+  const toast = useToast();
+  const online = useOnline();
+  const canBook = useCan("bookings", "create");
+  const canCheck = useCan("checkin", "edit");
+  const canPay = useCan("payments", "create");
+  const canClean = useCan("cleaning", "edit");
+  const [busy, setBusy] = useState(false);
   const due = showMoney && stay ? owing(stay) : 0;
   const name = occ ? shortName(occ.guest_name) : k === "out_of_service" ? "Closed" : CLEANING.includes(k) ? "No guest" : "Free";
   const line = occ
@@ -181,22 +200,42 @@ function RoomTile({ r, k, today, stay, showMoney, onOpen }: { r: RoomView; k: Ro
     : k === "out_of_service" ? (r.maintenance_note || "Out of service")
     : k === "needs_cleaning" ? "Needs cleaning" : k === "cleaning" ? "Cleaning now" : k === "inspection" ? "To check"
     : r.next_arrival ? `Next ${formatDate(r.next_arrival.check_in, { day: "numeric", month: "short" })}` : "Clean, ready";
+  const markClean = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/rooms/${r.id}/cleaning`, { method: "POST", body: { version: r.version, to: "ready" } });
+      toast(`Room ${r.number} is clean and ready`);
+    } catch (e) {
+      toast((e as ApiError).message, "bad");
+    } finally {
+      refreshAll();
+      setBusy(false);
+    }
+  };
+  const bid = occ?.booking_id;
+  let action: React.ReactNode = null;
+  if (!occ && k === "ready" && canBook) action = <BigButton tone="book" onClick={() => sheets.openBooking({ roomId: r.id })}><IPlus />Book<span className="sr-only"> room {r.number}</span></BigButton>;
+  else if (!occ && CLEANING.includes(k) && canClean) action = <BigButton tone="clean" disabled={!online || busy} onClick={markClean}><IClean className="hidden sm:block" />{busy ? "Saving…" : "Mark clean"}<span className="sr-only"> room {r.number}</span></BigButton>;
+  else if (occ && bid && occ.status === "confirmed" && canCheck) action = <BigButton tone="checkin" onClick={() => sheets.openCheckIn(bid)}><ICheckIn />Check in<span className="sr-only"> room {r.number}</span></BigButton>;
+  else if (occ && bid && occ.status === "checked_in" && occ.check_out <= today && canCheck) action = <BigLink tone="checkout" href={`/bookings/${bid}?action=checkout`}><ICheckOut />Check out<span className="sr-only"> room {r.number}</span></BigLink>;
+  else if (occ && bid && due > 0 && canPay) action = <BigButton tone="collect" onClick={() => sheets.openCollect(bid)}><IRupee />Collect<span className="hidden sm:inline">&nbsp;{formatINR(due)}</span></BigButton>;
+  else if (occ && bid) action = <BigLink tone="clean" href={`/bookings/${bid}`}>Open stay<span className="sr-only"> in room {r.number}</span></BigLink>;
   return (
-    <button onClick={() => onOpen(r.id)}
-      className="press group relative flex h-full min-h-[72px] w-full overflow-hidden rounded-md border border-line bg-surface text-left transition-[border-color,box-shadow] duration-150 hover:border-line-2 hover:shadow-[var(--shadow-raise)] focus-visible:shadow-[var(--shadow-raise)]">
-      <span className={cn("w-1 shrink-0", tone.dot)} aria-hidden />
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2">
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-[1.0625rem] font-semibold leading-6 tracking-[-0.01em] text-ink tabular"><span className="sr-only">Room </span>{r.number}</span>
-          <span className={cn("truncate text-[11px] font-semibold", tone.text)}>{tone.word}</span>
+    <div className="flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-surface transition-shadow hover:shadow-[var(--shadow-raise)]">
+      <span className={cn("h-1.5 shrink-0", tone.dot)} aria-hidden />
+      <button onClick={() => onOpen(r.id)} className="press flex min-w-0 flex-1 flex-col gap-0.5 px-3.5 pb-1 pt-2.5 text-left">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-[1.75rem] font-bold leading-8 tracking-[-0.03em] text-ink tabular"><span className="sr-only">Room </span>{r.number}</span>
+          <span className={cn("truncate text-xs font-bold", tone.text)}>{tone.word}</span>
         </span>
-        <span className="truncate text-meta font-semibold text-ink">{name}</span>
+        <span className="truncate text-body font-semibold text-ink">{name}</span>
         <span className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 truncate text-xs text-ink-3">{line}</span>
-          {due ? <span className="shrink-0 text-xs font-semibold text-bad-700 tabular">{formatINR(due)}<span className="sr-only"> due</span></span> : occ ? <span className="shrink-0 text-[11px] font-medium text-ink-3">{occ.ac ? "AC" : "Non-AC"}</span> : null}
+          {due ? <span className="shrink-0 text-xs font-bold text-bad-700 tabular">{formatINR(due)}<span className="sr-only"> due</span></span> : occ ? <span className="shrink-0 text-[11px] font-medium text-ink-3">{occ.ac ? "AC" : "Non-AC"}</span> : null}
         </span>
-      </span>
-    </button>
+      </button>
+      {action ? <div className="p-2.5 pt-1.5">{action}</div> : <div className="h-2.5" />}
+    </div>
   );
 }
 
@@ -295,8 +334,8 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
   const empty = d && !d.arrivals.length && !d.departures.length && !toClean.length;
 
   return (
-    <aside aria-label="Today's moves" className="order-first h-fit rounded-lg border border-line bg-surface p-4 lg:order-none lg:sticky lg:top-[76px]">
-      <h2 className="text-card text-ink">Today&apos;s moves</h2>
+    <aside aria-label="Today's moves" className="h-fit rounded-[20px] border border-line bg-surface p-4 lg:sticky lg:top-[76px]">
+      <h2 className="text-section text-ink">Today&apos;s moves</h2>
       {loading ? <div className="mt-4 space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : empty ? (
         <p className="mt-3 text-meta text-ink-3">Nothing to do right now.{arrived ? ` ${arrived} checked in today.` : ""}</p>
       ) : (
@@ -305,7 +344,7 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
             {d!.arrivals.map((b) => (
               <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.arrival_time ? ` · ${hm12(b.arrival_time)}` : ""}`}
                 warn={states.get(b.room_id) === "needs_you" ? "Room not clean yet" : null}
-                action={canCheck ? <button onClick={() => sheets.openCheckIn(b.id)} className="press h-8 rounded-md bg-brand-600 px-3 text-meta font-semibold text-white">Check in</button> : null} />
+                action={canCheck ? <BigButton tone="checkin" className="h-11 w-auto px-4" onClick={() => sheets.openCheckIn(b.id)}><ICheck />Check in</BigButton> : null} />
             ))}
           </Group>
           <Group id="departures" title="Leaving" count={d!.departures.length} icon={<ICheckOut className="h-4 w-4" />}>
@@ -313,15 +352,15 @@ function TodaysMoves({ d, toClean, states, loading }: { d?: Dashboard; toClean: 
               <MoveRow key={b.id} name={b.guest_name} sub={`Room ${b.room_number}${b.check_out_time ? ` · by ${hm12(b.check_out_time)}` : ""}`}
                 warn={canSeeMoney && owing(b) ? `${formatINR(owing(b))} to settle` : b.check_out < d!.today ? `Was due ${formatDate(b.check_out, { day: "numeric", month: "short" })}` : null}
                 action={<span className="flex items-center gap-1.5">
-                  {canSeeMoney && owing(b) && remind(b) ? <a href={remind(b)!} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guest_name} a payment reminder on WhatsApp`} title="Payment reminder on WhatsApp" className="press flex h-8 w-8 items-center justify-center rounded-md bg-[#e8f8ee] text-[#128c4a]"><WhatsAppIcon /></a> : null}
-                  <Link href={`/bookings/${b.id}?action=checkout`} className="press inline-flex h-8 items-center rounded-md bg-brand-600 px-3 text-meta font-semibold text-white">Check out</Link>
+                  {canSeeMoney && owing(b) && remind(b) ? <a href={remind(b)!} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guest_name} a payment reminder on WhatsApp`} title="Payment reminder on WhatsApp" className="press flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#e8f8ee] text-[#128c4a]"><WhatsAppIcon /></a> : null}
+                  <BigLink tone="checkout" href={`/bookings/${b.id}?action=checkout`} className="h-11 w-auto px-4">Check out</BigLink>
                 </span>} />
             ))}
           </Group>
           <Group title="To clean" count={toClean.length} icon={<IClean className="h-4 w-4" />}>
             {toClean.map((r) => (
               <MoveRow key={r.id} name={`Room ${r.number}`} sub={r.cleaning_status === "in_progress" ? "Cleaning now" : r.cleaning_status === "inspection" ? "Waiting for a check" : "Needs cleaning"}
-                action={canClean ? <button onClick={() => markClean(r)} disabled={!online || busy === r.id} className="press h-8 rounded-md border border-line-2 bg-surface px-3 text-meta font-semibold text-ink hover:bg-raised disabled:opacity-50">{busy === r.id ? "Saving…" : "Mark clean"}</button> : null} />
+                action={canClean ? <BigButton tone="clean" className="h-11 w-auto px-4" onClick={() => markClean(r)} disabled={!online || busy === r.id}>{busy === r.id ? "Saving…" : "Mark clean"}</BigButton> : null} />
             ))}
           </Group>
           {arrived ? <p className="text-xs text-ink-3">{arrived} guest{arrived === 1 ? "" : "s"} checked in today.</p> : null}
